@@ -1,0 +1,15 @@
+Homestead resource maps — third-party data
+==========================================
+
+Dirt.cfg, ExoticMinerals.cfg, Gypsum.cfg, MetallicOre.cfg, Minerals.cfg, RareMetals.cfg, Substrate.cfg, XenonGas.cfg are
+unchanged copies of the files of the same names in UmbraSpaceIndustries/MKS/ResourceConfigs of MKS 112.0.1 by RoverDude
+(UmbraSpaceIndustries, https://github.com/UmbraSpaceIndustries/MKS), GNU GPL v3 — the license of Homestead as a whole
+(GPLV3.txt and License.txt at the root of the repository; the copy of MKS is in upstream-configs/).
+
+Why they are here: the maps of these resources came with MKS. Homestead replaces MKS, so without these files a depot finds no
+vein of them and the metal, polymer and exotic chains never start (todo/wolf-economy-implementation.md, stage 1, А3а). The other
+MKS maps (Water, Hydrates, Silicates, Uraninite, Oxygen, CarbonDioxide, Regolith) are not copied: KSP Interstellar Extended and
+Kerbalism give those resources their own maps.
+
+Side effect, as it was with MKS: every mod that reads all crustal resources of the stock resource map sees these too — the KSPIE
+crust extractor mines them alongside its others (each by its own abundance, the others do not drop), scanners show them.

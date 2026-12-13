@@ -1,0 +1,18 @@
+# build output
+src/bin/
+src/obj/
+GameData/*/Plugins/*.dll
+GameData/*/Plugins/*.pdb
+dist/
+# IDE
+.vs/
+.vscode/
+*.user
+GameData/*/PluginData/
+src/*/bin/
+src/*/obj/
+# Models, textures and UI art of the original mod are All Rights Reserved: not used since 0.8.146, never to be committed
+GameData/Homestead/Assets/
+GameData/Homestead/Parts/@thumbs/
+# Python caches of the generators
+__pycache__/

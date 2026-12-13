@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>8.0</LangVersion>
+    <AssemblyName>UniAdapter</AssemblyName>
+    <RootNamespace>UniAdapterMod</RootNamespace>
+    <Version>0.7.0</Version>
+    <Product>UniAdapter</Product>
+    <Description>Universal adapter: one structural part shaped in the editor (diameters, length, strength, heat).</Description>
+    <Copyright>Copyright (c) 2026 Geny, MIT</Copyright>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>portable</DebugType>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- The built DLL goes straight into the release layout. -->
+    <OutputPath>..\GameData\UniAdapter\Plugins\</OutputPath>
+  </PropertyGroup>
+
+  <!-- KSP install: override with the KSPDIR environment variable or /p:KSPDIR=... -->
+  <PropertyGroup>
+    <KSPDIR Condition="'$(KSPDIR)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program</KSPDIR>
+    <KSPManaged>$(KSPDIR)\KSP_x64_Data\Managed</KSPManaged>
+    <!-- Python for the model check; override with /p:PythonExe=... Missing Python skips the check. -->
+    <PythonExe Condition="'$(PythonExe)' == ''">$(LOCALAPPDATA)\Programs\Python\Python313\python.exe</PythonExe>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(KSPManaged)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(KSPManaged)\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(KSPManaged)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>$(KSPManaged)\UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!--
+    Every build compares the part config with the economy model (todo/economy-pipeline.md, "Проверка реализации", п. 1).
+    A difference is a build warning, not an error: fix it in the same piece of work (run tools/gen_config.py).
+  -->
+  <Target Name="CheckModel" BeforeTargets="Build" Condition="Exists('$(PythonExe)')">
+    <Exec Command="&quot;$(PythonExe)&quot; &quot;$(MSBuildProjectDirectory)\..\tools\gen_config.py&quot; --strict" ContinueOnError="true" />
+    <!-- and the part in the game's final config (ModuleManager.ConfigCache) with the mod's config: ТЗ А7 п. 3–4 -->
+    <Exec Command="&quot;$(PythonExe)&quot; &quot;$(MSBuildProjectDirectory)\..\tools\check_cache.py&quot; --strict --gamedata &quot;$(KSPDIR)\GameData&quot;" ContinueOnError="true" />
+  </Target>
+  <Target Name="NoPythonWarning" BeforeTargets="Build" Condition="!Exists('$(PythonExe)')">
+    <Warning Text="UniAdapter: Python not found at $(PythonExe), the model check (tools/gen_config.py --strict) and the cache check (tools/check_cache.py) were skipped" />
+  </Target>
+
+</Project>

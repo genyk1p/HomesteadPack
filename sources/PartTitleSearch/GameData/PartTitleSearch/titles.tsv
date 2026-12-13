@@ -1,0 +1,1322 @@
+# Part titles for the VAB search, written by tools/parts_registry/registry.py from parts.jsonl. Do not edit.
+# name<TAB>english<TAB>russian; an empty field means no title in that language.
+125anticoll	Deployable Antimatter Collector	Развертываемый сборщик антиматерии
+AblativeLaserNozzle	Ablative Laser Nozzle	Абляционное лазерное сопло
+AdvancedCanard	Advanced Canard	Улучшенный стабилизатор
+AluminiumISRU	ISRU Aluminium LOX Fabricator	Установка ISRU: алюминий и жидкий кислород
+AluminiumLiquidMetalEngine	Aluminium Liquid Metal Injection Engine	Двигатель с впрыском жидкого алюминия
+AluminiumMonopropellantEngine	Aluminium Monopropellant Engine	Однокомпонентный двигатель на алюминии
+AluminiumPneumaticEngine	Aluminium Pneumatic Fuel Feed Engine	Двигатель на алюминии с пневматической подачей топлива
+AntimatterBeamCore	Beam Core Antimatter Engine	Антиматериальный двигатель с пучковым ядром
+AntimatterCollector	Antimatter Collector	Хранилище антивещества
+AntimatterTank125	Antiproton Bose Einstein Condensate (AP-BEC-3)	Конденсат Бозе — Эйнштейна антипротонов (AP-BEC-3)
+AntimatterTank250	Antiproton Bose Einstein Condensate (AP-BEC-1)	Конденсат Бозе — Эйнштейна антипротонов (AP-BEC-1)
+ArcjetInlineRcs	Inline Arcjet RCS	Нелинейный ЭДД РСУ
+ArcjetInlineRcsPass	Inline Arcjet RCS (passable)	Нелинейный ЭДД РСУ (проходимый)
+BDB.FASAUmbilicalTower	FASA Umbilical Tower	Кабель-мачта FASA
+BDB.FASAlaunchTower	FASA Launch Tower	Стартовая башня FASA
+BPDLA	Diode Laser Array (Beam Producer)	Диодный лазерный массив
+BPFEL2	Free Electron Laser (Universal Beam Producer)	ЛСЭ
+BPGyrotron	Gyrotron (Microwave Beam Generator)	Гиротрон (Генератор СВЧ-лучей)
+BT2501	Shielded Multi Wavelength Diode Laser Transmitter	Экранированный широкополосный диодный лазерный передатчик
+BT2502	Multi Bandwidth Dish Transceiver (Medium)	Широкополосный трансивер (Средний)
+BussardEngine2	Bussard Fusion Engine	Термоядерный двигатель Буссарда
+CC2500	IFS Cargo Container (CC2500)	Контейнер для перевозки (КП2500)
+CC2501	IFS Cargo Container (CC2501)	Контейнер для перевозки (КП2501)
+CC2502	IFS Cargo Container (CC2502)	Контейнер для перевозки (КП2502)
+CC2503	IFS Cargo Container (CC2503)	Контейнер для перевозки (КП2503)
+CDT2001	IFS Cryogenic Dual Tank (CDT2001)	Криогенный двойной бак (КДБ2001)
+CDT2002	IFS Cryogenic Dual Tank (CDT2002)	Криогенный двойной бак (КДБ2002)
+CDT2003	IFS Cryogenic Dual Tank (CDT2003)	Криогенный двойной бак (КДБ2003)
+CDT2011	IFS Cryogenic Dual Tank (CDT2011)	Криогенный двойной бак (КДБ2011)
+CDT2012	IFS Cryogenic Dual Tank (CDT2012)	Криогенный двойной бак (КДБ2012)
+CDT2013	IFS Cryogenic Dual Tank (CDT2013)	Криогенный двойной бак (КДБ2013)
+CDT2501	IFS Cryogenic Dual Tank (CDT2501)	Криогенный двойной бак (КДБ2501)
+CDT2502	IFS Cryogenic Dual Tank (CDT2502)	Криогенный двойной бак (КДБ2502)
+CDT2503	IFS Cryogenic Dual Tank (CDT2503)	Криогенный двойной бак (КДБ2503)
+CDT2504	IFS Cryogenic Dual Tank (CDT2504)	Криогенный двойной бак (КДБ2504)
+CDT2505	IFS Cryogenic Dual Tank (CDT2505)	Криогенный двойной бак (КДБ2505)
+CDTcore	iHAL	iHAL Устройство
+CPT2501	Electrostatic Particle Trap (CPT2501)	Электростатическая ловушка частиц (КЛЗЧ2501)
+CT2500	IFS Cryogenic Tank (CT2500)	Криобак (КБ2500)
+CT2501	IFS Cryogenic Tank (CT2501)	Криобак (КБ2501)
+CT2502	IFS Cryogenic Tank (CT2502)	Криобак (КБ2502)
+CT2503	IFS Cryogenic Tank (CT2503)	Криобак (КБ2503)
+CT2504	IFS Cryogenic Tank (CT2504)	Криобак (КБ2504)
+CanardController	Standard Canard	Стандартный стабилизатор
+CargoStorageUnit	SEQ-24 Cargo Storage Unit	Грузовой контейнер «СЕК-24»
+CircularIntake	Circular Intake	Круглый воздухозаборник
+CircularRectennaReceiver	Circular Rectenna Receiver	Круговой приёмник ректенна
+CircularSolarPhotovoltaicReceiver	Circular Solar Photovoltaic Receiver	Круглая солнечная ФЭП
+CircularThermophotovoltaicReceiver	Circular Thermophotovoltaic Receivers	Кольцевой ТФЭП
+CircularUltravioletPhotovoltaicReceiver	Circular Ultraviolet Photovoltaic Receiver	Кольцевой УФФЭП
+Clydesdale	S2-33 "Clydesdale" Solid Fuel Booster	Твердотопливный ускоритель S2-33 «Тяжеловоз»
+CompactFNGenerator	Thermal Electric Effect Generator	Термоэлектрический генератор
+ConformalStorageUnit	SEQ-3C Conformal Storage Unit	Обтекаемый грузовой контейнер «СЕК-3C»
+CrossArcjet	Cross Arcjet RCS	Крестообразный ЭДД РСУ
+DM-SphericalTank-125-111	Mark 1 Spherical Fuel Tank - 5000L	Сферический топливный бак Mark 1 — 5000 л
+DM-SphericalTank-125-140	Mark 1 Spherical Fuel Tank - 10000L	Сферический топливный бак Mark 1 — 10000 л
+DM-SphericalTank-125-55	Mark 1 Spherical Fuel Tank - 612.5L	Сферический топливный бак Mark 1 — 612,5 л
+DM-SphericalTank-125-70	Mark 1 Spherical Fuel Tank - 1250L	Сферический топливный бак Mark 1 — 1250 л
+DM-SphericalTank-125-88	Mark 1 Spherical Fuel Tank - 2500L	Сферический топливный бак Mark 1 — 2500 л
+DPFFReactor	Dusty Plasma Fission Fragment Reactor	ЯРФПП
+DPFFReactor2	Inline Fission Fragment Reactor	Встроенный реактор на осколках деления
+DTMagnetometer	Dual Technique Magnetometer	Двойной магнитометр
+DeadalusEngine	"Daedalus" Inertial Confinement Fusion Engine	Термоядерный двигатель инерциального удержания «Дедал»
+Decoupler.0	TD-06 Decoupler	Отделитель TD-06
+Decoupler.1	TD-12 Decoupler	Отделитель TD-12
+Decoupler.1p5	TD-18 Decoupler	Отделитель TD-18
+Decoupler.2	TD-25 Decoupler	Отделитель TD-25
+Decoupler.3	TD-37 Decoupler	Отделитель TD-37
+Decoupler.4	TD-50 Decoupler	Отделитель TD-50
+DeployableMicrowaveInfraredRectenna	Double Pivoting Phased Array Transceiver	Антенна с двумя поворотными ФР
+DeployableThermalReceiver	Deployable Thermophotovoltaic Receiver	Развертываемый ТФЭП
+DeployableXrayReceiver	Photovoltaic X-Ray Receiver (Deployable)	Развертываемый ФЭРП
+DeployedCentralStation	Probodobodyne Experiment Control Station	Эксперимент. пульт управления «Горизонд»
+DeployedGoExOb	Go-ob ED Monitor	Контрольный блок «Квадрадура-ИД»
+DeployedIONExp	Ionographer PD-22	Ионограф «ПД-22»
+DeployedRTG	Mini-NUK-PD Radioisotope Thermoelectric Generator	Радиоизотоп. термоэлектрич. генератор «Мини-атом»
+DeployedSatDish	Communotron Ground HG-48	Коммунитрон «Земля ХГ-48»
+DeployedSeismicSensor	Grand Slam Passive Seismometer	Пассивный сейсмометр «Большой шлем»
+DeployedSolarPanel	OX-Stat-PD Photovoltaic Panel	Солнечная батарея «Фотовспышка-ПД»
+DeployedWeatherStn	PD-3 Weather Analyzer	Анализатор погоды «Буря ПД-3»
+DiamagneticAntimatterTrap	Diamagnetic Antimatter Container	Диамагнитный контейнер для антиматерии
+DiatomicMetastableHeliumEngine	Diatomic Metastable Helium Engine	Двигатель на двухатомном метастабильном гелии
+DoublePivotedXRayReceiver	Double Pivoted Photovoltaic X-Ray Receiver	Двойной поворотный ФЭРП
+EC2501	IFS Megajoule Super Capacitator SC-2500	Мегаджоульный суперконденсатор IFS SC-2500
+EC2501-125	IFS Megajoule Super Capacitator SC-1250	Мегаджоульный суперконденсатор IFS SC-1250
+EC2501-rad-1	IFS Megajoule Super Capacitator SCR-1	Мегаджоульный суперконденсатор IFS SCR-1
+EC2501-rad-2	IFS Megajoule Super Capacitator SCR-2	Мегаджоульный суперконденсатор IFS SCR-2
+EC2502	Super Lithium Battery	Большая литиевая батарея
+EC2503	Lithium Air Battery	Литий-воздушная батарея
+EnginePlate1p5	EP-18 Engine Plate	Пластина для крепления двигателя EP-18
+EnginePlate2	EP-25 Engine Plate	Пластина для крепления двигателя EP-25
+EnginePlate3	EP-37 Engine Plate	Пластина для крепления двигателя EP-37
+EnginePlate4	EP-50 Engine Plate	Пластина для крепления двигателя EP-50
+EnginePlate5	EP-12 Engine Plate	Пластина для крепления двигателя EP-12
+Engineer7500	ER-7500 Computer Flight Unit	Бортовой компьютер ER-7500
+EngineerChip	Kerbal Engineering System	Инженерная система кербалов
+EquiTriangle0	SP-T06 Structural Panel	Структурная панель SP-T06
+EquiTriangle1	SP-T12 Structural Panel	Структурная панель SP-T12
+EquiTriangle1p5	SP-T18 Structural Panel	Структурная панель SP-T18
+EquiTriangle2	SP-T25 Structural Panel	Структурная панель SP-T25
+FELA	Multi Bandwidth Dish Transceiver (Large)	Широкополосный трансивер (Большой)
+FELT	X-ray Free Electron Laser Transmitter	Рентгеновский передающий ЛСЭ
+FIRGaCo	Open Cycle Gas Core Fission Reactor	ЯРОЦК
+FNAntimatterBottle	RV Antimatter Penning Trap	Ловушка Пеннинга для антиматерии RV
+FNFissionFusionCatReactorMk1	Antimatter Initiated Micro Fusion Reactor	МикроТЯРИАМ
+FNGCMS	Gas Chromatograph Mass Spectrometer	ГМ/МС
+FNLCMS	Liquid Chromatograph Mass Spectrometer	ЖХ/МС
+FNMethaneEngine2	Deinonychus 1-D	Дейноних 1-Д
+FNRutherford	"Rutherford" Vacuum Optimized	«Резерфорд», вакуумный
+FNRutherfordAtmosphere	"Rutherford" Electric Pumped Rocket Engine	ЖРД с электронасосами «Резерфорд»
+FNSmallAugmentedArcjet	ATTILA Thruster	Двигатель "АТИЛЛА"
+FURMaCoSt2	Stellarator Fusion Reactor	СТЯР
+FURMaCoTo	MCF Spherical Tokamak	Сферический токамак ТЯРМУП
+FURMagTar	Magnetized Target Fusion Reactor	ТЯРНМ
+FanShroud.01	S-062 Fan Shroud	Кожух вентилятора С-062
+FanShroud.02	S-12 Fan Shroud	Кожух вентилятора С-12
+FanShroud.03	S-25 Fan Shroud	Кожух вентилятора С-25
+FissionFusionHybridMoltenSaltReactor	Fission-Fusion Hybrid Molten Salt Reactor	Гибридный реактор деления и синтеза на расплаве солей
+FlatSkinGrapheneRadiator	Skin Flat Graphene Radiator	Внешний плоский ГР
+FlatSkinTitaniumRadiator	Skin Flat Titanium Radiator	Внешний плоский ТР
+FoldingThermalDish	Thermal Solar Beamed Power Dish	Термоприемник солнечной энергии
+FuelCell	Fuel Cell	Топливный элемент
+FuelCellArray	Fuel Cell Array	Батарея топливных элементов
+G3.EVAMagnetBoots	EVA Magnetic Boots	
+GearFixed	LY-01 Fixed Landing Gear	Фиксированное шасси LY-01
+GearFree	LY-05 Steerable Landing Gear	Рулевое шасси LY-05
+GearLarge	LY-99 Extra Large Landing Gear	Сверхбольшое шасси LY-99
+GearMedium	LY-60 Large Landing Gear	Большое шасси LY-60
+GearSmall	LY-35 Medium Landing Gear	Среднее шасси LY-35
+GooExperiment	Mystery Goo™ Containment Unit\u0020	Ёмкость с таинственной слизью™
+GrapheneRadiatorBlanket	Graphene Blanket Radiator	Защищённый ГР
+GrapplingDevice	Advanced Grabbing Unit	Модуль захвата «Клешня»
+HECS2.ProbeCore	Probodobodyne HECS2	Горизонд ГЕКС2
+HeatPumpDrill	Heat Pump Drill	Буровой тепловой насос
+HeatShield0	Heat Shield (0.625m)	Тепловой щит (0,625 м)
+HeatShield1	Heat Shield (1.25m)	Тепловой щит (1,25 м)
+HeatShield1p5	Heat Shield (1.875m)	Тепловой щит (1,875 м)
+HeatShield2	Heat Shield (2.5m)	Тепловой щит (2,5 м)
+HeatShield3	Heat Shield (3.75m)	Тепловой щит (3,75 м)
+HighGainAntenna	Communotron HG-55	Коммунотрон HG-55
+HighGainAntenna5.v2	HG-5 High Gain Antenna	Ретрантенна HG-5
+Homestead.AgricultureModule375	Agriculture Module	Сельскохозяйственный модуль
+Homestead.BrigadeModule	Construction Crew Module	Модуль стройбригады
+Homestead.Cargo.Kontainer.1000	Cargo Kontainer (10m)	Грузовой контейнер маршрута (10 м)
+Homestead.Cargo.Kontainer.125	Cargo Kontainer (1.25m)	Грузовой контейнер маршрута (1,25 м)
+Homestead.Cargo.Kontainer.250	Cargo Kontainer (2.5m)	Грузовой контейнер маршрута (2,5 м)
+Homestead.Cargo.Kontainer.375	Cargo Kontainer (3.75m)	Грузовой контейнер маршрута (3,75 м)
+Homestead.Cargo.Kontainer.500	Cargo Kontainer (5.0m)	Грузовой контейнер маршрута (5 м)
+Homestead.Cargo.Kontainer.625	Cargo Kontainer (6.25m)	Грузовой контейнер маршрута (6,25 м)
+Homestead.Cargo.Round.1000	Round Cargo Kontainer (10m)	Круглый грузовой контейнер маршрута (10 м)
+Homestead.Cargo.Round.125	Round Cargo Kontainer (1.25m)	Круглый грузовой контейнер маршрута (1,25 м)
+Homestead.Cargo.Round.250	Round Cargo Kontainer (2.5m)	Круглый грузовой контейнер маршрута (2,5 м)
+Homestead.Cargo.Round.375	Round Cargo Kontainer (3.75m)	Круглый грузовой контейнер маршрута (3,75 м)
+Homestead.Cargo.Round.500	Round Cargo Kontainer (5.0m)	Круглый грузовой контейнер маршрута (5 м)
+Homestead.Cargo.Round.625	Round Cargo Kontainer (6.25m)	Круглый грузовой контейнер маршрута (6,25 м)
+Homestead.ConcreteBunker.250	Concrete Bunker (2.5m)	Бункер бетона (2,5 м)
+Homestead.ConcreteBunker.375	Concrete Bunker (3.75m)	Бункер бетона (3,75 м)
+Homestead.Connector	Route Connector	Коннектор маршрута
+Homestead.Crane	Gantry Crane	Портальный кран
+Homestead.CraneCab	Crane Operator's Cab	Кабина крановщика
+Homestead.Department	Industrial Department	Промышленный отдел
+Homestead.Depot	Depot	Депо
+Homestead.Distributor	Cable Distributor	Кабельный раздатчик
+Homestead.DroneBrigadeModule	Robotic Construction Module	Роботизированный строительный модуль
+Homestead.ExtractorModule375	Extractor Module	Модуль-экстрактор
+Homestead.FabricatorModule375	Fabricator Module	Модуль-фабрикатор
+Homestead.FuelHopper250	Fuel Hopper (2.5m)	Хоппер топлива (2,5 м)
+Homestead.FuelHopper375	Fuel Hopper (3.75m)	Хоппер топлива (3,75 м)
+Homestead.Habitation375	Habitation Module	Жилой модуль
+Homestead.Harvester.125	MHU-100 Bulk Harvester	Промышленный бур MHU-100
+Homestead.Harvester.375	MHU-500 Bulk Harvester	Промышленный бур MHU-500
+Homestead.HarvestingHopper250	Harvesting Hopper (2.5m)	Хоппер сырья (2,5 м)
+Homestead.HarvestingHopper375	Harvesting Hopper (3.75m)	Хоппер сырья (3,75 м)
+Homestead.LifeSupport375	Life Support Module	Модуль жизнеобеспечения
+Homestead.LifeSupportHopper250	LifeSupport Hopper (2.5m)	Хоппер жизнеобеспечения (2,5 м)
+Homestead.LifeSupportHopper375	LifeSupport Hopper (3.75m)	Хоппер жизнеобеспечения (3,75 м)
+Homestead.MaintenanceModule375	Maintenance Module	Модуль обслуживания
+Homestead.ManufacturingHopper250	Manufacturing Hopper (2.5m)	Хоппер продукции (2,5 м)
+Homestead.ManufacturingHopper375	Manufacturing Hopper (3.75m)	Хоппер продукции (3,75 м)
+Homestead.ModuleFrame.250	Module Cargo Frame (2.5m)	Грузовая рама модулей (2,5 м)
+Homestead.ModuleFrame.375	Module Cargo Frame (3.75m)	Грузовая рама модулей (3,75 м)
+Homestead.ModuleFrame.625	Module Cargo Frame (6.25m)	Грузовая рама модулей (6,25 м)
+Homestead.PadKit	Landing Pad Kit	Комплект посадочной площадки
+Homestead.PassengerTerminal	Passenger Terminal	Пассажирский терминал
+Homestead.PowerModule375	Power Module	Энергомодуль
+Homestead.RefineryModule375	Refinery Module	Перерабатывающий модуль
+Homestead.Repository375	Waste Repository	Могильник
+Homestead.Reprocessing375	Spent Fuel Reprocessing	Переработка ОЯТ
+Homestead.ScienceModule375	Science Module	Научный модуль
+Homestead.Shipyard	Shipyard Module	Модуль верфи
+Homestead.Transporter	Transport Computer	Транспортный компьютер
+Homestead.WasteProcessor375	Waste Recycler Module	Модуль переработки отходов
+IFSHexcanSolid	Cylindrical Droptank (Solid)	Цилиндрический СБ (Твёрдые)
+IFSHexcansRadioactive	Cylindrical Droptank (Radioactive)	Цилиндрический СБ (Радиоактивные)
+ISRU	Convert-O-Tron 250	Конвертотрон 250
+ISRU.Converter	ISRU Converter	Конвертер ISRU
+ISRU.Electrolyzer	ISRU Electrolyzer	Электролизер ISRU
+IST2501gas	IFS Inflateable Storage Tank for gases (IST2501gas)	НР для газов (НРХ2501газ)
+IST2501lqd	IFS Inflateable Storage Tank for liquids (IST2501lqd)	НР для жидкостей (НРХ2501жидк)
+IXSMainHullReactor	"IXS Hull" Antimatter Catalyzed Fusion Reactor	Термоядерный реактор с антиматериальным катализом «Корпус IXS»
+IfsWrapperCap	Wrapper Aero Cap	ВО аэродинмический оптекатель
+IfsWrapperCap2	Wrapper Aero Cap Long	ВО аэродинмический оптекатель (Длинный)
+IfsWrapperTank24	Wrapper Droptank (Short)	ВО резервуар (Короткий)
+IfsWrapperTank48	Wrapper Droptank (Medium)	ВО резервуар (Средний)
+IfsWrapperTank96	Wrapper Droptank (Large)	ВО резервуар (Большой)
+InflatableAirlock	Inflatable Airlock	Надувной шлюз
+InflatableHeatShield	Heat Shield (10m)	Тепловой щит (10 м)
+InfraredTelescope	SENTINEL Infrared Telescope	Инфракрасный телескоп «Страж»
+InlineRadiatorWrap	Wrapped Graphene Radiator	Защищённый ГР
+InlineThermalReceiverDish	Inline Solar Beamed Power Dish	Встроенный ТП с зеркалом
+InlineWrappedPhasedArray	Inline Wrapped Phased Array	Встроенный в оболочку фазированный массив
+InlineWrappedThermalReceiver	Wrapped Inline Thermal Receiver	Защищёный микроволновый ТП
+IntakeRadialLong	Adjustable Ramp Intake (Radial)	Регулируемый воздухозаборник (внешниий)
+InterstellarNuclearSaltWaterRocket	"Damysus" Interstellar Nuclear Salt Water Rocket Engine	Межзвёздный двигатель на ядерной солёной воде «Дамисий»
+InterstellarRcs5block	5-way Resistojet RCS Block	Пятиточечный блок МБД РСУ
+InterstellarRcsCorner	4-way Corner Resistojet RCS	Четырехточечный угловой МБД РСУ
+InterstellarRcsTank	Arcjet RCS Service Tank	Расходный бак с ЭДД РСУ
+InterstellarRetractableRcsBlockCurved	Retractable Resistojet RCS Curved	Складывающийся изогнутый МБД РСУ
+InterstellarRetractableRcsBlockCurvedFlat	5-way Retractable Resistojet RCS	Складывающийся пятиточечный блок МБД РСУ
+InterstellarSphereTank	Radial Cryogenic Liquid Fuel Tank X11	Радиальный криобак для ЖТ X11
+JetEngine	J-33 "Wheesley" Turbofan Engine	Турбовентиляторный двигатель J-33 «Кряхтун»
+KSPI.Hex.Container	Hex Segment Cargo Container	Шестисегментный грузовой контейнер
+KSPI.Hex.Radioactive.Container	Hex Segment Radioactive Container	Шестигранный контейнер для радиоактивных веществ
+KSPI.ISRU.Processor	ISRU Processor	Процессор ISRU
+KSPI.ISRU.Processor.Large	ISRU Processor Large	Процессор ISRU (большой)
+KSPI.ISRU.Refrigerator	ISRU Refrigerator	Рефрижиратор ISRU
+KSPIE-VASIMR	VX-500 VASIMR Engine	Двигатель VASIMR VX-500
+KSPIE-VASIMR2	Radial VASIMR Engine	Радиальный двигатель VASIMR
+KSPIE.Hex.Core.Pass	Hex Core Passible Tube	Шесть сердечников с возможностью прохода
+KSPIE.Hex.Core.Tank	Hex Core Liquid Fuel Tank	Бак с шестью сердечниками под ЖТ
+KSPIE.Hex.Elektron	Hex Module ISRU Electrolyzer	Шестимодульный ISRU электролизёр
+KSPIE.Hex.HaberBosch	Hex Module ISRU Converter	Шестимодульный ISRU конвертёр
+KSPIE.Hex.PSA	Hex Module ISRU Refrigerator	Шестимодульный ISRU рефрижератор
+KSPIE.Hex.Sabatier	Hex Module ISRU Processor	Шестимодульный ISRU переработчик
+KSPIE.Hex.Tank	Hex Segment Pressurized Gas Tank	Шестисегментный газовый баллон под давлением
+KSPIE.Hex.Tank.b	Hex Segment Liquid Fuel Tank	Шестисегментный резервуар для ЖТ
+KspLongFixedRadiator	Titanium Radiator Long	Длинный титановый радиатор
+KspLongFixedRadiatorSpace	Graphene Radiator Long	Длинный графеновый радиатор
+KspiAirborneLaser	Airborne Diode Laser Transmitter	Воздушный диодный лазерный передатчик
+KspiAntimatterPlasmaEngine	Antimatter Catalysed Fusion Plasma Engine	Плазменный двигатель на синтезе с антиматериальным катализом
+KspiBlanketRectenna	Blanket Rectenna Receiver	Защищенный приёмник ректенна
+KspiBlanketThermophotovoltaic	Blanket Thermophotovoltaic Receiver	Защищённый ТФЭП
+KspiCentrifuge	Particle Accelerator Centrifuge Ring	Кольцо-центрифуга ускорителя частиц
+KspiCloverRadiator	Graphene Clover Radiator	ГР в форме клевера
+KspiCommandCenterDome	CommandCenter Dome	Купол командного центра
+KspiCubicTruss2	Cubic Truss (2m)	Кубическая Ферма (2м)
+KspiCyclotron	Cyclotron Particle Accelerator	Циклотронный УЗЧ
+KspiDuelMountedArcjet45	Mounted Dual Arcjet RCS 45	Двойной монтируемый ЭДД РСУ 45°
+KspiFoldingRadLarge	Graphene Radiators Folding Large	Большие складные ГР
+KspiFoldingRadMed	Graphene Radiator Folding Medium	Средние складные ГР
+KspiFoldingRadSmall	Graphene Radiator Folding Small	Малые складные ГР
+KspiISRU	All in One IRSU Refinery	Переработчик "Все в одном"
+KspiIXSWarpRing2	Alcubierre Drive (Heavy)	Двигаткль Алькубьерре (Тяжелый)
+KspiInflatableLiquidTank	Inline Inflatable Cryogenic Liquid Fuel Tank	Надувной криобак для топлива
+KspiInfraredTelescope	Infrared Telescope	Инфракрасный телескоп
+KspiInlinePhasedArray	Phased Array Transceiver (Inline)	ФТА (Встроенная)
+KspiLANTR	LANTR	Твердотельный ядерный двигатель
+KspiLightbulb3	"Nuclear Lightbulb" Closed Cycle Gas Core Engine	ГТДЗЦ "Ядерная Лампочка"
+KspiMIFEngine	Magneto Inertial Fusion Engine	МИТЯД
+KspiMagneticNozzle	Plasma Nozzle	Плазменное сопло
+KspiMicrowaveArray	Phased Array Transceiver (Top)	ФТА (Лучшая)
+KspiMiniMagOrion	Mini-Mag Orion	Мини-Маг Орион
+KspiMountedArcjet90	Mounted Arcjet RCS 90	Монтируемый ЭДД РСУ 90°
+KspiNASAaeroShield	Deployable Graphene Heatshield	Раскрывающийся графеновый теплозащитный экран
+KspiNuclearCandle2	CANDLE Traveling Wave Reactor Engine	Тягловый волновой реактор
+KspiNuclearJetEngineOx	Direct Cycle Nuclear Turbojet	ЯТРД прямого цикла
+KspiNuclearRamjetOx	TORY Nuclear Ramjet Engine	ЯПВРД "Тори"
+KspiNuclearSaltWaterRocket	Nuclear Salt Water Rocket Engine	Двигатель на ядерной солёной воде
+KspiPebbleBed	Pebble Bed Reactor	ЯРШЗТВЭЛ
+KspiPerpindicularMountedArcjet	Mounted Perpendicular Arcjet RCS	Монтируемый перпендикулярный ЭДД РСУ
+KspiPlasmaWakefieldAccelerator	Plasma Wakefield Accelerator Engine	Двигатель на плазменном кильватерном ускорителе
+KspiQuantumSingulaityReactor2	DT-R-QS-1 Quantum Singularity Reactor	ДТ-Р-КС-1 КСР
+KspiRadPanelEdge	Graphene Edge Radiator Short	Графеновый радиатор (короткий)
+KspiRadPanelEdge2	Graphene Edge Radiator Long	Длинный графеновый торцевой радиатор
+KspiRadPanelEdge3	Graphene Edge Radiator Medium	Графеновый радиатор (длинный)
+KspiRadPanelLg	Graphene Radiator Curved Rectangular	Изогнутый прямоугольный ГР
+KspiRadPanelSm	Graphene Radiator Curved Square	Изогнутый квадратный ГР
+KspiRadiatorConformal	Conformal Graphene Radiator	Конформный графеновый радиатор
+KspiRadiatorSurfaceHalf	Graphene Radiator Skin Wrapper Wide	ГР в широкой оболочке
+KspiRadiatorSurfaceLong1	Graphene Radiator Skin Wrapper	ГР в оболочке
+KspiRadiatorSurfaceLong2	Graphene Radiator Skin Wrapper x2	ГР в оболочке x2
+KspiRadiatorSurfaceLong3	Graphene Radiator Skin Wrapper x3	ГР в оболочке x3
+KspiRadiatorSurfaceSquare	Graphene Radiator Skin Wrapper 1/2	ГР в оболочке 1/2
+KspiSampleDrill	Surface Sample Collection Drill	Бур для отбора поверхностных проб
+KspiSolarBlanket	Blanket Photovoltaic Solar Power Receiver	Защищёный ФПСЭ
+KspiSpherePhasedArray	Phased Array Transceiver (Sphere)	Фазированная антенна с реле (Сфера)
+KspiThermalTurbojet	Thermal Turbojet Short	Тепловой турбореактивный двигатель, короткий
+KspiTriAlphaFusionReactor	Tri Alpha Colliding Beam Fusion Reactor	ТЯРПВ от "Три Альфа"
+KspiUltravioletBlanket	Blanket Photovoltaic Ultraviolet Power Receiver	Защищенный УФФЭП
+KspiWarpDrive	Alcubierre Drive (Folding)	Двигатель Алькубьерре (Складной)
+KspiWideFixedRadiator	Titanium Radiator Wide	Широкий титановый радиатор
+KspiWrapAroundRadialRadiator	Thermal Radiator Wrap-Around Full	Полностью защищённый радиатор
+KspiWrapAroundRadialRadiatorHalf	Thermal Radiator Wrap-Around 1/2	Полностью защищённый радиатор 1/2
+KspiXLAuger	Large Deployable Universal Mining Auger	БРУ Горный Шнек
+KspieCubicTruss1	Cubic Truss (1m)	Кубическая Ферма (1м)
+KspieCubicTruss10	Cubic Truss (10m)	Кубическая Ферма (10м)
+KspieCubicTruss20	Cubic Truss (20m)	Кубическая Ферма (20м)
+KspieCubicTruss3	Cubic Truss (3m)	Кубическая Ферма (3м)
+KspieCubicTruss5	Cubic Truss (5m)	Кубическая Ферма (5м)
+KspieCubicTrussAdapterLarge	Cubic Truss Adapter (Large)	Адаптер для кубической фермы (Большой)
+KspieCubicTrussAdapterLong	Cubic Truss Adapter (Long)	Адаптер для кубической фермы (Длинный)
+KspieCubicTrussAdapterShort	Cubic Truss Adapter (Short)	Адаптер для кубической фермы (Короткий)
+KspieCubicTrussHalf	Cubic Truss (0.5m)	Кубическая Ферма (0.5м)
+KspieCubicTrussHub	Cubic Truss Hub	Центр кубической фермы
+KspieFlushRadialMount	Radial Mount	Радиальный монтаж
+KspieHeavyRCS	Heavy 5-Way RCS Block	Тяжёлый пятиточечный блок РСУ
+KspieNode	Hexagonal structure	Шестиугольная структура
+KspieNuclearSaltWaterMixer	ISRU Nuclear Salt Water Mixer	Смеситель ядерной солёной воды ISRU
+KspieSIGINT	Oversized Gold Thermal Dish Receiver (Inline)	Массивный золотой ТП (Встроенный)
+KspieSIGINTEnd	Oversized Gold Thermal Dish Receiver (Head)	Массивный золотой ТП (Головной)
+KspieSolarPanel	Triangle Solar Panel	Треугольная солнечная панель
+LH.IcarusTruss	Truss x1	Ферма x1
+LH.IcarusTruss13	Truss x13	Ферма x13
+LH.IcarusTruss2	Truss x2	Ферма x2
+LH.IcarusTruss21	Truss x21	Ферма x21
+LH.IcarusTruss3	Truss x3	Ферма x3
+LH.IcarusTruss5	Truss x5	Ферма x5
+LH.IcarusTruss8	Truss x8	Ферма x8
+LH.IcarusTrussEnd	Truss Command Pod	Командный фермо-кокон
+Large.Crewed.Lab	Mobile Processing Lab MPL-LG-2	Мобильная лаборатория MPL-LG-2
+LargeFNGeneratorMk1	Charged Particle Direct Power Converter	ПМЗЧП
+LargeFlatRadiator	Graphene Radiator Winged Edge Short	Короткий ГР-крыло
+LargeFlatRadiator2	Graphene Radiator Winged Edge Long	Длинный ГР-крыло
+LargeTank	Large Holding Tank	Большой контейнер для сырья
+Laser.IR	DT-L-IR-1 Laser Beam Transmitter	ДТ-Л-ИК-1 Передатчик лазерного луча
+LaserTransmitter	Diode Beamed Power Laser	Диодный лазер
+LaunchEscapeSystem	Launch Escape System	Система аварийного спасения
+LgRadialSolarPanel	OX-STAT-XL Photovoltaic Panels	Фотоэлектрическая панель OX-STAT-XL
+LiquidCoreEngine2	Liquid Core Reactor Engine	Двигатель с жидкой активной зоной
+LiquidEngineKE-1	Kerbodyne KE-1 "Mastodon" Liquid Fuel Engine	Жидкостный двигатель Кербодайн KE-1 «Мастодонт»
+LiquidEngineLV-T91	LV-T91 "Cheetah" Liquid Fuel Engine	Жидкостный ракетный двигатель LV-T91 «Гепард»
+LiquidEngineLV-TX87	LV-TX87 "Bobcat" Liquid Fuel Engine	Жидкостный ракетный двигатель LV-TX87 «Рысь»
+LiquidEngineRE-I2	RE-I2 "Skiff" Liquid Fuel Engine	Жидкостный ракетный двигатель RE-I2 «Скиф»
+LiquidEngineRE-J10	RE-J10 "Wolfhound" Liquid Fuel Engine	Жидкостный ракетный двигатель RE-J10 «Волкодав»
+LiquidEngineRK-7	RK-7 "Kodiak" Liquid Fueled Enine	Жидкостный ракетный двигатель RK-7 «Медведь»
+LiquidEngineRV-1	RV-1 "Cub" Vernier Engine	Двигатель малой тяги RV-1 «Юнец»
+MEMLander	Munar Excursion Module (M.E.M.)	Мунный экспедиционный отсек
+MHDGenerator	Magnetohydrodynamic Electric Generator	МГД электрогенератор
+MK1CrewCabin	Mk1 Crew Cabin	Кабина экипажа Mk1
+MK1Fuselage	Mk1 Liquid Fuel Fuselage	Фюзеляж с жидким топливом Mk1
+MK1IntakeFuselage	Mk1 Diverterless Supersonic Intake	Фиксированный сверхзвуковой воздухозаборник Mk1
+Magnetometer	Magnetometer Boom	Стрела магнетометра
+Mark1Cockpit	Mk1 Cockpit	Кабина Mk1 (БЕЗ НАДДУВА)
+Mark2Cockpit	Mk1 Inline Cockpit	Интегрированная кабина Mk1 (БЕЗ НАДДУВА)
+MassiveBooster	S1 SRB-KD25k "Kickback" Solid Fuel Booster	Твердотопливный ускоритель SRB-KD25k «Булава»
+MicroWaveR.Radial	Phased Array (Radial)	Фазированная антенна (Радиальная)
+MicroWaveTransducer2	Microwave Transducer DT-MW-TD-32x	Микроволновый преобразователь ДТ-МВ-ПО-32x
+MicrowaveRectenna2	Multi Bandwidth Dish Transceiver (Shielded)	Широкополосный трансивер (Экранированный)
+MicrowaveThermalRecieverMk2	Thermal Receiver Mk2	Теплоприемник Mk2
+MiniDrill	Drill-O-Matic Junior' Mining Excavator	Буровая установка «Буромат младший»
+MiniISRU	Convert-O-Tron 125	Конвертотрон 125
+Mite	FM1 "Mite" Solid Fuel Booster	Твердотопливный ускоритель FM1 «Клещ»
+Mk1FuselageStructural	Structural Fuselage	Структурный фюзеляж
+Mk2Pod	Mk2 Command Pod	Командный отсек Mk2
+MoltenSaltReactor	Molten Salt Reactor	ЯРРС
+MpoProbe	MPO Probe	Зонд ОСМ
+MtmStage	MTM Stage	Ступень ТММ
+MuonCatFusionReactor2	Muon Catalyzed Fusion Reactor	ТЯРМК
+NuclearSaltWaterISRU	ISRU Nuclear Fuel Processor	Переработчик ядерного топлива ISRU
+OmniArcjetRCS	Omnidirectional Vernier RCS Thruster System	Всенаправленный верньерный РСУ двигатель
+OpenCycleGasCoreRocket2	Open Cycle Gas Core Engine	Двигатель с газофазной активной зоной открытого цикла
+OrbitalScanner	M4435 Narrow-Band Scanner	Узкополосный сканер M4435
+OversizedAluminiumThermalReceiverDish	Oversized Aluminium Thermal Dish Receiver (Inline)	Массивный алюминиевый ТП (Встроенный)
+OversizedAluminiumThermalReceiverDishEnd	Oversized Aluminium Thermal Dish Receiver (Head)	Массивный алюминиевый ТП (Головной)
+OversizedMicrowaveDishTransciever	Oversized Microwave Dish Transceiver	Объемный микроволновый трансивер
+OversizedMicrowaveDishTranscieverEnd	Oversized Microwave Dish Transceiver Head	Головной Объемный микроволновый трансивер
+PGT2501	IFS Pressurized Gas Tank (PGT2501)	Газовый резервуар под давлением (ГРД2501)
+Panel0	SP-S06 Structural Panel	Структурная панель SP-S06
+Panel1	SP-S12 Structural Panel	Структурная панель SP-S12
+Panel1p5	SP-S18 Structural Panel	Структурная панель SP-S18
+Panel2	SP-S25 Structural Panel	Структурная панель SP-S25
+PivotedInfraredMirror	Double Pivoted Infrared Mirror	Двойное поворотное инфракрасное зеркало
+PivotedLightMirror	Double Pivoted Light Mirror	Двойное поворотное световое зеркало
+PivotedThermoPhotovoltaicReceiver	Double Pivoted Thermophotovoltaic Receiver	Двойной поворотный ТФЭП
+PlasmaJetMagnetoInertialReactor	Plasma Jet Magneto Inertial Fusion Reactor	ПСМИТЯР
+Pollux	THK "Pollux" Solid Fuel Booster	Реактивный ускоритель THK «Поллукс» на твердом топливе
+PositronsTank125	Positron Bose Einstein Condensate (P-BEC-3)	Конденсат Бозе — Эйнштейна позитронов (P-BEC-3)
+PositronsTank250	Positron Bose Einstein condensate (P-BEC-1)	Конденсат Бозе — Эйнштейна позитронов (P-BEC-1)
+R8winglet	AV-R8 Winglet	Стабилизатор AV-R8
+RAPIER	CR-7 R.A.P.I.E.R. Engine	Двигатель CR-7 Р.А.П.И.Р.А.
+RCSBlock.v2	RV-105 RCS Thruster Block	Блок двигателей РСУ RV-105
+RCSFuelTank	FL-R120 RCS Fuel Tank	Монотопливный бак FL-R120
+RCSLinearSmall	Place Anywhere 1 Linear RCS Port	Линейная РСУ левого борта «Гдеугодно-1»
+RCSTank1-2	FL-R750 RCS Fuel Tank	Монотопливный бак FL-R750
+RCSblock.01.small	RV-1X Variable Thruster Block	Двигатель с регулируемой тягой «Вектор-1X»
+RFC2500	IFS Radioactive Fuel Container (RFC2500)	Контейнер с радиоактивным топливом (КРТ2500)
+RFC2501	IFS Radioactive Fuel Container (RFC2501)	Контейнер с радиоактивным топливом (КРТ2501)
+RFC2502	IFS Radioactive Fuel Container (RFC2502)	Контейнер с радиоактивным топливом (КРТ2502)
+RadialAluminiumThermalDish	Radial Aluminium Thermal Dish Receiver	Радиальный алюминиевый ТП
+RadialAtmosphericScoop	Radial Atmospheric Scoop	Радиальный атмосферный сборщик
+RadialDrill	Drill-O-Matic' Mining Excavator	Буровая установка «Буромат»
+RadialOreTank	Radial Holding Tank	Радиальный контейнер для сырья
+RadialRadiatorzzz	Titanium Convector Radiator Radial	Радиальный конвекторный ТР
+RectlinearRoverAdaptorBattery	Rectlinear Rover Adaptor	Прямоугольный переходник ровера — батарея
+RectlinearRoverAdaptorGasTank	Rectlinear Rover Adaptor Gas	Прямоугольный переходник ровера — газовый бак
+RectlinearRoverAdaptorLiquidTank	Rectlinear Rover Adaptor Liquid	Прямоугольный переходник ровера — жидкостный бак
+RectlinearRoverAdaptorSuperLithiumBattery	Rectlinear Rover Adaptor Super	Прямоугольный переходник ровера — суперлитиевая батарея
+RegolithDrill	Regolith Drill	Реголитный бур
+RelayAntenna100	RA-100 Relay Antenna	Ретранслятор RA-100
+RelayAntenna5	RA-2 Relay Antenna	Ретранслятор RA-2
+RelayAntenna50	RA-15 Relay Antenna	Ретранслятор RA-15
+ReleaseValve	FTE-1 Drain Valve	Сливной клапан FTE-1
+RobotArmScanner.S1	CRSY Light Scanning Arm	Легкая сканирующая рука «Кроха»
+RobotArmScanner.S2	SPRT Medium Scanning Arm	Средняя сканирующая рука «Универсал»
+RobotArmScanner.S3	OPPO Large Scanning Arm	Большая сканирующая рука «Колосс»
+Rockomax16.BW	Rockomax X200-16 Fuel Tank	Топливный бак Рокомакс X200-16
+Rockomax32.BW	Rockomax X200-32 Fuel Tank	Топливный бак Рокомакс X200-32
+Rockomax64.BW	Rockomax Jumbo-64 Fuel Tank	Топливный бак Рокомакс «Джамбо-64»
+Rockomax8BW	Rockomax X200-8 Fuel Tank	Топливный бак Рокомакс X200-8
+RotorEngine.02	R121 Turboshaft Engine	Турбореактивный двигатель Р-121
+RotorEngine.03	R7000 Turboshaft Engine	Турбореактивный двигатель Р-7000
+SSME	S3 KS-25 "Vector" Liquid Fuel Engine	ЖРД S3 KS-25 «Вектор»
+ScienceBox	Experiment Storage Unit	Модуль хранения экспериментов
+Separator.0	TS-06 Stack Separator	Пирокольцо TS-06
+Separator.1	TS-12 Stack Separator	Пирокольцо TS-12
+Separator.1p5	TS-18 Stack Separator	Пирокольцо TS-18
+Separator.2	TS-25 Stack Separator	Пирокольцо TS-25
+Separator.3	TS-37 Stack Separator	Пирокольцо TS-37
+Separator.4	TS-50 Stack Separator	Пирокольцо TS-50
+ServiceBay.125.v2	Service Bay (1.25m)	Служебный отсек (1,25 м)
+ServiceBay.250.v2	Service Bay (2.5m)	Служебный отсек (2,5 м)
+ServiceModule18	SM-18 Service Module	Служебный отсек SM-18
+ServiceModule25	SM-25 Service Module	Служебный отсек SM-25
+Shrimp	F3S0 "Shrimp" Solid Fuel Booster	Твердотопливный ускоритель F3S0 «Креветка»
+ShroudedDecoupler	ShroudedDecoupler	Отделитель с обтекателем
+Size.1.5.Cone	Protective Rocket Nosecone Mk5A	Защитный головной обтекатель Мк5А
+Size1p5.Monoprop	FL-R400 RCS Fuel Tank	Монотопливный бак FL-R400
+Size1p5.Size0.Adapter.01	FL-A150 Fuel Tank Adapter	Переходник для топливных баков FL-A150
+Size1p5.Size1.Adapter.01	FL-A151L Fuel Tank Adapter	Переходник для топливных баков FL-A151L
+Size1p5.Size1.Adapter.02	FL-A151S Fuel Tank Adapter	Переходник для топливных баков FL-A151S
+Size1p5.Size2.Adapter.01	FL-A215 Fuel Tank Adapter	Переходник для топливных баков FL-A215
+Size1p5.Strut.Decoupler	Size 1.5 Decoupler	Отделитель (размер 1,5)
+Size1p5.Tank.01	FL-TX220 Fuel Tank	Топливный бак FL-TX220
+Size1p5.Tank.02	FL-TX440 Fuel Tank	Топливный бак FL-TX440
+Size1p5.Tank.03	FL-TX900 Fuel Tank	Топливный бак FL-TX900
+Size1p5.Tank.04	FL-TX1800 Fuel Tank	Топливный бак FL-TX1800
+Size1p5.Tank.05	FL-C1000 Fuel Tank	Топливный бак FL-C1000
+Size1to0ServiceModule	SM-6A Service Module	Служебный отсек SM-6A
+Size2LFB.v2	LFB KR-1x2 "Twin-Boar" Liquid Fuel Engine	ЖРД KR-1x2 «Курьер»
+Size3.Size4.Adapter.01	Kerbodyne S3-S4 Adapter Tank	Бак-переходник Кербодайн S3-S4
+Size3AdvancedEngine	Kerbodyne KR-2L+ "Rhino" Liquid Fuel Engine	ЖРД Кербодайн KR-2L+ «Носорог»
+Size3EngineCluster	S3 KS-25x4 "Mammoth" Liquid Fuel Engine	ЖРД KS-25x4 «Мамонт»
+Size3LargeTank	Kerbodyne S3-14400 Tank	Бак Кербодайн S3-14400
+Size3MediumTank	Kerbodyne S3-7200 Tank	Бак Кербодайн S3-7200
+Size3SmallTank	Kerbodyne S3-3600 Tank	Бак Кербодайн S3-3600
+Size3To2Adapter.v2	Kerbodyne ADTP-2-3	Адаптер Кербодайн ADTP-2-3
+Size4.EngineAdapter.01	Kerbodyne Engine Cluster Adapter Tank	Бак-переходник для связки двигателей Кербодайн
+Size4.Tank.01	Kerbodyne S4-64 Fuel Tank	Топливный бак Кербодайн S4-64
+Size4.Tank.02	Kerbodyne S4-128 Fuel Tank	Топливный бак Кербодайн S4-128
+Size4.Tank.03	Kerbodyne S4-256 Fuel Tank	Топливный бак Кербодайн S4-256
+Size4.Tank.04	Kerbodyne S4-512 Fuel Tank	Топливный бак Кербодайн S4-512
+SmallFNGeneratorMk1	Thermal Power Generator	Террмоэлектрический генератор
+SmallFlatRadiator	Flat Graphite Radiator Panel	Плоский графитовый радиатор
+SmallGearBay	LY-10 Small Landing Gear	Малое шасси LY-10
+SmallTank	Small Holding Tank	Маленький контейнер для сырья
+SolarMoltenSaltReceiver	Solar Concentrating Mirror Thermal Receiver	Зеркальный ТФЭП
+StandardCtrlSrf	Elevon 1	Элевон 1
+SurfAntenna	Communotron 16-S	Коммунотрон 16-S
+SurfaceScanner	Surface Scanning Module	Модуль сканирования поверхности
+SurveyScanner	M700 Survey Scanner	Панорамный сканер M700
+TPcone0m1	Oscar-Cap 0.625m Fuel Tank	Топливный бак Oscar-Cap 0,625 м
+TPcone1m1	FL-T128C 1.25m Nose Tank	Носовой бак FL-T128C 1,25 м
+TPcone1m2	FL-T128CS 1.25m Slanted Nose Tank	Скошенный носовой бак FL-T128CS 1,25 м
+TPcone2m	Rockomax FTP-16 2.5m Nose Tank	Носовой бак Рокомакс FTP-16 2,5 м
+TPcone3m	Kerbodyne S3-2400-FTP Nose Tank	Носовой бак Кербодайн S3-2400-FTP
+TPdecoupler0m	FTP-DS0 Stack Decoupler (0.625m)	Отделитель FTP-DS0 (0,625 м)
+TPdecoupler1m	FTP-DS1 Stack Decoupler (1.25m)	Отделитель FTP-DS1 (1,25 м)
+TPdecoupler2m	FTP-DS2 Stack Decoupler (2.5m)	Отделитель FTP-DS2 (2,5 м)
+TPdecoupler3m	FTP-DS3 Stack Decoupler (3.75m)	Отделитель FTP-DS3 (3,75 м)
+TPdome1m1	FL-T100-FTP Bottom Dome	Донный купол FL-T100-FTP
+TPdome2m	Rockomax FTP-8 2.5m Bottom Dome	Донный купол Рокомакс FTP-8 2,5 м
+TPdome3m	Kerbodyne S3-1200-FTP Dome Tank	Бак-купол Кербодайн S3-1200-FTP
+TPmono0mL01875	FL-R05 RCS Fuel Tank	Бак топлива РСУ FL-R05
+TPmono1mL02850	FL-R13 RCS Fuel Tank	Бак топлива РСУ FL-R13
+TPmono2mL05000	FL-R15 RCS Fuel Tank	Бак топлива РСУ FL-R15
+TPmono3mL05000	FL-R375 RCS Fuel Tank	Бак топлива РСУ FL-R375
+TPtank0mL00175	Oscar-A 0.625m Fuel Tank	Топливный бак Oscar-A 0,625 м
+TPtank0mL00700	Oscar-C 0.625m Fuel Tank	Топливный бак Oscar-C 0,625 м
+TPtank0mL01350	Oscar-D 0.625m Fuel Tank	Топливный бак Oscar-D 0,625 м
+TPtank0mL01875	Probodobodyne 0.625m FTP-100 Fuel Tank	Топливный бак Горизонд FTP-100 0,625 м
+TPtank1m0mA	FL-A100-FTP Adapter Tank	Бак-переходник FL-A100-FTP
+TPtank1mL00313	FL-T50-FTP Fuel Tank	Топливный бак FL-T50-FTP
+TPtank1mL00938-Nuke	FL-T200N Propellant Tank	Бак рабочего тела FL-T200N
+TPtank1mL01875-Nuke	FL-T400N Propellant Tank	Бак рабочего тела FL-T400N
+TPtank1mL03750-Nuke	FL-T800N Propellant Tank	Бак рабочего тела FL-T800N
+TPtank1mL05625	FL-T1200-FTP Fuel Tank	Топливный бак FL-T1200-FTP
+TPtank2m1mA	Rockomax X200-8A Adapter Tank	Бак-переходник Рокомакс X200-8A
+TPtank2mL00469	Rockomax X200-4A 2.5m Fuel Tank	Топливный бак Рокомакс X200-4A 2,5 м
+TPtank2mL01875-Nuke	Rockomax Nuc-16 Propellant Tank	Бак рабочего тела Рокомакс Nuc-16
+TPtank2mL03750-Nuke	Rockomax Nuc-32 Propellant Tank	Бак рабочего тела Рокомакс Nuc-32
+TPtank2mL05625	Rockomax X200-48 2.5m Fuel Tank	Топливный бак Рокомакс X200-48 2,5 м
+TPtank2mL07500-Nuke	Rockomax Nuc-64 Propellant Tank	Бак рабочего тела Рокомакс Nuc-64
+TPtank2mL11250	Rockomax X200-96 2.5m Fuel Tank	Топливный бак Рокомакс X200-96 2,5 м
+TPtank2mL15000	Rockomax X200-128 2.5m Fuel Tank	Топливный бак Рокомакс X200-128 2,5 м
+TPtank3m2mA	Kerbodyne S3-5080A Adapter Tank	Бак-переходник Кербодайн S3-5080A
+TPtank3m2mA2	Kerbodyne S3-3000A Adapter Tank	Бак-переходник Кербодайн S3-3000A
+TPtank3mL00938	Kerbodyne S3-1800-FTP Tank	Бак Кербодайн S3-1800-FTP
+TPtank3mL03750-Nuke	Kerbodyne S3-N7200 Propellant Tank	Бак рабочего тела Кербодайн S3-N7200
+TPtank3mL05625	Kerbodyne S3-10800-FTP Tank	Бак Кербодайн S3-10800-FTP
+TPtank3mL11250	Kerbodyne S3-21600-FTP Tank	Бак Кербодайн S3-21600-FTP
+TPtank3mL15000	Kerbodyne S3-28800-FTP Tank	Бак Кербодайн S3-28800-FTP
+TPtankCube050	ProbeSat Cube-050 Tank	Бак ProbeSat Cube-050
+TPtankCube075	ProbeSat Cube-075 Tank	Бак ProbeSat Cube-075
+TPtankCube125	ProbeSat Cube-125 Tank	Бак ProbeSat Cube-125
+TPtankR01	RP-100 Radial Pressurized Tank	Радиальный баллон высокого давления RP-100
+TPtankR02	RP-200 Radial Pressurized Tank	Радиальный баллон высокого давления RP-200
+TPtankR03	RP-400 Radial Pressurized Tank	Радиальный баллон высокого давления RP-400
+TPtankTri	ProbeSat TriPanel Tank	Трёхпанельный бак ProbeSat
+TRN23R	"Krusader" Thermal Rocket Nozzle	Тепловое ракетное сопло "Крестоносец"
+ThermalAirospikeHybrid	"Phoenix" Thermal Aerospike Turbo Ramjet Hybrid	Тепловой клиновоздушный турбопрямоточный двигатель «Феникс»
+ThermalAntimatterReactor	Positron Antimatter Reactor	Позитронный реактор на антиматерии
+ThermalReceiverDish	Radial Gold Thermal Dish Receiver	Радиальный золотой ТП
+ThermalTurboJetVTOL2	"Pelican" Thermal Turbojet VTOL	Тепловой турбореактивный двигатель вертикального взлёта
+Thoroughbred	S2-17 "Thoroughbred" Solid Fuel Booster	Твердотопливный ускоритель S2-17 «Жеребец»
+Timberwind	"Timberwind" Rotating Fluidized Bed Reactor Engine	Двигатель с вращающимся реактором с псевдоожиженным слоем
+ToroidalAntiprotonAntimatterTank	Electrostatic Antiproton Storage Ring	Электростатическое накопительное кольцо антипротонов
+ToroidalPositronAntimatterTank	Electrostatic Positronium Storage Ring	Электростатическое накопительное кольцо позитрония
+ToroidalTankHub	Toroidal Hub	Тороидальная ступица
+TrackBodiesTelescope	TB-75M Telescope	Телескоп TB-75M
+Triangle0	SP-R06 Structural Panel	Структурная панель SP-R06
+Triangle1	SP-R12 Structural Panel	Структурная панель SP-R12
+Triangle1p5	SP-R18 Structural Panel	Структурная панель SP-R18
+Triangle2	SP-R25 Structural Panel	Структурная панель SP-R25
+Tube1	T-12 Structural Tube	Структурная труба T-12
+Tube1p5	T-18 Structural Tube	Структурная труба T-18
+Tube2	T-25 Structural Tube	Структурная труба T-25
+Tube3	T-37 Structural Tube	Структурная труба T-37
+Tube4	T-50 Structural Tube	Структурная труба T-50
+TweakableAntimatterReactor2	Beam Core Antimatter Reactor	ПЯРА
+UmbrellaRadiatorGE1600	Thermal Receiver Umbrella Radiator	Зонтообразный ГР
+UniversalDrill	Universal Drill	Универсальный бур
+VARIES	VARIES Antimatter Catalyzed Fusion Drive	Термоядерный двигатель с антиматериальным катализом VARIES
+VISTAEngine	VISTA Fusion Engine	Термоядерный двигатель «Виста»
+WarpDrive	Alcubierre Drive (Light)	Двигатель Алькубьерре (Легкий)
+WrappedPhotovoltaicReceiver2	Wrapped Photovoltaic X-Ray Receiver	Защищённый ФЭРП
+ZPinchFusionAirospike2	Aerospike Z-Pinch Fusion Engine	Клиновоздушный термоядерный двигатель на Z-пинче
+ZPinchFusionEngine2	Z-pinch Fusion Engine	Термоядерный двигатель на Z-пинче
+activeCoolingSystemv3	Active Cooling System	Система активного охлаждения
+adapterEngines	Mk3 Engine Mount	Крепление для двигателей Mk3
+adapterLargeSmallBi	TVR-200L Stack Bi-Adapter	Двойной адаптер TVR-200L
+adapterLargeSmallQuad	TVR-400L Stack Quad-Adapter	Четверной адаптер TVR-400L
+adapterLargeSmallTri	TVR-300L Stack Tri-Adapter	Тройной адаптер TVR-300L
+adapterMk3-Mk2	Mk3 to Mk2 Adapter	Адаптер Mk3 на Mk2
+adapterMk3-Size2	Mk3 to 2.5m Adapter	Адаптер Mk3 на 2,5 м
+adapterMk3-Size2Slant	Mk3 to 2.5m Adapter Slanted	Скошенный адаптер Mk3 на 2,5 м
+adapterSize2-Mk2	2.5m to Mk2 Adapter	Адаптер 2,5 м на Mk2
+adapterSize2-Size1	C7 Brand Adapter - 2.5m to 1.25m	Фирменный адаптер C7 2,5 на 1,25 м
+adapterSize2-Size1Slant	C7 Brand Adapter Slanted - 2.5m to 1.25m	Скошенный фирменный адаптер C7 2,5 на 1,25 м
+adapterSize3-Mk3	Mk3 to 3.75m Adapter	Адаптер Mk3 на 3,75 м
+adapterSmallMiniShort	FL-A5 Adapter	Адаптер FL-A5
+adapterSmallMiniTall	FL-A10 Adapter	Адаптер FL-A10
+advSasModule	Advanced Inline Stabilizer	Встраиваемый улучшенный гиродин
+airScoop	XM-G50 Radial Air Intake	Радиальный воздухозаборник XM-G50
+airbrake1	A.I.R.B.R.A.K.E.S	А.Э.Р.О.Т.О.Р.М.О.З.
+airlinerCtrlSrf	FAT-455 Aeroplane Control Surface	Управляющая поверхность ТОЛСТЯК-455
+airlinerMainWing	FAT-455 Aeroplane Main Wing	Несущее крыло ТОЛСТЯК-455
+airlinerTailFin	FAT-455 Aeroplane Tail Fin	Киль ТОЛСТЯК-455
+airplaneTail	Tail Connector A	Хвостовая балка, тип A
+airplaneTailB	Tail Connector B	Хвостовая балка, тип B
+antprocess	Cyclotron Antiproton Factory	Циклотронный антипротонный завод
+asasmodule1-2	Advanced Reaction Wheel Module, Large	Большой улучшенный гиродин
+avionicsNoseCone	CH-J3 Fly-By-Wire Avionics Hub	Блок управления авионикой CH-J3
+basicFin	Basic Fin	Простой стабилизатор
+batteryBank	Z-1k Rechargeable Battery Bank	Аккумуляторная батарея Z-1k
+batteryBankLarge	Z-4K Rechargeable Battery Bank	Аккумуляторная батарея Z-4K
+batteryBankMini	Z-200 Rechargeable Battery Bank	Аккумуляторная батарея Z-200
+batteryPack	Z-100 Rechargeable Battery Pack	Аккумуляторная батарея Z-100
+bluedog.1875.NoseSep	Prometheus SRB Nosecone Separatron	Носовой конус с двигателем разделения Prometheus SRB
+bluedog.1875.RadialDecoupler	Prometheus 1.875m Radial Decoupler	Радиальный отделитель Prometheus 1,875 м
+bluedog.1875.RadialSep	Prometheus SRB Radial Separatron	Радиальный двигатель разделения Prometheus SRB
+bluedog.AIMP.Star13	Staara-13-A "Retras" Solid Rocket Motor	Твердотопливный двигатель Staara-13-A «Retras»
+bluedog.AJ10.118F	JA10-118-F10 "Hebel" Liquid Engine	ЖРД JA10-118-F10 «Hebel»
+bluedog.Ablestar.Fairing.SAF	BD-AFB-AS Alphastar Fairing Base SAF	Основание обтекателя BD-AFB-AS Alphastar (SAF)
+bluedog.Agena.AInterstage	Belle-A 1.25m to 0.9375 Interstage	Межступенчатый переходник Belle-A 1,25 м на 0,9375 м
+bluedog.Agena.EngineMount	Belle 0.9375m Engine Mount	Крепление двигателей Belle 0,9375 м
+bluedog.Agena.MultiPayloadAdapter	Belle-MPA Multiple Payload Adapter	Адаптер нескольких полезных нагрузок Belle-MPA
+bluedog.Agena.POPPY.fairingBase.SAF	Belle-RPP 1.25m "Rhoeas" Fairing Base SAF	Основание обтекателя Belle-RPP 1,25 м «Rhoeas» (SAF)
+bluedog.Agena.SAC	Belle-4900 Fairing Base SAF	Основание обтекателя Belle-4900 (SAF)
+bluedog.Agena.SLV3B.Fairing.SAF	Bossart-PCR3B-SF 1.875m Fairing Base SAF	Основание обтекателя Bossart-PCR3B-SF 1,875 м (SAF)
+bluedog.Agena.SOT.SupportSkirt.SAF	Belle-SOT-SS Structural Support Skirt SAF	Структурная опорная юбка Belle-SOT-SS (SAF)
+bluedog.Agena.StandardFairingBase	Belle-4900 Fairing Base	Основание обтекателя Belle-4900
+bluedog.Agena.StraightInterstage	Belle 0.9375 Interstage	Межступенчатый переходник Belle 0,9375 м
+bluedog.Agena.Tank.Short	Belle-120A Liquid Fuel Tank	Топливный бак Belle-120A
+bluedog.Agena.Titan33B.adapterFairingBase	Prometheus-33B-FB 1.875m Adapter Fairing Base SAF	Основание обтекателя-адаптера Prometheus-33B-FB 1,875 м (SAF)
+bluedog.Agena.UllageMotor	Belle-PSB Ullage Motor	Двигатель осадки топлива Belle-PSB
+bluedog.AgenaB.FairingBase.Ranger.SAF	Belle-RPF 0.9375m Fairing Base SAF	Основание обтекателя Belle-RPF 0,9375 м (SAF)
+bluedog.AgenaD.FairingBase.LunarOrbiterSAF	Belle-Codac 0.9375m Fairing Base SAF	Основание обтекателя Belle-Codac 0,9375 м (SAF)
+bluedog.Apollo.APAS75	Octans 75-A Androgynous Docking Port	Андрогинный стыковочный узел Octans 75-A
+bluedog.Apollo.Block1.Nose	Kane Nose Cone	Носовой конус Kane
+bluedog.Apollo.Block2.SM	Kane-11-MSM Service Module	Служебный модуль Kane-11-MSM
+bluedog.Apollo.Block2.SPS	Kane-11-SE60 Service Propulsion System	Маршевая двигательная установка Kane-11-SE60
+bluedog.Apollo.EngineMount	Kane-11-EMT 2.5m Engine Mount	Крепление двигателей Kane-11-EMT 2,5 м
+bluedog.Apollo.Feetshield	Kane-11-RFHS 2.5m Advanced Heat Shield	Улучшенный теплозащитный экран Kane-11-RFHS 2,5 м
+bluedog.Apollo.LES	Kane-11-LES PEBKAC Launch Escape System	Система аварийного спасения Kane-11-LES PEBKAC
+bluedog.Apollo.RCS.EngineQuad	Kane-ACT4-E RCS Engine Thruster Quad	Счетверённый блок двигателей РСУ Kane-ACT4-E
+bluedog.Athena3.Adapter2p5.SAF	Minerva-VLL-III 2.5m Adapter SAF	Адаптер Minerva-VLL-III 2,5 м (SAF)
+bluedog.Atlas.1p25m.fairingBase.SAF	Bossart LVO1 1.25m Fairing Base SAF	Основание обтекателя Bossart LVO1 1,25 м (SAF)
+bluedog.Atlas.tricoupler	Bossart-STC3-Tri-coupler	Тройной соединитель Bossart-STC3
+bluedog.AtlasV.500Fairing.SAF	Muo-V-5XX 3.5m Fairing Base Adapter SAF	Адаптер-основание обтекателя Muo-V-5XX 3,5 м (SAF)
+bluedog.AtlasV.AJ60motor	Muo-JA206-S1080 Solid Rocket Booster	Твердотопливный ускоритель Muo-JA206-S1080
+bluedog.AtlasV.GEM63	Muo-CGR63-S1080 "Diamond" Solid Rocket Booster	Твердотопливный ускоритель Muo-CGR63-S1080 «Diamond»
+bluedog.AtlasV.HLVnoseCone	Muo 5HV 2.5m Nose Cone	Носовой конус Muo 5HV 2,5 м
+bluedog.AtlasV.RD180engine	Muo-V-DR180 "Czar" Liquid Engine	ЖРД Muo-V-DR180 «Czar»
+bluedog.AtlasV.SRMDecoupler	Muo-5GADC Radial Decoupler	Радиальный отделитель Muo-5GADC
+bluedog.AtlasV.Star5F	Muo-V-SF5 "Bronu" Separation Motor	Двигатель разделения Muo-V-SF5 «Bronu»
+bluedog.Burner2	MSPB-II Upper Stage Kit	Комплект верхней ступени MSPB-II
+bluedog.Carrack.StraightAdapter.SAF	Galleon-L 1.5m Straight Fairing Adapter SAF	Прямой адаптер обтекателя Galleon-L 1,5 м (SAF)
+bluedog.Carrack.WideAdapter.SAF	Galleon-H 2.1m Wide Fairing Adapter SAF	Широкий адаптер обтекателя Galleon-H 2,1 м (SAF)
+bluedog.Castor.RadialDecoupler	Dioscuri-ESMR Radial Decoupler	Радиальный отделитель Dioscuri-ESMR
+bluedog.Castor4	Dioscuri-4 'Dziran' Solid Rocket Motor	Твердотопливный двигатель Dioscuri-4 «Dziran»
+bluedog.Castor4XL	Dioscuri-4AX "Dziran-A XL" Solid Rocket Motor	Твердотопливный двигатель Dioscuri-4AX «Dziran-A XL»
+bluedog.Centaur.FairingBase4xx.SAF	Muo-V-4XX 2.5m Fairing Base Adapter SAF	Адаптер-основание обтекателя Muo-V-4XX 2,5 м (SAF)
+bluedog.Centaur.FairingBase4xx.SAF2	Muo-V-4XX 1.875m Fairing Base SAF	Основание обтекателя Muo-V-4XX 1,875 м (SAF)
+bluedog.Centaur.Kickstage	Inon-DM 1500 Cryogenic Upper Stage	Криогенная верхняя ступень Inon-DM 1500
+bluedog.Centaur.MPF.FairingBase.SAF	Inon-MPF 2.08m Fairing Base SAF	Основание обтекателя Inon-MPF 2,08 м (SAF)
+bluedog.CentaurD.EngineMount	Inon Engine Mounting Plate	Монтажная плита двигателя Inon
+bluedog.CentaurD.RL10	Inon-R-10A "Isor" Cryogenic Engine	Криогенный двигатель Inon-R-10A «Isor»
+bluedog.CentaurT.TankA	Inon-TG-280 Cryogenic Fuel Tank (1.875m)	Криогенный топливный бак Inon-TG-280 (1,875 м)
+bluedog.CentaurT.TankD	Inon-TG-1120 Cryogenic Fuel Tank (2.5m)	Криогенный топливный бак Inon-TG-1120 (2,5 м)
+bluedog.Clementine.Engine	Tangerine-SDI23-489-N "Juicer" Bipropellant Space Engine	Двухкомпонентный космический двигатель Tangerine-SDI23-489-N «Juicer»
+bluedog.DCSS.2p5mFairing.SAF	BD-AFB-2 2.5m Fairing Base SAF	Основание обтекателя BD-AFB-2 2,5 м (SAF)
+bluedog.DCSS.Tank	Daleth-III-DHSS Cryogenic Upper Stage	Криогенная верхняя ступень Daleth-III-DHSS
+bluedog.Decoupler.0p9375m	BD-SPD-05 0.9375m Decoupler	Отделитель BD-SPD-05 0,9375 м
+bluedog.Decoupler.1p5m	BD-SPD-12 1.5m Decoupler	Отделитель BD-SPD-12 1,5 м
+bluedog.Decoupler.3p125m	BD-SPD-25 3.125m Decoupler	Отделитель BD-SPD-25 3,125 м
+bluedog.Delta.GEM40.Inline	Daleth-CGR-40I "Garnet" Solid Rocket Booster	Твердотопливный ускоритель Daleth-CGR-40I «Garnet»
+bluedog.Delta.Miniskirt.1p5m	Daleth-P/K 1.5m Fairing Adapter	Адаптер обтекателя Daleth-P/K 1,5 м
+bluedog.Delta.Miniskirt.1p875m	Daleth-P/K 1.875m Fairing Adapter	Адаптер обтекателя Daleth-P/K 1,875 м
+bluedog.Delta.Miniskirt.1p875m.SAF	Daleth-P/K 1.875m Fairing Adapter	Адаптер обтекателя Daleth-P/K 1,875 м
+bluedog.Delta2.1875.adapter.fairingBase.SAF	Daleth-P/K 1.875m Prometheus Fairing Adapter SAF	Адаптер обтекателя Daleth-P/K 1,875 м Prometheus (SAF)
+bluedog.Delta2.metalFairing.SAF	Daleth-P/K 1.5m Fairing Adapter SAF	Адаптер обтекателя Daleth-P/K 1,5 м (SAF)
+bluedog.DeltaE.Tank	Daleth-E-210 Liquid Fuel Tank	Топливный бак Daleth-E-210
+bluedog.DeltaIII.AdapterTank	Daleth-3-1700 Liquid Fuel Tank	Топливный бак Daleth-3-1700
+bluedog.DeltaIV.DCSS.5m	Daleth-IV-DHSS Cryogenic Upper Stage	Криогенная верхняя ступень Daleth-IV-DHSS
+bluedog.DeltaIV.DCSS.fairingBase.SAF	Daleth IV DHSS 3.125m Fairing Base SAF	Основание обтекателя Daleth IV DHSS 3,125 м (SAF)
+bluedog.DeltaIV.RS68	Daleth SSR-68 "Bruno"	Криогенный двигатель Daleth SSR-68 «Bruno»
+bluedog.DeltaIV.heavyDecoupler	Daleth IV Heavy 3.125m Radial Decoupler	Радиальный отделитель Daleth IV Heavy 3,125 м
+bluedog.DeltaIV.noseCone	Daleth IV Heavy 3.125m Nose Cone	Носовой конус Daleth IV Heavy 3,125 м
+bluedog.DeltaIV.s1.lowerTank	Daleth IV Unified Booster Core 20790 Lower Liquid Fuel Tank	Нижний топливный бак единого центрального блока Daleth IV 20790
+bluedog.DeltaIV.s1.upperTank	Daleth IV Unified Booster Core 6210 Upper Liquid Fuel Tank	Верхний топливный бак единого центрального блока Daleth IV 6210
+bluedog.E1.engine	Prometheus RB-1E471 "Cordele" Rocket Engine	Ракетный двигатель Prometheus RB-1E471 «Cordele»
+bluedog.ERCS	HLR-PCS Attitude Control Thruster	Двигатель ориентации HLR-PCS
+bluedog.FairingBase.0p625m	BD-AFB-0 0.625m Fairing Base	Основание обтекателя BD-AFB-0 0,625 м
+bluedog.FairingBase.0p625m.SAF	BD-AFB-0 0.625m Fairing Base SAF	Основание обтекателя BD-AFB-0 0,625 м (SAF)
+bluedog.FairingBase.1p5m.SAF	BD-AFB-12 1.5m Fairing Base	Основание обтекателя BD-AFB-12 1,5 м
+bluedog.FairingBase.3p125m.SAF	BD-AFB-25 3.125m Fairing Base SAF	Основание обтекателя BD-AFB-25 3,125 м (SAF)
+bluedog.FairingBase.3p75m.SAF	BD-AFB-375 3.75m Fairing Base SAF	Основание обтекателя BD-AFB-375 3,75 м (SAF)
+bluedog.FairingBase.4p25m	BD-AFB-425 4.25m Fairing Base	Основание обтекателя BD-AFB-425 4,25 м
+bluedog.FairingBase.4p25m.SAF	BD-AFB-425 4.25m Fairing Base SAF	Основание обтекателя BD-AFB-425 4,25 м (SAF)
+bluedog.FairingBase.6p25m	BD-AFB-625 6.25m Fairing Base	Основание обтекателя BD-AFB-625 6,25 м
+bluedog.FairingBase.6p25m.SAF	BD-AFB-625 6.25m Fairing Base SAF	Основание обтекателя BD-AFB-625 6,25 м (SAF)
+bluedog.Fairingbase.2p5m.ring.SAF	BD-RFB-15 2.5m Ring Fairing Base	Кольцевое основание обтекателя BD-RFB-15 2,5 м
+bluedog.G1	FG1 "Drury" Liquid Fuel Engine	ЖРД FG1 «Drury»
+bluedog.Gemini.1p5mShortSegment	LMSS-OCS 1.5m Space Station Module	Модуль космической станции LMSS-OCS 1,5 м
+bluedog.Gemini.InflatableAirlock	LMSS-IAM "Expanse" Inflatable Airlock	Надувной шлюз LMSS-IAM «Expanse»
+bluedog.Gemini.Lander.Engine	Dona-LDAE8 Lander Engine	Двигатель посадочного аппарата Dona-LDAE8
+bluedog.Gemini.Lander.Frame	Dona-LTT60 Descent Stage Tank	Бак посадочной ступени Dona-LTT60
+bluedog.Gemini.Lander.Leg	Dona-L3GG Landing Leg	Посадочная опора Dona-L3GG
+bluedog.Gemini.Lander.SaddleTank	Dona-LAT25 Ascent Stage Tank	Бак взлётной ступени Dona-LAT25
+bluedog.Gemini.OAMSThruster	Leo-EOMAS "Gus" Manuevering Thruster	Маневровый двигатель Leo-EOMAS «Gus»
+bluedog.Gemini.OneRoomStationModule	LMSS-ORS 1.875m One-Room Space Station Module	Однокомнатный модуль космической станции LMSS-ORS 1,875 м
+bluedog.Gemini.StructuralNode	LMSS-SNMK 1.25m Structural Node	Структурный узел LMSS-SNMK 1,25 м
+bluedog.Gemini.TwoRoomStationModule	LMSS-TRS 1.875m Two-Room Space Station Module	Двухкомнатный модуль космической станции LMSS-TRS 1,875 м
+bluedog.Hexagon.FairingBase.SAF	SG9-FB 1.875m Fairing Base SAF	Основание обтекателя SG9-FB 1,875 м (SAF)
+bluedog.Juno2FairingBase	Chryslus-II-VCA Fairing Cone	Конус обтекателя Chryslus-II-VCA
+bluedog.Juno4.EngineMount	Chryslus-IVB-EMS 1.25m Engine Mount	Крепление двигателей Chryslus-IVB-EMS 1,25 м
+bluedog.Juno4.FairingBase.0p9375	BD-AFB-05 0.9375m Fairing Base SAF	Основание обтекателя BD-AFB-05 0,9375 м (SAF)
+bluedog.Juno4.FairingBase.1p25m	BD-AFB-1 1.25m Fairing Base SAF	Основание обтекателя BD-AFB-1 1,25 м (SAF)
+bluedog.Juno4.FuelTank.1	Chryslus-IVB-440 Liquid Fuel Tank	Топливный бак Chryslus-IVB-440
+bluedog.Juno4.FuelTank.2	Chryslus-IVA-160 Liquid Fuel Tank	Топливный бак Chryslus-IVA-160
+bluedog.Kepler.ReactionWheelSingle	Boruki-K2-RWA-1 Reaction Wheel	Гиродин Boruki-K2-RWA-1
+bluedog.LDC.3p5mFairingBase	Herakles 3.5m Adapter Fairing Base Adapter SAF	Адаптер-основание обтекателя Herakles 3,5 м (SAF)
+bluedog.LDC.3p5mProcFairing	Herakles 3.5m Adapter Fairing Base Adapter	Адаптер-основание обтекателя Herakles 3,5 м
+bluedog.LDC.S2.EngineMount	Herakles-S2MFYE Engine Mount	Крепление двигателей Herakles-S2MFYE
+bluedog.LDC.S2.Tank2	Herakles-LF3300 Liquid Fuel Tank	Топливный бак Herakles-LF3300
+bluedog.LM.Descent.Engine	Sina-MLEM-DPS Descent Propulsion System	Двигательная установка посадочной ступени Sina-MLEM-DPS
+bluedog.LM.Descent.Leg	Sina-MLEM-LSG Landing Leg	Посадочная опора Sina-MLEM-LSG
+bluedog.LM.Descent.Tanks	Sina-MLEM-DST Descent Stage Assembly	Посадочная ступень Sina-MLEM-DST
+bluedog.LM.Truck.Platform	Sina-MLEM-PDP Payload Deployment Platform	Платформа выгрузки полезной нагрузки Sina-MLEM-PDP
+bluedog.LR87	Prometheus LR870 Liquid Engine	ЖРД Prometheus LR870
+bluedog.LR87.LH2.Single	Prometheus LE87H2 "Perseus" Cryogenic Engine	Криогенный двигатель Prometheus LE87H2 «Perseus»
+bluedog.LR87.Single	Prometheus LR87-3511 "Astoria" Series	Серия ЖРД Prometheus LR87-3511 «Astoria»
+bluedog.Lateraltron	PDC-L "Lateraltron" Separation Motor	Двигатель разделения PDC-L «Lateraltron»
+bluedog.LunarOrbiter.Propulsion	Codac-PAD4R "Marquardt" Orbital Propulsion System	Орбитальная двигательная установка Codac-PAD4R «Marquardt»
+bluedog.M1	MBC-1 "Megalodon" Cryogenic Engine	Криогенный двигатель MBC-1 «Megalodon»
+bluedog.MB60	BX-60 "Kodama" Cryogenic Engine	Криогенный двигатель BX-60 «Kodama»
+bluedog.MOL.DockingPort	MOS-DM 1.875m Docking Mechanism	Стыковочный механизм MOS-DM 1,875 м
+bluedog.MOL.FiveWayAdapter	BSA-0120-0120 - MOS-TA 5 Way Structural Adapter	Пятисторонний структурный адаптер BSA-0120-0120 - MOS-TA
+bluedog.MOL.LargeRadiator	LMSS-TRP2 Surface Radiator	Накладной радиатор LMSS-TRP2
+bluedog.MORL.resistojet.RCS	MORL-RJE12 Resistojet Electric RCS Unit	Электрический блок РСУ на резистоджетах MORL-RJE12
+bluedog.MORL.workshop	Hokulani-OLM Laboratory	Лаборатория Hokulani-OLM
+bluedog.Minotaur1.M55A1	Mutineer-M55 "Musket" Solid Rocket Motor	Твердотопливный двигатель Mutineer-M55 «Musket»
+bluedog.Minotaur1.SR19	Mutineer-R19 "Cannonball" Solid Rocket Motor	Твердотопливный двигатель Mutineer-R19 «Cannonball»
+bluedog.Mono.SphericalTank	HLR-3x-MPS Monopropellant Sphere	Сферический бак монотоплива HLR-3x-MPS
+bluedog.NERVA.FF	LVN-1 "Banyan" Nuclear Engine	Ядерный двигатель LVN-1 «Banyan»
+bluedog.NERVA.II	LVN-2 "Redwood" Nuclear Engine	Ядерный двигатель LVN-2 «Redwood»
+bluedog.OV1.propulsionKit	LVO1 Propulsion Kit	Двигательный комплект LVO1
+bluedog.PSM.0p3125m.LowProfile	P-SSM-3L 0.3125m Payload Separation Mechanism	Механизм отделения полезной нагрузки P-SSM-3L 0,3125 м
+bluedog.Peacekeeper.Castor120	Paxus-MGL118/CGR120 "Tyndareus/Thestius" Solid Rocket Booster	Твердотопливный ускоритель Paxus-MGL118/CGR120 «Tyndareus/Thestius»
+bluedog.Peacekeeper.SR119	Paxus-MGL119/SR2 "Minos" Solid Rocket Booster	Твердотопливный ускоритель Paxus-MGL119/SR2 «Minos»
+bluedog.Pegasus.Decoupler	BD-IBRD Medium Radial Decoupler	Средний радиальный отделитель BD-IBRD
+bluedog.Pegasus.Orion50SXL	Rigel-50SXL "Alnitak" Solid Rocket Motor	Твердотопливный двигатель Rigel-50SXL «Alnitak»
+bluedog.Perfectron	PDC-P "Perfectron" Separation Motor	Двигатель разделения PDC-P «Perfectron»
+bluedog.Pioneer.OrbiterPropulsionUnit	Pilgrim-PNR10X-OPO Propulsion System	Двигательная установка Pilgrim-PNR10X-OPO
+bluedog.Pioneer.SmallLouver	Pilgrim-PNR10F Small Thermal Control Louver	Малые терморегулирующие жалюзи Pilgrim-PNR10F
+bluedog.Pioneer6.RCS	Pilgrim-PIO6E-PAT Folding RCS Boom	Складная штанга РСУ Pilgrim-PIO6E-PAT
+bluedog.RS30	RXD-30 "Zhar-Ptitsa" Cryogenic Engine	Криогенный двигатель RXD-30 «Zhar-Ptitsa»
+bluedog.Ranger.Decoupler	Burke-WTD Payload Separation Mechanism	Механизм отделения полезной нагрузки Burke-WTD
+bluedog.SNTP.45	NSTE-45 "LUMBER GUST I" Nuclear Engine	Ядерный двигатель NSTE-45 «LUMBER GUST I»
+bluedog.SOLTAN.NoseCone	Prometheus 1.5m Nose Cone	Носовой конус Prometheus 1,5 м
+bluedog.SOLTAN.SRB	Prometheus-I-SBR "Sultan" Solid Rocket Booster	Твердотопливный ускоритель Prometheus-I-SBR «Sultan»
+bluedog.SRMU	Prometheus SRB-U "Selene" Solid Rocket Booster Upgrade	Улучшенный твердотопливный ускоритель Prometheus SRB-U «Selene»
+bluedog.STNP.75	NSTE-75 "LUMBER GUST II" Nuclear Engine	Ядерный двигатель NSTE-75 «LUMBER GUST II»
+bluedog.Saturn.AJ260	Sarnus-BR-425 Solid Rocket Booster	Твердотопливный ускоритель Sarnus-BR-425
+bluedog.Saturn.AJ260.Nose	Sarnus-ANC 4.25m Nose Cone	Носовой конус Sarnus-ANC 4,25 м
+bluedog.Saturn.AJ260.RadialDecoupler	Sarnus-RBD 4.25m Radial Decoupler	Радиальный отделитель Sarnus-RBD 4,25 м
+bluedog.Saturn.AJ260.Sepratron	Sarnus-BR-S Radial Separatron	Радиальный двигатель разделения Sarnus-BR-S
+bluedog.Saturn.Engine.F1	Sarnus-LE1F-2214 "Regor" Liquid Engine	ЖРД Sarnus-LE1F-2214 «Regor»
+bluedog.Saturn.Engine.H1	Sarnus-HD1-270 "Navi" Liquid Engine	ЖРД Sarnus-HD1-270 «Navi»
+bluedog.Saturn.Engine.J2	Sarnus-HE2J-515 "Dnoces" Cryogenic Engine	Криогенный двигатель Sarnus-HE2J-515 «Dnoces»
+bluedog.Saturn.S1.EngineMount	Sarnus-SI-2800 Engine Mount	Крепление двигателей Sarnus-SI-2800
+bluedog.Saturn.S1.Retro	Sarnus-SI-SRM Retro Motor	Тормозной двигатель Sarnus-SI-SRM
+bluedog.Saturn.S1B.Interstage	Sarnus-SIVB-42IA Interstage	Межступенчатый переходник Sarnus-SIVB-42IA
+bluedog.Saturn.S1C.Airbrake	Sarnus-SID-ABF Airbrake Fin	Стабилизатор-аэротормоз Sarnus-SID-ABF
+bluedog.Saturn.S1C.Decoupler	Sarnus-SIC-625SD 6.25m Stack Decoupler	Продольный отделитель Sarnus-SIC-625SD 6,25 м
+bluedog.Saturn.S1C.EngineMount	Sarnus-SIC-FE5M Engine Mount	Крепление двигателей Sarnus-SIC-FE5M
+bluedog.Saturn.S1C.Fin	Sarnus-SIC-ASF Aerodynamic Fin	Аэродинамический стабилизатор Sarnus-SIC-ASF
+bluedog.Saturn.S1C.Tank	Sarnus-SIC-86K Liquid Fuel Tank	Топливный бак Sarnus-SIC-86K
+bluedog.Saturn.S1D.BoosterSkirt	Sarnus-SID-BE4 Booster Skirt	Юбка ускорителя Sarnus-SID-BE4
+bluedog.Saturn.S1D.Parachute	Sarnus PR-1R Radial Parachute	Радиальный парашют Sarnus PR-1R
+bluedog.Saturn.S1D.SustainerTank	Sarnus-SID-ST1 Sustainer Mount	Крепление маршевого двигателя Sarnus-SID-ST1
+bluedog.Saturn.S2.3p75.mount	Sarnus-SII-4600 Engine Mount	Крепление двигателей Sarnus-SII-4600
+bluedog.Saturn.S2.EngineMount	Sarnus-SII-2300 Engine Mount	Крепление двигателей Sarnus-SII-2300
+bluedog.Saturn.S2.Tank	Sarnus-SII-60K Cryogenic Fuel Tank	Криогенный топливный бак Sarnus-SII-60K
+bluedog.Saturn.S4.AdapterTank	Sarnus-SIV-2200 Cryogenic Fuel Tank	Криогенный топливный бак Sarnus-SIV-2200
+bluedog.Saturn.S4B.AARDVTruss	Kanaloa-AARDV Truss Adapter	Ферменный адаптер Kanaloa-AARDV
+bluedog.Saturn.S4B.APS.200	Sarnus-SIVB-APS-200 Auxilary Propulsion System	Вспомогательная двигательная установка Sarnus-SIVB-APS-200
+bluedog.Saturn.S4B.CentaurTruss	Inon 3.125m Truss Adapter	Ферменный адаптер Inon 3,125 м
+bluedog.Saturn.S4B.EngineMount	Sarnus-S4B Engine Mount	Крепление двигателей Sarnus-S4B
+bluedog.Saturn.S4B.Interstage	Sarnus-SIVB-W625IA Interstage Adapter	Межступенчатый адаптер Sarnus-SIVB-W625IA
+bluedog.Saturn.S4B.SLA.JettisonBase	Sarnus-SIVB-BLAM Lunar Adapter Base	Основание лунного адаптера Sarnus-SIVB-BLAM
+bluedog.Saturn.S4B.SLA.Panel	Sarnus-SIVB-SLAM Lander Adapter Segment	Сегмент адаптера посадочного аппарата Sarnus-SIVB-SLAM
+bluedog.Saturn.S4B.Tank	Sarnus-SIVB-14300 Cryogenic Fuel Tank	Криогенный топливный бак Sarnus-SIVB-14300
+bluedog.Saturn.S4B.Ullage	Sarnus-SIV-SRM Ullage Motor	Двигатель осадки топлива Sarnus-SIV-SRM
+bluedog.Scout.Algol.Inline	Dioscuri-MGU27 "Persei" Solid Rocket Booster	Твердотопливный ускоритель Dioscuri-MGU27 «Persei»
+bluedog.Scout.Antares.Inline	Staara-31-IIIA "Satevis" Solid Rocket Motor	Твердотопливный двигатель Staara-31-IIIA «Satevis»
+bluedog.Skylab.EOSS.aftMDA	Hokulani-RMPS Aft Docking Adapter	Кормовой стыковочный адаптер Hokulani-RMPS
+bluedog.Skylab.EOSS.interstageModule	Hokulani-EOSS-IM Interstage Station Module	Межступенчатый модуль станции Hokulani-EOSS-IM
+bluedog.Skylab.RAP	Hokulani-RAP Radial Attachment Point	Точка радиального крепления Hokulani-RAP
+bluedog.Skylab.VFB.ESM	Hokulani-EFB-ESM Planetary Flyby Mission Module	Модуль миссии пролёта планеты Hokulani-EFB-ESM
+bluedog.Skylab.airlockModule.SAF	Hokulani-ALM Airlock Module SAF	Шлюзовой модуль Hokulani-ALM (SAF)
+bluedog.Skylab.multipleDockingAdapter	Hokulani-MDA Multiple Docking Adapter	Многостыковочный адаптер Hokulani-MDA
+bluedog.Taurus.StraightFairingBase.SAF	Aldebaran-PLF1 1.25m Fairing Base SAF	Основание обтекателя Aldebaran-PLF1 1,25 м (SAF)
+bluedog.Taurus.WideFairingBase.SAF	Aldebaran-PLF2 1.5m Fairing Base SAF	Основание обтекателя Aldebaran-PLF2 1,5 м (SAF)
+bluedog.Thor.1p25mAdapter.Long	Fenris-600/360 Upper Liquid Fuel Tank	Верхний топливный бак Fenris-600/360
+bluedog.Thor.EngineMount	Fenris-Daleth Engine Fairing	Обтекатель двигателя Fenris-Daleth
+bluedog.Thor.LR101	RL-101T "Finch" Inline Engine	Встроенный двигатель RL-101T «Finch»
+bluedog.Thor.LowerTank.1	Fenris-1400/2040/2600 Lower Liquid Fuel Tank	Нижний топливный бак Fenris-1400/2040/2600
+bluedog.Thor.MediumExtensionTank	Fenris-X800/400 Liquid Fuel Tank	Топливный бак Fenris-X800/400
+bluedog.ThorAble.Tank	Alpha/Daleth 60-85 Liquid Fuel Tank	Топливный бак Alpha/Daleth 60-85
+bluedog.Titan.SRB.Parachute	Prometheus-KRU Landing Recovery Parachute	Посадочный парашют Prometheus-KRU
+bluedog.Titan.Transtage	Prometheus-III-S3 "Metis" Upper Stage	Верхняя ступень Prometheus-III-S3 «Metis»
+bluedog.Titan.Transtage.RCS	Prometheus-III-S3 RCS Control System	Система РСУ Prometheus-III-S3
+bluedog.Titan2.S2.RetroMotor	Prometheus-II-RGM Separation Motor	Двигатель разделения Prometheus-II-RGM
+bluedog.Titan3.CommercialPLF.SAF	Prometheus-III/COMM 2.5m Fairing Base Adapter SAF	Адаптер-основание обтекателя Prometheus-III/COMM 2,5 м (SAF)
+bluedog.Titan3C.StandardFairing.SAF	1.875m Fairing Base Adapter SAF	Адаптер-основание обтекателя 1,875 м (SAF)
+bluedog.Titan3E.PLF.SAF	Prometheus-IIIE 2.6m Fairing Base Adapter SAF	Адаптер-основание обтекателя Prometheus-IIIE 2,6 м (SAF)
+bluedog.Titan4.PLF	Prometheus-IV 3.125m Fairing Base Adapter	Адаптер-основание обтекателя Prometheus-IV 3,125 м
+bluedog.Titan4.PLF.SAF	Prometheus-IV 3.125m Fairing Base Adapter SAF	Адаптер-основание обтекателя Prometheus-IV 3,125 м (SAF)
+bluedog.Transit5.GravityGradientBoom.Light	TNSS-5BN Gravity Gradient Boom	Гравитационная штанга TNSS-5BN
+bluedog.UA120	Prometheus SRB120 Solid Rocket Booster	Твердотопливный ускоритель Prometheus SRB120
+bluedog.UpperSolids.Altair	Staara-20 "Aquilae" Solid Rocket Motor	Твердотопливный двигатель Staara-20 «Aquilae»
+bluedog.UpperSolids.Star37BV	Staara-37B/BV "Berandal" Solid Rocket Motor	Твердотопливный двигатель Staara-37B/BV «Berandal»
+bluedog.Vanguard.S1.Tank	Easton-490 Liquid Fuel Tank	Топливный бак Easton-490
+bluedog.VanguardFairing.SAF	Easton-AFB 0.625m Fairing Base SAF	Основание обтекателя Easton-AFB 0,625 м (SAF)
+bluedog.Vega.GE405H	Vejur-E78 "Decker" Liquid Engine	ЖРД Vejur-E78 «Decker»
+bluedog.X15.DropTank	K-15 Wedgetail Drop Tank	Сбрасываемый бак K-15 Wedgetail
+bluedog.X15.SERJ.Engine	K-15 Wedgetail S.E.R.J. Engine	Двигатель K-15 Wedgetail S.E.R.J.
+bluedog.XLR129	PXR-129 "Hausenblase" Cryogenic Engine	Криогенный двигатель PXR-129 «Hausenblase»
+bluedog.YoYoDespin	Y0-Y0 De-Spin Device	Устройство гашения вращения Y0-Y0
+bluedog.atlas.ARS.sidePod	LVO1 "Jamal" Sidemount Carrier Pod	Боковой контейнер-носитель LVO1 «Jamal»
+bluedog.atlas.castor4a.decoupler	Bossart-Dioscuri-ESMR Radial Decoupler	Радиальный отделитель Bossart-Dioscuri-ESMR
+bluedog.probeRCSblockE	HLR-PCST Attitude Control Thruster	Двигатель ориентации HLR-PCST
+bluedog.saturn.S4B.lowProfileDecoupler	Sarnus-S4B-425LPD 4.25m Low Profile Stack Decoupler	Низкопрофильный продольный отделитель Sarnus-S4B-425LPD 4,25 м
+bluedog.saturn.SII.SLAbase	BD-AFB-625 6.25m Super Wide SLA Fairing Base	Сверхширокое основание обтекателя SLA BD-AFB-625 6,25 м
+bluedog.saturn.h03.SLA.panel	Sarnus-EXSP Super Wide SLA Panel	Сверхширокая панель SLA Sarnus-EXSP
+bluedog.saturn.h03.SLAbase	BD-AFB-4625 4.25m-6.25m Super Wide SLA base	Сверхширокое основание SLA BD-AFB-4625 4,25–6,25 м
+bluedog.skylab.dockingTarget	Hokulani HDT-1 Visual Docking Target	Визуальная стыковочная мишень Hokulani HDT-1
+bluedog.skylab.powerModule.radiator	Hokulani PMBP-RDT Radiator (Tracking)	Радиатор (поворотный) Hokulani PMBP-RDT
+bluedog.smallNuclearEngine	SM01 "Aphid" Nuclear Engine	Ядерный двигатель SM01 «Aphid»
+bluedog.spacelab.forwardAdapter	Hokulani-RAM Adapter Module	Модуль-адаптер Hokulani-RAM
+bluedog.spacelab.forwardAdapter.SAF	Hokulani-RAM Adapter Module SAF	Модуль-адаптер Hokulani-RAM (SAF)
+bluedog.voyagerMarsLander.descentEngine	TR33 "Halberd" Descent Engine	Двигатель посадки TR33 «Halberd»
+bluedog.voyagerMarsLander.leg	Nomad-LTG3 Landing Leg	Посадочная опора Nomad-LTG3
+bluedog.voyagerMarsLander.parachute	Nomad-SSP4 Parachute	Парашют Nomad-SSP4
+bluedog.voyagerMarsOrbiter.backshell	Nomad-ASB36 Capsule Backshell	Задний экран капсулы Nomad-ASB36
+bluedog.voyagerMarsOrbiter.heatshield	Nomad Heat Shield	Теплозащитный экран Nomad
+cargoContainer	SEQ-9 Container Module	Модуль хранения «СЕК-9»
+circradiatorKT	Titanium Convector Radiator Inline	Встроенный конвекторный ТР
+circradiatorKThalf	Titanium Convector Radiator Inline 1/2	Встроенный конвекторный ТР 1/2
+commDish	Communotron 88-88	Коммунотрон 88-88
+computerCore	Computer Core	Компьютерное ядро
+controller1000	KAL-1000 Controller	Блок управления «МОЗГ 1000»
+crewCabin	PPD-10 Hitchhiker Storage Container	Кабина автостопщиков PPD-10
+cupola	PPD-12 Cupola Module	Модуль PPD-12 «Купол»
+delta.small	Small Delta Wing	Малое дельтавидное крыло
+deltaWing	Delta Wing	Дельтавидное крыло
+deployablePhasedArray	Phased Array Transceiver (Deployable)	ФТА (Развёртываемая)
+dockingPort1	Clamp-O-Tron Shielded Docking Port	Экранированный стыковочный узел «Хват-О-Трон»
+dockingPort2	Clamp-O-Tron Docking Port	Стыковочный узел «Хват-О-Трон»
+dockingPort3	Clamp-O-Tron Docking Port Jr.	Малый стыковочный узел «Хват-О-Трон»
+dockingPortLarge	Clamp-O-Tron Docking Port Sr.	Большой стыковочный узел «Хват-О-Трон»
+dockingPortLateral	Inline Clamp-O-Tron	Встраиваемый шлюз «Хват-О-Трон»
+domeLight1	Domelight Mk1	Верхнее освещение Mk1
+ds00.intcirc	DS Ram Circular Intake	Круглый прямоточный воздухозаборник DS
+ds00.intlong	DS RailRoad Ramp Intake	Пандусный воздухозаборник DS RailRoad
+ds00.intmk2	DS Voyager Mk2 Intake	Воздухозаборник DS Voyager Mk2
+ds00.intrbm	DS RBM Variable Geometry Intake	Воздухозаборник с изменяемой геометрией DS RBM
+ds00.kPad	DS kPad	Ключ-площадка DS kPad
+ds00.mk2cockpit	DS Voyager Mk2 Inline Cockpit	Интегрированная кабина DS Voyager Mk2
+ds00.pres.250	DS Pressure Tank 2.5m	Баллон высокого давления DS 2,5 м
+ds00.pres.mk1	DS Pressure Tank Mk1	Баллон высокого давления DS Mk1
+ds00.pres.mk2	DS Pressure Tank Mk2	Баллон высокого давления DS Mk2
+ds00.pres.mk2adap	DS Pressure Tank Mk2 Adapter	Баллон-переходник высокого давления DS Mk2
+ds00.pres.srf1	DS Pressure Tank Radial	Радиальный баллон высокого давления DS
+ds00.srfcockpit	DS Spitfire cockpit	Кабина DS «Спитфайр»
+dsak.cabin2	DS Mk2 Rec Centre Long	Длинный салон отдыха DS Mk2
+dsak.cabin3	DS Mk3 Rec Centre	Салон отдыха DS Mk3
+dsak.ess.3a	DS Mk3 Essentials Tank	Бак припасов DS Mk3
+dsak.ess.3as	DS Mk3 Essentials Tank Short	Короткий бак припасов DS Mk3
+dsak.ess.3at	DS Mk3 Essentials Tank Tiny	Малый бак припасов DS Mk3
+dsak.ess.al	DS Mk2 Essentials Tank Long	Длинный бак припасов DS Mk2
+dsak.ess.as	DS Mk2 Essentials Tank Short	Короткий бак припасов DS Mk2
+dsak.ess.bl	DS Mk2 Service Tank Long	Длинный герметичный бак DS Mk2
+dsak.ess.bs	DS Mk2 Service Tank Short	Короткий герметичный бак DS Mk2
+dsak.proc.3a	DS Mk3 Processor A	Встроенная оранжерея DS Mk3
+dsak.proc.3b	DS Mk3 Processor B	Встроенная батарея топливных элементов DS Mk3
+dsak.proc.3c	DS Mk3 Processor C	Встроенный химзавод DS Mk3
+dsak.proc.a	DS Mk2 Processor A	Встроенная оранжерея DS Mk2
+dsak.proc.b	DS Mk2 Processor B	Встроенная батарея топливных элементов DS Mk2
+dsak.proc.c	DS Mk2 Processor C	Встроенный химзавод DS Mk2
+dsak.swg.3at	DS Mk3 Sewage Tank	Бак для отходов DS Mk3
+dsak.swg.as	DS Mk2 Sewage Tank	Бак для отходов DS Mk2
+elevon2	Elevon 2	Элевон 2
+elevon3	Elevon 3	Элевон 3
+elevon5	Elevon 5	Элевон 5
+engineLargeSkipper.v2	RE-I5 "Skipper" Liquid Fuel Engine	ЖРД RE-I5 «Шкипер»
+evaChute	Personal Parachute	Личный парашют
+evaCylinder	EVA Fuel Cylinders	Топливные баллоны для открытого космоса
+evaJetpack	EVA Jetpack	Космический реактивный ранец
+evaRepairKit	EVA Repair Kit	Ремкомплект для открытого космоса
+evaScienceKit	EVA Experiments Kit	Набор для экспериментов в открытом космосе
+externalTankCapsule	R-11 'Baguette' External Tank	Внешний бак R-11 «Багет»
+externalTankRound	R-4 'Dumpling' External Tank	Внешний бак R-4 «Пельмень»
+externalTankToroid	R-12 'Doughnut' External Tank	Внешний бак R-12 «Пончик»
+fairingSize1	AE-FF1 Airstream Protective Shell (1.25m)	Защитный обтекатель AE-FF1 (1,25 м)
+fairingSize1p5	AE-FF1.5 Airstream Protective Shell (1.875m) //Needs new autoloc for size	Защитный обтекатель AE-FF1.5 (1,875 м)
+fairingSize2	AE-FF2 Airstream Protective Shell (2.5m)	Защитный обтекатель AE-FF2 (2,5 м)
+fairingSize3	AE-FF3 Airstream Protective Shell (3.75m)	Защитный обтекатель AE-FF3 (3,75 м)
+fairingSize4	AE-FF5 Airstream Protective Shell (5m) //Needs autoloc with new size	Защитный обтекатель AE-FF5 (5 м)
+fireworksLauncherBig	Starshot-32	Звездомёт-32
+fireworksLauncherSmall	Starshot-8	Звездомёт-8
+fixedanticoll	Fixed Antimatter Collector	Исправленный сборщик антиматерии
+flagPartFlat	RFP-F Flag Flat	Гладкий флаг RFP-F
+flagPartSize0	RFP-0 Flag (.625m)	Флаг RFP-0 (0,625 м)
+flagPartSize1	RFP-1 Flag (1.25m)	Флаг RFP-1 (1,25 м)
+flagPartSize1p5	RFP-1.5 Flag (1.875m)	Флаг RFP-1,5 (1,875 м)
+flagPartSize2	RFP-2 Flag (2.5m)	Флаг RFP-2 (2,5 м)
+flagPartSize3	RFP-3 Flag (3.75m)	Флаг RFP-3 (3,75 м)
+flagPartSize4	RFP-4 Flag (5m)	Флаг RFP-4 (5 м)
+foldingRadLarge	Thermal Control System (large)	Система терморегулирования (большая)
+foldingRadMed	Thermal Control System (medium)	Система терморегулирования (средняя)
+foldingRadSmall	Thermal Control System (small)	Система терморегулирования (маленькая)
+fuelLine	FTX-2 External Fuel Duct	Внешний топливопровод FTX-2
+fuelTank	FL-T400 Fuel Tank	Топливный бак FL-T400
+fuelTank.long	FL-T800 Fuel Tank	Топливный бак FL-T800
+fuelTankSmall	FL-T200 Fuel Tank	Топливный бак FL-T200
+fuelTankSmallFlat	FL-T100 Fuel Tank	Топливный бак FL-T100
+groundAnchor	Stamp-O-Tron Ground Anchor	Анкер «Мёртвый груз»
+groundLight1	Work Lamp - Small	Рабочая лампа (маленькая)
+groundLight2	Work Lamp - Stand	Рабочая лампа (на штативе)
+heatfin2	Radiator Tail Fin	Радиатор-киль
+heatwing2	Radiator wing	Радиатор-крыло
+hinge.01	G-11 Hinge	Шарнирное соединение Г-11
+hinge.01.s	G-00 Hinge	Шарнирное соединение Г-00
+hinge.03	G-12L Alligator Hinge	Шарнирное соединение «Аллигатор Г-12Л»
+hinge.03.s	G-01L Alligator Hinge	Шарнирное соединение «Аллигатор Г-1Л»
+hinge.04	G-32W Hinge	Шарнирное соединение Г-32У
+hydrogen-10-1	H1000-1152 Cryogenic Fuel Tank	H1000-1152 Водородный бак
+hydrogen-125-1	H125-8 Cryogenic Fuel Tank	H125-8 Водородный бак
+hydrogen-125-2	H125-4 Cryogenic Fuel Tank	H125-4 Водородный бак
+hydrogen-25-1	H250-64 Cryogenic Fuel Tank	H250-64 Водородный бак
+hydrogen-25-2	H250-32 Cryogenic Fuel Tank	H250-32 Водородный бак
+hydrogen-25-3	H250-16 Cryogenic Fuel Tank	H250-16 Водородный бак
+hydrogen-375-1	H375-144 Cryogenic Fuel Tank	H375-144 Водородный бак
+hydrogen-375-2	H375-72 Cryogenic Fuel Tank	H375-72 Водородный бак
+hydrogen-375-3	H375-36 Cryogenic Fuel Tank	H375-36 Водородный бак
+hydrogen-5-1	H500-576 Cryogenic Fuel Tank	H500-576 Водородный бак
+hydrogen-5-2	H500-288 Cryogenic Fuel Tank	H500-288 Водородный бак
+hydrogen-5-3	H500-144 Cryogenic Fuel Tank	H500-144 Водородный бак
+hydrogen-radial-125-1	HR-1 Cryogenic Fuel Tank	HR-1 Водородный бак
+hydrogen-radial-25-1	HR-18 Cryogenic Fuel Tank	HR-18 Водородный бак
+hydrogen-radial-375-1	HR-64 Cryogenic Fuel Tank	HR-64 Водородный бак
+ifsBigSphereTank	Big Sphere Tank	Большой сферический бак
+ifsRadialCargoContainer	Radial Inventory Storage Container	Радиальный контейнер для инвентаря
+ifsWetCrewCabin16	IFS-WH16 'Wetworks' Fuel Tank	Топливный бак IFS-WH16 «Мокрый цех»
+ifsWetCrewCabin32	IFS-WH32 'Wetworks' Fuel Tank	Топливный бак IFS-WH32 «Мокрый цех»
+ionEngine	IX-6315 "Dawn" Electric Propulsion System	Ионный двигатель IX-6315 «Заря»
+jnsq.hangar	Jeb's Hangar	Ангар Джеба
+jnsq.pier	JNSQ Pier	Причал JNSQ
+kerbalism-activeshield	Active Shield	Активная защита
+kerbalism-antenna	Communotron 8	Коммунотрон 8
+kerbalism-chemicalplant	Chemical Plant	Химический завод
+kerbalism-container-inline-tac-0625	Supply Container, 0.625m	Контейнер снабжения, 0.625 м
+kerbalism-container-inline-tac-125	Supply Container, 1.25m	Контейнер снабжения, 1.25 м
+kerbalism-container-inline-tac-250	Supply Container, 2.5m	Контейнер снабжения, 2.5 м
+kerbalism-container-inline-tac-375	Supply Container, 3.75m	Контейнер снабжения, 3.75 м
+kerbalism-container-radial-box-prosemian-large	Life Support Supply Box, large	Ящик для припасов системы жизнеобеспечения, большой
+kerbalism-container-radial-box-prosemian-normal	Life Support Supply Box, normal	Ящик для припасов системы жизнеобеспечения, обычный
+kerbalism-container-radial-box-prosemian-small	Life Support Supply Box, small	Ящик для припасов системы жизнеобеспечения, малый
+kerbalism-container-radial-pressurized-prosemian-big	Pressurized Tank, Big	Герметичный бак, Большой
+kerbalism-container-radial-pressurized-prosemian-huge	Pressurized Tank, Huge	Герметичный бак, Огромный
+kerbalism-container-radial-pressurized-prosemian-medium	Pressurized Tank	Герметичный бак
+kerbalism-container-radial-pressurized-prosemian-small	Pressurized Tank, Small	Герметичный бак, Малый
+kerbalism-geigercounter	Geiger Counter	Счётчик Гейгера
+kerbalism-gravityring	Gravity Ring	Гравитационное кольцо
+kerbalism-greenhouse	Greenhouse	Оранжерея
+kerbalism-lifesupportmodule	External ECLSS Module	Внешний модуль СЖО
+kerbalism-minipump	Pump-O-Matic Junior' Oceanic Resource Extractor	Насос-O-Matic Junior' Океанический добытчик ресурсов
+kerbalism-radialpump	Pump-O-Matic' Oceanic Resource Extractor	Насос-O-Matic' Океанический добытчик ресурсов
+kerbsteinDrive1	"Rocinante" Kerbstein Fusion Drive	Ядерный двигатель Кербштейна
+kerbsteinMount	Kerbstein Drive Support Command Adapter	Командный адаптер опоры двигателя Кербштейна
+ksp.r.largeBatteryPack	Z-400 Rechargeable Battery	Аккумуляторная батарея Z-400
+kspi.ARD	"Radiant Drive" Laser Core Antimatter Engine	Антиматериальный двигатель с лазерным ядром «Лучистый привод»
+kspiDiscovery	"Discovery" Magnetic Confinement Fusion Rocket	"Открытие" ТЯРПС
+kspiElf	Electrodeless Lorentz Force (ELF) Plasma Thruster	Плазменный двигатель на БЭСЛ
+kspiHalberd	H.A.L.B.E.R.D. Engine	Двигатель H.A.L.B.E.R.D.
+kspiIHRMOR7HRM	Aluminium Hybrid Rocket Engine	Алюминиевый гибридный ракетный двигатель
+kspiIHRMOR7HRMhalf	Aluminium Hybrid Rocket Engine 3/4	Алюминиевый гибридный ракетный двигатель 3/4
+kspiIXSCommandModule	IXS Command Module	Командный модуль IXS
+kspiMhEngine2	Metallic Hydrogen Rocket "GX-220"	Двигатель на металлическом водороде «GX-220»
+kspiSage	KSPIE "S.A.G.E."	Двигатель KSPIE «S.A.G.E.»
+kspiServiceModulSM500	Inline Arcjet RCS Fuel Tank SM-500	Топливный бак SM-500 с Нелинейным ЭДД РСУ
+kspiSphericalTank111	Inline Spherical Fuel Tank X111	Встроенный сферический бак X111
+kspiSphericalTank140	Inline Spherical Fuel Tank X140	Встроенный сферический бак X140
+kspiSphericalTank55	Inline Spherical Fuel Tank X55	Встроенный сферический бак X55
+kspiSphericalTank70	Inline Spherical Fuel Tank X70	Встроенный сферический бак X70
+kspiSphericalTank88	Inline Spherical Fuel Tank X88	Встроенный сферический бак X88
+kspiStructuralDisk	Structural Disk	Строительный Диск
+kspiSurge	KSPI-E WarpJet "S.U.R.G.E."	Двигатель KSPI-E WarpJet «S.U.R.G.E.»
+kspiWarpCoreUnit2	Antimatter Catalyzed Fusion Reactor	Термоядерный реактор с антиматериальным катализом
+kspieFairing	Graphene Fairing	Графеновый обтекатель
+kspieHeatshield	Heatshield Radiator	Радиатор теплового экрана
+kspieIXSAntimatterCollector	IXS Antimatter Collector	Сборщик антиматерии IXS
+kspieIXSLaser	IXS Laser	Лазер IXS
+kspieIXSSensor	IXS Sensor Array	Сенсорный массив IXS
+kspieIXSUniversalScoop	IXS Atmospheric Scoop	Атмосферный заборник IXS
+kspieIXScommDish	Communotron 99-99	Коммунотрон 99-99
+kspieMagneticScoop	Magnetic Scoop	Магнитный сборщик
+kspieMhEngine3	Metallic Hydrogen Expandable Rocket "GX-820"	Раскладной двигатель на металлическом водороде «GX-820»
+kspieMhEngine4	Metallic Hydrogen Rocket "GX-990"	Двигатель на металлическом водороде «GX-990»
+kspieParticleScoop	Atmospheric Particle Scoop	Атмосферный сборщик частиц
+kspieRadialEngineMount	Radial Attachment Decoupler	Радиальный отделитель-крепление
+kspieRamjet2m	"Wyvern" Thermal Ramjet Nozzle	Тепловое прямоточное сопло
+kspieScannerProbe	iHAL Scanner Probe	Зонд-сканер iHAL
+kspieSpeedOTron125	Streamlined Shielded Port 1.25m	Обтекаемый экранированный стыковочный узел 1,25 м
+kspieSpeedOTron250	Streamlined Shielded Port 2.5m	Обтекаемый экранированный стыковочный узел 2,5 м
+kspieSpeedOTron375	Streamlined Shielded Port 3.75m	Обтекаемый экранированный стыковочный узел 3,75 м
+kspieSpeedOTron625	Streamlined Shielded Port 0.625m	Обтекаемый экранированный стыковочный узел 0,625 м
+kspieSunShield	Deployable Solar Shield	Раскрывающийся солнцезащитный экран
+kv1Pod	KV-1 'Onion' Reentry Module	Спускаемый отсек KV-1 «Луковица»
+kv2Pod	KV-2 'Onion' Reentry Module	Спускаемый отсек KV-2 «Горошина»
+kv3Pod	KV-3 'Tato' Reentry Module	Спускаемый отсек KV-3 «Гранат»
+lGripPad	GP-156 Grip Pad	Удерживающая накладка УН-156
+lGripStrip	GPS-156 Grip Strip	Удерживающая лента УЛ-156
+ladder1	Pegasus I Mobility Enhancer	Улучшитель мобильности «Пегас I»
+landerCabinSmall	Mk1 Lander Can	Посадочный модуль Mk1
+landingLeg1	LT-1 Landing Struts	Посадочная опора LT-1
+landingLeg1-2	LT-2 Landing Strut	Посадочная опора LT-2
+largeAdapter	Rockomax Brand Adapter	Фирменный адаптер Рокомакс
+largeAdapter2	Rockomax Brand Adapter 02	Фирменный адаптер Рокомакс 02
+largeFanBlade	R-25 Ducted Fan Blade	Туннельный винт Р-25
+largeHeliBlade	Helicopter Blade S	Вертолётная лопасть типа S
+largePropeller	Propeller Blade Type S	Лопасть пропеллера типа S
+largeSolarPanel	Gigantor XL Solar Array	Комплекс солнечных панелей «Гигантор XL»
+launchClamp1	TT18-A Launch Stability Enhancer	Пусковая мачта TT18-A
+linearRcs	Place-Anywhere 7 Linear RCS Port	Линейный двигатель РСУ «Кудапопало-7»
+liquidEngine.v2	LV-T30 "Reliant" Liquid Fuel Engine	ЖРД LV-T30 «Факел»
+liquidEngine2-2.v2	RE-L10 "Poodle" Liquid Fuel Engine	ЖРД RE-L10 «Пудель»
+liquidEngine2.v2	LV-T45 "Swivel" Liquid Fuel Engine	ЖРД LV-T45 «Вертлявый»
+liquidEngine3.v2	LV-909 "Terrier" Liquid Fuel Engine	ЖРД LV-909 «Терьер»
+liquidEngineMainsail.v2	RE-M3 "Mainsail" Liquid Fuel Engine	ЖРД RE-M3 «Грохот»
+liquidEngineMini.v2	48-7S "Spark" Liquid Fuel Engine	ЖРД 48-7S «Искра»
+longAntenna	Communotron 16	Коммунотрон 16
+mGripPad	GP-036 Grip Pad	Удерживающая накладка УН-036
+magNozzle1	Magnetic Nozzle	Магнитное сопло
+mediumDishAntenna	Communotron DTS-M1	Коммунотрон DTS-M1
+mediumFanBlade	R-12 Ducted Fan Blade	Туннельный винт Р-12
+mediumHeliBlade	Helicopter Blade Type B	Вертолётная лопасть типа B
+mediumPropeller	Propeller Blade Type B	Лопасть пропеллера типа B
+mhAnvil1	"Hellforge" Metallic Hydrogen Anvil	Наковальня металлического водорода «Адская кузня»
+mhRadialTank1	Pressurized Radial Metallic Hydrogen Fuselage	Радиальный герметичный фюзеляж с металлическим водородом
+mhTank1	Pressurized Metallic Hydrogen Fuselage	Герметичный фюзеляж с металлическим водородом
+mhTank4	Pressurized Metallic Hydrogen Fuselage	Герметичный фюзеляж с металлическим водородом
+microEngine.v2	LV-1 "Ant" Liquid Fuel Engine	ЖРД LV-1 «Муравей»
+microwaveSphereReceiver	Dual Mode Thermal Spherical Receiver	Двух режимный сферический ТП
+microwaveThermalEnergyReceiverM	Inline Thermal Receiver Mk1 2x	Встроенный теплоприемник Mk1 2x
+microwaveThermalEnergyReceiverS	Inline Thermal Receiver Mk1	Встроенный теплоприемник Mk1
+microwaveThermalEnergyReceiverSM	Inline Thermal Receiver Mk1 1.5x	Встроенный тепловой приёмник Mk1 1,5x
+miniFuelTank	Oscar-B Fuel Tank	Топливный бак «Оскар-B»
+miniFuselage	Mk0 Liquid Fuel Fuselage	Фюзеляж с жидким топливом Mk0
+miniIntake	Small Circular Intake	Маленький круглый воздухозаборник
+miniJetEngine	J-20 "Juno" Basic Jet Engine	Турбореактивный двигатель J-20 «Юнона»
+miniLandingLeg	LT-05 Micro Landing Strut	Посадочная мини-опора LT-05
+mk1-3pod	Mk1-3 Command Pod	Командный отсек Mk1-3
+mk1pod.v2	Mk1 Command Pod	Командный отсек Mk1 (БЕЗ НАДДУВА)
+mk2.1m.AdapterLong	Mk2 to 1.25m Adapter Long	Удлинённый адаптер Mk2 на 1,25 м
+mk2.1m.Bicoupler	Mk2 Bicoupler	Двойной адаптер Mk2
+mk2CargoBayL	Mk2 Cargo Bay CRG-08	Грузовой отсек Mk2 CRG-08
+mk2CargoBayS	Mk2 Cargo Bay CRG-04	Грузовой отсек Mk2 CRG-04
+mk2Cockpit.Inline	Mk2 Inline Cockpit	Интегрированная кабина Mk2
+mk2Cockpit.Standard	Mk2 Cockpit	Кабина Mk2
+mk2CrewCabin	MK2 Crew Cabin	Кабина экипажа Mk2
+mk2DockingPort	Mk2 Clamp-O-Tron	Стыковочный узел «Хват-О-Трон» Mk2
+mk2DroneCore	MK2 Drone Core	Блок управления дрона MK2
+mk2Fuselage	Mk2 Liquid Fuel Fuselage	Фюзеляж с жидким топливом Mk2
+mk2FuselageLongLFO	Mk2 Rocket Fuel Fuselage	Фюзеляж с ракетным топливом Mk2
+mk2FuselageShortLFO	Mk2 Rocket Fuel Fuselage Short	Короткий фюзеляж с ракетным топливом Mk2
+mk2FuselageShortLiquid	Mk2 Liquid Fuel Fuselage Short	Короткий фюзеляж с жидким топливом Mk2
+mk2FuselageShortMono	Mk2 Monopropellant Tank	Монотопливный бак Mk2
+mk2LanderCabin.v2	Mk2 Lander Can	Посадочный модуль Mk2
+mk2SpacePlaneAdapter	Mk2 to 1.25m Adapter	Адаптер Mk2 на 1,25 м
+mk3CargoBayL	Mk3 Cargo Bay CRG-100	Грузовой отсек Mk3 CRG-100
+mk3CargoBayM	Mk3 Cargo Bay CRG-50	Грузовой отсек Mk3 CRG-50
+mk3CargoBayS	Mk3 Cargo Bay CRG-25	Грузовой отсек Mk3 CRG-25
+mk3CargoRamp	Mk3 Cargo Ramp	Грузовая рампа Mk3
+mk3Cockpit.Shuttle	Mk3 Cockpit	Кабина Mk3
+mk3CrewCabin	Mk3 Passenger Module	Пассажирский отсек Мк3
+mk3FuselageLF.100	Mk3 Liquid Fuel Fuselage Long	Длинный фюзеляж с жидким топливом Mk3
+mk3FuselageLF.25	Mk3 Liquid Fuel Fuselage Short	Короткий фюзеляж с жидким топливом Mk3
+mk3FuselageLF.50	Mk3 Liquid Fuel Fuselage	Фюзеляж с жидким топливом Mk3
+mk3FuselageLFO.100	Mk3 Rocket Fuel Fuselage Long	Длинный фюзеляж с ракетным топливом Mk3
+mk3FuselageLFO.25	Mk3 Rocket Fuel Fuselage Short	Короткий фюзеляж с ракетным топливом Mk3
+mk3FuselageLFO.50	Mk3 Rocket Fuel Fuselage	Фюзеляж с ракетным топливом Mk3
+mk3FuselageMONO	Mk3 Monopropellant Tank	Монотопливный бак Mk3
+mk4adapter-1	Mk4 Dual Adapter	Двойной адаптер Mk4
+mk4adapter-2	Mk4 Single Adapter	Одинарный адаптер Mk4
+mk4adapter-3	Mk4-Mk3Adapter	Адаптер Mk4 на Mk3
+mk4cargo-1	CRG-240 Mk4 Cargo Bay	Грузовой отсек Mk4 CRG-240
+mk4cargo-2	CRG-120 Mk4 Cargo Bay	Грузовой отсек Mk4 CRG-120
+mk4cargo-3	CRG-60 Mk4 Cargo Bay	Грузовой отсек Mk4 CRG-60
+mk4cargo-drop-1	DRP-240 Mk4 Ventral Cargo Bay	Нижний грузовой отсек Mk4 DRP-240
+mk4cargo-drop-2	DRP-120 Mk4 Ventral Cargo Bay	Нижний грузовой отсек Mk4 DRP-120
+mk4cargo-drop-3	DRP-60 Mk4 Ventral Cargo Bay	Нижний грузовой отсек Mk4 DRP-60
+mk4cargotail-1	Mk4 Tail Cargo Bay	Хвостовой грузовой отсек Mk4
+mk4cockpit-1	Mk4 'Thunderhawk' Cockpit	Кабина Mk4 «Громовой ястреб»
+mk4cockpit-2	Mk4 'Vulture' Cockpit	Кабина Mk4 «Гриф»
+mk4cockpit-shoulder-1	Mk4 Aerodynamic Shoulder	Аэродинамический наплыв Mk4
+mk4cockpit-shoulder-2	Mk4 Orbital Maneuvering Shoulder	Наплыв Mk4 с двигателями орбитального маневрирования
+mk4cockpit-shoulder-3	Mk4 Intake Shoulder	Наплыв Mk4 с воздухозаборником
+mk4crewcabin-1	Mk4 Crew Cabin	Кабина экипажа Mk4
+mk4drone-1	Mk4 Drone Core	Блок управления дрона Mk4
+mk4fuselage-1	Mk4 Extended Fuselage	Удлинённый фюзеляж Mk4
+mk4fuselage-2	Mk4 Medium Fuselage	Средний фюзеляж Mk4
+mk4fuselage-3	Mk4 Short Fuselage	Короткий фюзеляж Mk4
+mk4nose	Mk4 'Snoopy' Nosecone	Носовой обтекатель Mk4 «Снупи»
+mk4nose-docking	Mk4 Docking Nosecone	Носовой обтекатель Mk4 со стыковочным узлом
+mk4rcsblister-2	ARV-50-2 Heavy Symmetric RCS Blister	Тяжёлый симметричный блок РСУ ARV-50-2
+mk4servicebay-1	Mk4 Service Bay	Служебный отсек Mk4
+mk4tail-1	Mk4 'Iguana' Tailpiece	Хвостовая секция Mk4 «Игуана»
+mk4tail-2	Mk4 'Armadillo' Tailpiece	Хвостовая секция Mk4 «Броненосец»
+mk4tail-3	Mk4 'Skate' Tailpiece	Хвостовая секция Mk4 «Скат»
+monopropMiniSphere	Stratus-V Minified Monopropellant Tank	Монотопливный бак «Малыш»
+mousefissionkspi	Liquid Metal Cooled Reactor	ТЭЯР
+mrs-LAS-shroud	MRS LAS Pod Shroud	Кожух МРС для аварийной системы спасения
+mrs-LAS-tower	MRS LAS Launch Abort System	МРС Система аварийного спасения (LAS)
+mrs-adapter-125-4	MRS Stack Adapter, 1.25m to 4x 0.625m	Адаптер МРС, 1.25м к 4x 0.625м
+mrs-adapter-125-5	MRS Stack Adapter, 1.25m to 5x 0.625m	Адаптер МРС, 1.25м к 5x 0.625м
+mrs-adapter-250-5	MRS Stack Adapter, 2.5m to 5x 1.25m	Адаптер МРС, 2.5м к 5x 1.25м
+mrs-adapter-375-3	MRS Stack Adapter, 3.75m to 3x 2.5m	Адаптер МРС, 3.75м к 3x 2.5м
+mrs-adapter-375-7	MRS Stack Adapter, 3.75m to 7x 1.25m	Адаптер МРС, 3.75м к 7x 1.25м
+mrs-battery-radial-600	MRS Rechargeable Battery, Radial	Аккумулятор МРС, радиальный, 600 единиц заряда
+mrs-bay-cargo-125	MRS Rocket Payload Bay, 1.25m	Грузовой отсек МРС, 1.25м
+mrs-bay-cargo-1875-long	MRS Rocket Payload Bay, 1.875m Short	Грузовой отсек МРС, 1.875м короткий
+mrs-bay-cargo-1875-short	MRS Rocket Payload Bay, 1.875m Short	Грузовой отсек МРС, 1.875м короткий
+mrs-bay-cargo-250-long	MRS Rocket Payload Bay, 2.5m Long	Грузовой отсек МРС, 2.5м длинный
+mrs-bay-cargo-250-short	MRS Rocket Payload Bay, 2.5m Short	Грузовой отсек МРС, 2.5м короткий
+mrs-decoup-250-lp	MRS Decoupler, 2.5m Stack, Low Profile	МРС разъединитель, 2.5м стек, низкопрофильный
+mrs-decoup-250-slim	MRS Decoupler, 2.5m Stack, Slimline	МРС разъединитель, 2.5м стек, изящный
+mrs-decoup-375-250	MRS Decoupler, 3.75m to 2.5m Interstage Adapter	МРС разъединитель, 3.75м к 2.5м, межступенчатый адаптер
+mrs-decoup-radial-mini	MRS Decoupler, Radial Mini	МРС разъединитель, радиальный мини
+mrs-dock-help-0625	MRS Docking Helper, 0.625m	МРС помощник при стыковке, 0.625м
+mrs-dock-help-125	MRS Docking Helper, 1.25m	МРС помощник при стыковке, 1.25м
+mrs-dock-help-250	MRS Docking Helper, 2.5m	МРС помощник при стыковке, 2.5м
+mrs-drill-250	MRS Inline Excavator Drill and Tank 2.5m	Встроенный экскаваторный бур и резервуар МРС, 2.5м
+mrs-eng-0625-mono	MRS Monopropellant Engine, 0.625m Maneuvering	Монопропеллентный двигатель МРС, 0.625м "Маневренный"
+mrs-eng-0625-sparkler	MRS Liquid Fuel Engine, 0.625m "Sparkler"	Жидкостной топливный двигатель МРС, 0.625м "Искра"
+mrs-eng-250-nuc	MRS Nuclear Quad Engine, 2.5m "Quad Nuke"	Ядерный четверной двигатель МРС, 2.5м "Квадро ньюк"
+mrs-eng-375-hound	MRS Liquid Fuel Engine, 3.75m "Hound"	Жидкостной топливный двигатель МРС, 3.75м "Гончая"
+mrs-eng-375-mono	MRS Monopropellant Tank, 3.75m	Топливный бак МРС для монопропелланта, 3.75м
+mrs-eng-375-quad	MRS Liquid Fuel Engine Cluster, 3.75m "Quad Cluster"	Кластер жидкостных топливных двигателей МРС, 3.75м "Квадро кластер"
+mrs-eng-jet-0625-basic	MRS Jet Engine, 0.625m Basic	Реактивный двигатель МРС, 0.625м "Базовый"
+mrs-eng-jet-0625-turbo	MRS Jet Engine, 0.625m Turbo	Реактивный двигатель МРС, 0.625м "Турбо"
+mrs-flingatron	MRS Flingatron	МРС Флингатрон
+mrs-fuelcell-125	MRS Inline Fuel Cell Array 1.25m	Встроенный массив топливных элементов МРС, 1.25м
+mrs-intake-0625	MRS Intake, 0.625m Ram Air	Впуск МРС, 0.625м "Воздух вперемешку"
+mrs-intake-0625-basic	MRS Intake, 0.625m Basic	Впуск МРС, 0.625м "Базовый"
+mrs-intake-125	MRS Intake, 1.25m Ram Air	Впуск МРС, 1.25м "Воздух вперемешку"
+mrs-leg-1	MRS Long Landing Leg	Длинная опора для посадки МРС
+mrs-nose-aero-0625	MRS Nose Cone, 0.625m Aerodynamic	МРС носовой конус, 0.625м, аэродинамический
+mrs-nose-aero-125	MRS Nose Cone, 1.25m Aerodynamic	МРС носовой конус, 1.25м, аэродинамический
+mrs-nose-boost-125	MRS Nose Cone, 1.25m Booster	МРС носовой конус, 1.25м, ускоритель
+mrs-nose-dome-250	MRS Nose Cone, 2.5m Rounded Dome	МРС носовой конус, 2.5м, закругленный купол
+mrs-nose-round-125	MRS Nose Cone, 1.25m Rounded	МРС носовой конус, 1.25м, закругленный
+mrs-probe-cone-125	MRS Guidance Nose-Cone	Навигационный носовй модуль МРС
+mrs-probe-radial-1	MRS Radial Controller Panel	Радиальная панель управления МРС
+mrs-probe-radial-2	MRS Radial Controller Panel, Advanced	Радиальная панель управления МРС, расширенная
+mrs-rcs-5	MRS RCS Thruster Block, 5-Way	Блок РКС МРС, 5-путевой
+mrs-rcs-corner	MRS RCS Thruster Block, angled "corner"	Блок РКС МРС, угловой "уголок"
+mrs-rtg-125	MRS-RTG1 Radioisotope Thermoelectric Generator 1.25m	Радиоизотопный термоэлектрический генератор MRS-RTG1 1.25м
+mrs-sas-0625	MRS Reaction Wheel, 0.625m stackable/radial	Реакционное колесо МРС, 0.625м стопочное/радиальное
+mrs-sas-250	MRS Reaction Wheel, 2.5m	Реакционное колесо МРС, 2.5м
+mrs-sas-375	MRS Reaction Wheel, 3.75m	Реакционное колесо МРС, 3.75м
+mrs-struct-adapt-250-125	MRS Adapter, Aerodynamic 2.5m to 1.25m	Адаптер МРС, аэродинамический 2.5м к 1.25м
+mrs-struct-adapt-250-125-flat	MRS Adapter, Flat 2.5m to 1.25m	Адаптер МРС, плоский 2.5м к 1.25м
+mrs-struct-adapt-375-250-flat	MRS Adapter, Flat 3.75m to 2.5m	Адаптер МРС, плоский 3.75м к 2.5м
+mrs-struct-pylon-0	MRS Aerodynamic Pylon, Small	Аэродинамическая стойка МРС, малый
+mrs-struct-pylon-1	MRS Aerodynamic Pylon, Medium	Аэродинамическая стойка МРС, средняя
+mrs-struct-pylon-2	MRS Aerodynamic Pylon, Large	Аэродинамическая стойка МРС, большая
+mrs-tank-0625-lf-1	MRS Jet Fuel Tank, 0.625m Small	Топливный бак для реактивного двигателя МРС, 0.625м "Маленький"
+mrs-tank-0625-lf-2	MRS Jet Fuel Tank, 0.625m Large	Топливный бак для реактивного двигателя МРС, 0.625м "Маленький, улучшенный"
+mrs-tank-0625-lfo-1	MRS Fuel Tank, 0.625m Probe	Топливный бак МРС, 0.625м "Зонд"
+mrs-tank-250-cone	MRS Fuel Tank, Adapter 2.5m to 1.25m	Топливный бак МРС, Адаптер 2.5м к 1.25м
+mrs-tank-250-jumbo-050	MRS Fuel Tank, 2.5m x 3.75m "Half Jumbo"	Топливный бак МРС, 2.5м x 3.75м "Полу-джамбо"
+mrs-tank-250-jumbo-075	MRS Fuel Tank, 2.5m x 5.625m "Three Quarter Jumbo"	Топливный бак МРС, 2.5м x 5.625м "Три четверти джамбо"
+mrs-tank-250-jumbo-white	MRS Fuel Tank, 2.5m x 7.5m "Striped Jumbo"	Топливный бак МРС, 2.5м x 7.5м "Полосатый джамбо"
+mrs-tank-250-orange-mini	MRS Fuel Tank, 2.5m x 1.875m "Quarter Jumbo"	Топливный бак МРС, 2.5м x 1.875м "Четверть джамбо"
+mrs-tank-375-cone	MRS Fuel Tank, Adapter 3.75m to 2.5m	Топливный бак МРС, Адаптер 3.75м к 2.5м
+mrs-tank-radial-mini	MRS Fuel Tank, Radial Mini	Топливный бак МРС, радиальный мини
+mrs-tank-xenon-0625-sp	MRS Pressurized Xenon Container, 0.625m	МРС сфера с ксеноном под давлением, 0.625м
+mrs-tank-xenon-125-sp	MRS Pressurized Xenon Container, 1.25m	МРС сфера с ксеноном под давлением, 1.25м
+mumech.MJ2.AR202	MechJeb 2 (AR202 case)	MechJeb 2 (корпус AR202)
+nacelleBody	Engine Nacelle	Мотогондола
+navLight1	Navigation Light Mk1	Навигационный фонарь Mk1
+noseCone	Aerodynamic Nose Cone	Аэродинамический носовой обтекатель
+noseConeAdapter	NCS Adapter	Адаптер «СНОб»
+noseconeTiny	Tiny Nosecone	Крохотный носовой обтекатель
+noseconeVS	Very Small Nosecone	Небольшой носовой обтекатель
+nuclearEngine	"NERVA" Solid Core Fission Engine	"NERVA" ЯД с твердым ядром
+omsEngine	O-10 "Puff" MonoPropellant Fuel Engine	Монотопливный двигатель O-10 «Пыхтун»
+orbitalAssemblyDockingPort1000	Orbital Assembly Docking Port 10m	Стыковочный узел орбитальной сборки 10 м
+orbitalAssemblyDockingPort125	Orbital Assembly Docking Port 1.25m	Стыковочный узел орбитальной сборки 1,25 м
+orbitalAssemblyDockingPort1500	Orbital Assembly Docking Port 15m	Стыковочный узел орбитальной сборки 15 м
+orbitalAssemblyDockingPort2000	Orbital Assembly Docking Port 20m	Стыковочный узел орбитальной сборки 20 м
+orbitalAssemblyDockingPort250	Orbital Assembly Docking Port 2.5m	Стыковочный узел орбитальной сборки 2,5 м
+orbitalAssemblyDockingPort375	Orbital Assembly Docking Port 3.75m	Стыковочный узел орбитальной сборки 3,75 м
+orbitalAssemblyDockingPort500	Orbital Assembly Docking Port 5m	Стыковочный узел орбитальной сборки 5 м
+orbitalAssemblyDockingPort750	Orbital Assembly Docking Port 15m	Стыковочный узел орбитальной сборки 7,5 м
+parachuteDrogue	Mk25 Parachute	Парашют Mk25
+parachuteLarge	Mk16-XL Parachute	Парашют Mk16-XL
+parachuteRadial	Mk2-R Radial-Mount Parachute	Радиальный парашют Mk2-R
+parachuteSingle	Mk16 Parachute	Парашют Mk16
+piston.01	3P6 Hydraulic Cylinder	Гидравлический цилиндр 3-П-6
+piston.02	1P2 Hydraulic Cylinder	Гидравлический цилиндр 1-П-2
+piston.03	3PT Telescoping Hydraulic Cylinder	Телескопический гидравлический цилиндр 3-ПТ
+piston.04	1P4 Telescoping Hydraulic Cylinder	Телескопический гидравлический цилиндр 1-П-4
+pointyNoseConeA	Advanced Nose Cone - Type A	Улучшенный носовой обтекатель, тип A
+pointyNoseConeB	Advanced Nose Cone - Type B	Улучшенный носовой обтекатель, тип B
+positronFactory	Cyclotron Positron Factory	Циклотронный позитронный завод
+probeCoreCube	Probodobodyne QBE	Горизонд КУБ
+probeCoreHex.v2	Probodobodyne HECS	Горизонд ГЕКС
+probeCoreOcto.v2	Probodobodyne OKTO	Горизонд ОКТО
+probeCoreOcto2.v2	Probodobodyne OKTO2	Горизонд ОКТО2
+probeCoreSphere.v2	Probodobodyne Stayputnik	Горизонд «Сухопутник»
+probeStackLarge	RC-L01 Remote Guidance Unit	Блок удалённого управления RC-L01
+probeStackSmall	RC-001S Remote Guidance Unit	Блок удалённого управления RC-001S
+radPanelEdge	Radiator Panel (edge)	Панель радиаторов (бортовая)
+radPanelLg	Radiator Panel (large)	Панель радиаторов (большая)
+radPanelSm	Radiator Panel (small)	Панель радиаторов (маленькая)
+radialDecoupler	TT-38K Radial Decoupler	Продольный отделитель TT-38K
+radialDecoupler1-2	Hydraulic Detachment Manifold	Продольный отделитель «Гидра»
+radialDecoupler2	TT-70 Radial Decoupler	Продольный отделитель TT-70
+radialDrogue	Mk12-R Radial-Mount Drogue Chute	Радиальный тормозной парашют Mk12-R
+radialEngineBody	Engine Pre-cooler	Предохладитель двигателя
+radialEngineMini.v2	LV-1R "Spider" Liquid Fuel Engine	ЖРД LV-1R «Паук»
+radialLiquidEngine1-2	Mk-55 "Thud" Liquid Fuel Engine	ЖРД Mk-55 «Стукач»
+radialRCSTank	Stratus-V Roundified Monopropellant Tank	Монотопливный бак «Космобол»
+radiator1	Titanium Radiator Semi Foldable	ТР полускладной
+ramAirIntake	Adjustable Ramp Intake	Регулируемый воздухозаборник
+rcsTankMini	FL-R20 RCS Fuel Tank	Монотопливный бак FL-R20
+rcsTankRadialLong	Stratus-V Cylindrified Monopropellant Tank	Монотопливный бак «Пилюля»
+rocketNoseCone.v3	Protective Rocket Nose Cone Mk7	Защитный носовой обтекатель Mk7
+rocketNoseConeSize3	Protective Rocket Nose Cone Mk12A	Защитный носовой обтекатель ракеты Мк12А
+rocketNoseConeSize4	Protective Nose Cone Mk16A	Защитный носовой обтекатель ракеты Мк16А
+rotoServo.00	Rotation Servo M-06	Сервопривод вращательного движения М-06
+rotoServo.02	Rotation Servo F-12	Сервопривод вращательного движения Ф-12
+rotoServo.03	Rotation Servo M-12	Сервопривод вращательного движения М-12
+rotoServo.04	Rotation Servo M-25	Сервопривод вращательного движения М-25
+rotor.01	EM-16 Light Duty Rotor	Лёгкий ротор ИМ-16
+rotor.01s	EM-16S Light Duty Rotor	Лёгкий ротор ИМ-16С
+rotor.02	EM-32 Standard Rotor	Стандартный ротор ИМ-32
+rotor.02s	EM-32S Standard Rotor	Стандартный ротор ИМ-32С
+rotor.03	EM-64 Heavy Rotor	Тяжёлый ротор ИМ-64
+rotor.03s	EM-64S Heavy Rotor	Тяжёлый ротор ИМ-64С
+roverBody.v2	Probodobodyne RoveMate	Горизонд «Скиталец»
+roverWheel1	RoveMax Model M1	Колесо «Движ-M1»
+roverWheel2	RoveMax Model S2	Колесо «Движ-S2»
+roverWheel3	RoveMax Model XL3	Колесо «Движ-XL3»
+roverWheelM1-F	RoveMax M1-F Rover Wheel	Моторизированное колесо «Движ» M1-F
+rtg	PB-NUK Radioisotope Thermoelectric Generator	РИТЭГ «Нейтроник»
+sGripPad	GP-004 Grip Pad	Удерживающая накладка УН-004
+sGripStrip	GPS025	Удерживающая лента УЛ-025
+sasModule	Small Inline Reaction Wheel	Малый встраиваемый гиродин
+scansat-exomars-1	SCAN Been There Done That®	Датчик аномалий
+scansat-multi-abi-1	MS-R Enhanced Multispectral Scanner	MS-R Улучшенный мультиспектральный сканер
+scansat-multi-modis-1	MS-1 Multispectral Scanner	MS-1 Мультиспектральный сканер
+scansat-multi-msi-1	MS-2A Advanced Multispectral Scanner	MS-2A Продвинутый мультиспектральный сканер
+scansat-radar-poseidon-3b-1	R-3B Radar Altimeter	R-3B Радиовысотомер
+scansat-radar-seasat-1	R-EO-1 Radar Antenna	R-EO-1 Радарная антенна
+scansat-recon-ikonos-1	VS-1 High Resolution Imager	VS-1 Высокодетальный имаджер
+scansat-recon-kh11-1	VS-11 Classified Reconnaissance Imager	VS-11 Засекреченный разведывательный имаджер
+scansat-recon-worldview-3-1	VS-3 Advanced High Resolution Imager	VS-3 Продвинутый высокодетальный имаджер
+scansat-resources-crism-1	SCAN-R Resource Mapper	SCAN-R Картограф ресурсов
+scansat-resources-hyperion-1	SCAN-RX Hyperspectral Resource Mapper	SCAN-RX Гиперспектральный картограф ресурсов
+scansat-resources-mise-1	SCAN-R2 Advanced Resource Mapper	SCAN-R2 Продвинутый картограф ресурсов
+scansat-sar-paz-1	SAR-X Antenna	Антенна SAR-X
+scansat-sar-radarsat-2-1	SAR-C Antenna	Антенна SAR-C
+scansat-sar-tandem-l-1	SAR-L Antenna	Антенна SAR-L
+science.module	SC-9001 Science Jr.	Малый научный модуль SC-9001
+scienceModule	Science Laboratory	Научная лаборатория
+seatExternalCmd	EAS-1 External Command Seat	Внешнее командное кресло EAS-1
+sensorAccelerometer	Double-C Seismic Accelerometer	Сейсмический акселерометр «Тектон»
+sensorAtmosphere	Atmospheric Fluid Spectro-Variometer	Атмосферный спектровариометр
+sensorBarometer	PresMat Barometer	Барометр «Атмодав»
+sensorGammaRaySpectrometer	Gamma Ray Spectrometer	Спектрометр гамма-излучения
+sensorGravimeter	GRAVMAX Negative Gravioli Detector	Гравиметр GRAVMAX
+sensorThermometer	2HOT Thermometer	Термометр «АйГорячо»
+sepMotor1	Sepratron I	Двигатель отвода ступеней «Мелкотрон I»
+shockConeIntake	Shock Cone Intake	Конусный воздухозаборник
+smallCargoContainer	SEQ-3 Cargo Storage Unit	Грузовой контейнер «СЕК-3»
+smallClaw	Advanced Grabbing Unit Jr.	Малое усовершенствованное устройство захвата
+smallCtrlSrf	Elevon 4	Элевон 4
+smallFanBlade	R-062 Ducted Fan Blade	Туннельный винт Р-062
+smallHardpoint	Small Hardpoint	Маленький узел подвески
+smallHeliBlade	Helicopter Blade Type A	Вертолётная лопасть типа А
+smallPropeller	Propeller Blade Type A	Лопасть пропеллера типа A
+smallRadialEngine.v2	24-77 "Twitch" Liquid Fuel Engine	ЖРД 24-77 «Свеча»
+solarPanelOX10C	OX-10C Photovoltaic Panels	Солнечная батарея «Фотовспышка-10C»
+solarPanelOX10L	OX-10L 1x5 Photovoltaic Panels	Солнечная батарея «Фотовспышка-10L» 1x5
+solarPanelSP10C	SP-10C Photovoltaic Panels	Солнечная батарея «Фотовспышка-СП-10C»
+solarPanelSP10L	SP-10L 1x5 Photovoltaic Panels	Солнечная батарея «Фотовспышка-СП-10L» 1x5
+solarPanels1	SP-W 3x2 Photovoltaic Panels	Фотоэлектрическая панель SP-W 3x2
+solarPanels2	SP-L 1x6 Photovoltaic Panels	Фотоэлектрическая панель SP-L 1x6
+solarPanels3	OX-4W 3x2 Photovoltaic Panels	Фотоэлектрическая панель OX-4W 3x2
+solarPanels4	OX-4L 1x6 Photovoltaic Panels	Фотоэлектрическая панель OX-4L 1x6
+solarPanels5	OX-STAT Photovoltaic Panels	Фотоэлектрическая панель OX-STAT
+solidBooster.sm.v2	RT-5 "Flea" Solid Fuel Booster	Твердотопливный ускоритель RT-5 «Блоха»
+solidBooster.v2	RT-10 "Hammer" Solid Fuel Booster	Твердотопливный ускоритель RT-10 «Молот»
+solidBooster1-1	BACC "Thumper" Solid Fuel Booster	Твердотопливный ускоритель RT-30 «Кувалда»
+spd.Photon.125	PX-02 "Zenith" Experimental Photon Drive	Экспериментальный фотонный двигатель PX-02 "Зенит"
+spd.Photon.5	PX-10 "Omega" Experimental Photon Drive	Экспериментальный фотонный двигатель PX-10 "Омега"
+spd.Photon.625	PX-01 "Aura" Experimental Photon Drive	Экспериментальный фотонный двигатель PX-01 "Аура"
+spotLight1.v2	Illuminator Mk1	Прожектор Mk1
+spotLight2.v2	Illuminator Mk2	Прожектор Mk2
+spotLight3	Spotlight Mk1	Прожектор Mk1
+stackBiCoupler.v2	TVR-200 Stack Bi-Coupler	Двойной адаптер TVR-200
+stackPoint1	BZ-52 Radial Attachment Point	Радиальный узел крепления BZ-52
+stackQuadCoupler	TVR-2160C Mk2 Stack Quad-Coupler	Четверной адаптер TVR-2160C Mk2
+stackTriCoupler.v2	TVR-1180C Mk1 Stack Tri-Coupler	Тройной адаптер TVR-1180C Mk1
+standardNoseCone	Small Nose Cone	Маленький носовой обтекатель
+staticRadiatortruss1	Graphene Radiator Truss	ГР ферма
+staticRadiatortruss2	Graphene Radiator Truss 1/2	ГР ферма 1/2
+stationHub	Rockomax HubMax Multi-Point Connector	Многоточечный соединитель Рокомакс «Музел»
+stripLight1	LightStrip Mk1	Светодиодная лента Mk1
+structuralIBeam1	M-Beam 650 I-Beam	Двутавровая балка M-Beam 650
+structuralIBeam2	M-Beam 200 I-Beam	Двутавровая балка M-Beam 200
+structuralIBeam3	M-Beam 200 I-Beam Pocket Edition	Двутавровая балка M-Beam 200/2
+structuralMiniNode	The Not-Rockomax Micronode	Нерокомаксовский микроузел
+structuralPanel1	M-1x1 Structural Panel	Структурная панель M-1x1
+structuralPanel2	M-2x2 Structural Panel	Структурная панель M-2x2
+structuralPylon	Structural Pylon	Структурный пилон
+structuralWing	Structural Wing Type A	Структурное крыло, тип A
+structuralWing2	Structural Wing Type B	Структурное крыло, тип B
+structuralWing3	Structural Wing Type C	Структурное крыло, тип C
+structuralWing4	Structural Wing Type D	Структурное крыло, тип D
+strutConnector	EAS-4 Strut Connector	Распорка EAS-4
+strutCube	Cubic Octagonal Strut	Кубическая восьмиугольная стойка
+strutOcto	Octagonal Strut	Восьмигранная стойка
+sweptWing	Swept Wings	Стреловидное крыло
+sweptWing1	Swept Wing Type A	Стреловидное крыло, тип A
+sweptWing2	Swept Wing Type B	Стреловидное крыло, тип B
+tailfin	Tail Fin	Киль
+telescopicLadder	Kelus Mobility Enhancer	Улучшитель мобильности «Kелус»
+telescopicLadderBay	Kelus-LV Bay Mobility Enhancer	Улучшитель мобильности «Kелус-LV»
+toroidalAerospike	T-1 Toroidal Aerospike "Dart" Liquid Fuel Engine	Тороидальный клиновоздушный ЖРД T-1 «Дротик»
+trussAdapter	Modular Girder Adapter	Адаптер к модульным балкам
+trussPiece1x	Modular Girder Segment	Сегмент модульной балки
+trussPiece3x	Segment XL	Длинный сегмент модульной балки
+turboFanEngine	J-X4 "Whiplash" Turbo Ramjet Engine	Турбореактивный двигатель J-X4 «Бич»
+turboFanSize2	J-90 "Goliath" Turbofan Engine	Турбовентиляторный двигатель J-90 «Голиаф»
+turboJet	J-404 "Panther" Afterburning Turbofan	Турбовентиляторный двигатель J-404 «Пантера»
+uniAdapter	Universal Adapter	Универсальный переходник
+vernierEngine	Vernor Engine	Двигатель РСУ «Гуверньер»
+wheelMed	TR-2L Ruggedized Vehicular Wheel	Усиленное колесо TR-2L
+wingConnector	Wing Connector Type A	Крыло-соединитель, тип A
+wingConnector2	Wing Connector Type B	Крыло-соединитель, тип B
+wingConnector3	Wing Connector Type C	Крыло-соединитель, тип C
+wingConnector4	Wing Connector Type D	Крыло-соединитель, тип D
+wingConnector5	Wing Connector Type E	Крыло-соединитель, тип E
+wingShuttleDelta	Big-S Delta Wing	Дельтавидное крыло «Крепыш-S»
+wingShuttleElevon1	Big-S Elevon 1	Элевон «Крепыш-S1»
+wingShuttleElevon2	Big-S Elevon 2	Элевон «Крепыш-S2»
+wingShuttleRudder	Big-S Spaceplane Tail Fin	Киль «Крепыш-S»
+wingShuttleStrake	Big-S Wing Strake	Корневой наплыв «Крепыш-S»
+wingStrake	Wing Strake	Корневой наплыв
+winglet	AV-T1 Winglet	Законцовка AV-T1
+winglet3	Delta-Deluxe Winglet	Стабилизатор «Дельта-делюкс»
+xenonTank	PB-X150 Xenon Container	Баллон с ксеноном PB-X150
+xenonTankLarge	PB-X750 Xenon Container	Баллон с ксеноном PB-X750
+xenonTankRadial	PB-X50R Xenon Container	Баллон с ксеноном PB-X50R

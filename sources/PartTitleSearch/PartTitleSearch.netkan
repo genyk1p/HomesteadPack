@@ -1,0 +1,22 @@
+{
+    "spec_version": "v1.4",
+    "identifier": "PartTitleSearch",
+    "name": "Part Title Search",
+    "abstract": "VAB/SPH part search by part titles only, in English and Russian at once.",
+    "author": "Geny",
+    "license": "MIT",
+    "$kref": "#/ckan/github/genyk1p/PartTitleSearch",
+    "$vref": "#/ckan/ksp-avc",
+    "resources": {
+        "homepage": "https://forum.kerbalspaceprogram.com/topic/232266-112x-part-title-search-011-vabsph-part-search-by-part-titles-only-in-english-and-russian-at-once/",
+        "repository": "https://github.com/genyk1p/PartTitleSearch",
+        "bugtracker": "https://github.com/genyk1p/PartTitleSearch/issues"
+    },
+    "tags": [ "plugin", "convenience", "editor" ],
+    "depends": [
+        { "name": "Harmony2", "min_version": "2.2.1.0" }
+    ],
+    "install": [
+        { "find": "PartTitleSearch", "install_to": "GameData" }
+    ]
+}

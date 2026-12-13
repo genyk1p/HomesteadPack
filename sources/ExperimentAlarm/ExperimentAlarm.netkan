@@ -1,0 +1,23 @@
+{
+    "spec_version": "v1.4",
+    "identifier": "ExperimentAlarm",
+    "name": "Experiment Alarm",
+    "abstract": "Kerbalism experiments: a part window button that sets a stock alarm for the moment the experiment finishes.",
+    "author": "Geny",
+    "license": "MIT",
+    "$kref": "#/ckan/github/genyk1p/ExperimentAlarm",
+    "$vref": "#/ckan/ksp-avc",
+    "resources": {
+        "homepage": "https://forum.kerbalspaceprogram.com/topic/232269-112x-experiment-alarm-011-kerbalism-a-stock-alarm-for-the-end-of-an-experiment-one-button-in-the-part-window/",
+        "repository": "https://github.com/genyk1p/ExperimentAlarm",
+        "bugtracker": "https://github.com/genyk1p/ExperimentAlarm/issues"
+    },
+    "tags": [ "plugin", "convenience", "science" ],
+    "depends": [
+        { "name": "Kerbalism", "min_version": "3.43" },
+        { "name": "ModuleManager" }
+    ],
+    "install": [
+        { "find": "ExperimentAlarm", "install_to": "GameData" }
+    ]
+}

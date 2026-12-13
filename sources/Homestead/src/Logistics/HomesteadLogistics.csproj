@@ -1,0 +1,64 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>8.0</LangVersion>
+    <AssemblyName>HomesteadLogistics</AssemblyName>
+    <RootNamespace>Homestead</RootNamespace>
+    <Version>0.8.54</Version>
+    <Product>Homestead</Product>
+    <Description>Homestead logistics network: depots, hoppers, cargo and crew routes.</Description>
+    <Copyright>(c) 2016, Robert Palmer; fork (c) 2026, Geny. GPL v3.</Copyright>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>portable</DebugType>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- The built DLL goes straight into the release layout. -->
+    <OutputPath>..\..\GameData\Homestead\Plugins\</OutputPath>
+  </PropertyGroup>
+
+  <!-- KSP install: override with the KSPDIR environment variable or /p:KSPDIR=... -->
+  <PropertyGroup>
+    <KSPDIR Condition="'$(KSPDIR)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program</KSPDIR>
+    <KSPManaged>$(KSPDIR)\KSP_x64_Data\Managed</KSPManaged>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- Compile-time references only: nothing from here is copied to the output. -->
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp"><HintPath>$(KSPManaged)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(KSPManaged)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AnimationModule"><HintPath>$(KSPManaged)\UnityEngine.AnimationModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AssetBundleModule"><HintPath>$(KSPManaged)\UnityEngine.AssetBundleModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(KSPManaged)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(KSPManaged)\UnityEngine.ImageConversionModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(KSPManaged)\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(KSPManaged)\UnityEngine.PhysicsModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(KSPManaged)\UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(KSPManaged)\UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(KSPManaged)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UIModule"><HintPath>$(KSPManaged)\UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="USITools"><HintPath>$(KSPDIR)\GameData\000_USITools\USITools.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="USIToolsUI"><HintPath>$(KSPDIR)\GameData\000_USITools\USIToolsUI.dll</HintPath><Private>false</Private></Reference>
+    <!-- Harmony (mod HarmonyKSP, GameData/000_Harmony): training stars on top of flight experience. -->
+    <Reference Include="0Harmony"><HintPath>$(KSPDIR)\GameData\000_Harmony\0Harmony.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <!--
+    Every build compares the finance model numbers (GameData/Homestead/Finance/Model.cfg and its copy in the game) with the
+    economy model (todo/model-check-tz.md). A difference is a build warning, not an error: fix it in the same piece of work
+    (run tools/gen_finance.py, deploy). Python: override with /p:PythonExe=...; missing Python skips the check.
+  -->
+  <PropertyGroup>
+    <PythonExe Condition="'$(PythonExe)' == ''">$(LOCALAPPDATA)\Programs\Python\Python313\python.exe</PythonExe>
+  </PropertyGroup>
+  <Target Name="CheckFinanceModel" BeforeTargets="Build" Condition="Exists('$(PythonExe)')">
+    <Exec Command="&quot;$(PythonExe)&quot; &quot;$(MSBuildProjectDirectory)\..\..\tools\gen_finance.py&quot; --strict --gamedata &quot;$(KSPDIR)\GameData&quot;" ContinueOnError="true" />
+  </Target>
+  <Target Name="NoPythonWarning" BeforeTargets="Build" Condition="!Exists('$(PythonExe)')">
+    <Warning Text="Homestead: Python not found at $(PythonExe), the finance model check (tools/gen_finance.py --strict) was skipped" />
+  </Target>
+
+</Project>

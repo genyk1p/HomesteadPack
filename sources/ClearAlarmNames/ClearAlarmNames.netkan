@@ -1,0 +1,19 @@
+{
+    "spec_version": "v1.4",
+    "identifier": "ClearAlarmNames",
+    "name": "Clear Alarm Names",
+    "abstract": "The stock alarm clock names its alarms by vessel and event and writes the details into the notes.",
+    "author": "Geny",
+    "license": "MIT",
+    "$kref": "#/ckan/github/genyk1p/ClearAlarmNames",
+    "$vref": "#/ckan/ksp-avc",
+    "resources": {
+        "homepage": "https://forum.kerbalspaceprogram.com/topic/232267-112x-clear-alarm-names-010-the-stock-alarm-clock-names-alarms-by-vessel-and-event-details-in-the-notes/",
+        "repository": "https://github.com/genyk1p/ClearAlarmNames",
+        "bugtracker": "https://github.com/genyk1p/ClearAlarmNames/issues"
+    },
+    "tags": [ "plugin", "convenience" ],
+    "install": [
+        { "find": "ClearAlarmNames", "install_to": "GameData" }
+    ]
+}

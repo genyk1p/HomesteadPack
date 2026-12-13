@@ -1,0 +1,8 @@
+src/bin/
+src/obj/
+Tests/bin/
+Tests/obj/
+dist/
+GameData/*/Plugins/*.dll
+GameData/*/Plugins/*.pdb
+GameData/*/PluginData/

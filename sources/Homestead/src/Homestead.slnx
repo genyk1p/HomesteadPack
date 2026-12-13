@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/Logistics/">
+    <Project Path="Logistics/HomesteadLogistics.csproj" />
+  </Folder>
+</Solution>

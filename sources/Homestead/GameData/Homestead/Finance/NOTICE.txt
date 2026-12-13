@@ -1,0 +1,44 @@
+Homestead finance module — third-party code and data
+=====================================================
+
+The finance module replaces the mods Bureaucracy and Kerbal Construction Time in this modpack. Parts of them were moved here,
+changed; the rest of the module is our own code, written with Claude Code (Anthropic).
+
+1. Bureaucracy 1.8.14 by Martin Joy (severedsolo), MIT license (text below), and BureaucracyFix (our fix of Bureaucracy, MIT):
+   - BuildingLevels.cfg, BuildingLevelsJNSQ.cfg, MilestoneRewards.cfg — Bureaucracy's BureaucracyCBK.cfg, Patches/JNSQ.cfg and
+     ContractInterceptor.cfg, only the Module Manager pass changed;
+   - the formulas of building upkeep and wages, the order of the payday, contract money as reputation — re-implemented in
+     src/Logistics/Homestead/Finance;
+   - FacilityLevels (building levels in any scene) — from BureaucracyFix 0.3.0.
+   Bureaucracy's icon (by Freepik) is not used.
+
+2. Kerbal Construction Time 1.4.13.1 by magico13 and its maintainers (https://github.com/magico13/KCT), GNU GPL-3 — Homestead is
+   GPL-3 as a whole, with its source; changed ways, not copied files:
+   - src/Logistics/Homestead/Ships/StorageRecovery.cs — a flown vessel into the list: the recovery button replaced with a choice,
+     the craft made from the flying vessel turned upright for the editor (KCT's FromInFlightVessel); changed: the money is ours
+     (no refund, then no charge), the ship needs maintenance before it flies again;
+   - src/Logistics/Homestead/Ships/ShipCopies.Service.cs, Sanitize — what of a flown craft is reset (KCT's module templates:
+     engines, parachutes, experiments, science data); changed: a fixed list in code, failure nodes left to our maintenance.
+   - the ideas of the launch doors and the crew window (src/Logistics/Homestead/Ships) follow KCT, the code is our own.
+
+--- Bureaucracy license ---
+Copyright (c) 2019, Martin Joy (aka severedsolo)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
