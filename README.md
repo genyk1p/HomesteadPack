@@ -76,7 +76,8 @@ And two things to set:
 
 ## If something is wrong
 
-Write in the thread of the pack on the KSP forum. Please attach:
+Write in the [thread of the pack](https://forum.kerbalspaceprogram.com/topic/232343-1125-beta-homestead-pack-094-a-career-of-budgets-ship-queues-and-working-colonies-jnsq-kerbalism-kspie/)
+on the KSP forum. Please attach:
 
 - `KSP.log` from the folder of the game, taken **right after** the problem, before the next start;
 - what you did and what you expected, and the save if it is about a save.
