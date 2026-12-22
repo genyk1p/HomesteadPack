@@ -74,12 +74,22 @@ namespace Homestead.Finance
                     });
                 }
             Buildings.Jobs.Clear();
+            unreadSites.Clear();
+            HomeSites.Sites.Loaded();
             var bq = node.GetNode("BUILDING_QUEUE");
+            Buildings.LastSite = 0;
+            bq?.TryGetValue("lastSite", ref Buildings.LastSite);
             if (bq != null)
                 foreach (var j in bq.GetNodes("JOB"))
                 {
                     string id = j.GetValue("facility");
                     if (string.IsNullOrEmpty(id)) continue;
+                    if (id.StartsWith(SiteJob.IdPrefix, StringComparison.Ordinal))
+                    {
+                        Buildings.SeenSite(id);
+                        LoadSite(j);
+                        continue;
+                    }
                     int to = 0;
                     j.TryGetValue("toLevel", ref to);
                     bool done = false;
@@ -107,6 +117,7 @@ namespace Homestead.Finance
                 n.AddValue("left", t.Left.ToString("R", CultureInfo.InvariantCulture));
             }
             var bq = node.AddNode("BUILDING_QUEUE");
+            bq.AddValue("lastSite", Buildings.LastSite);
             foreach (var j in Buildings.Jobs)
             {
                 var n = bq.AddNode("JOB");
@@ -117,7 +128,9 @@ namespace Homestead.Finance
                 n.AddValue("total", j.Total.ToString("R", CultureInfo.InvariantCulture));
                 n.AddValue("left", j.Left.ToString("R", CultureInfo.InvariantCulture));
                 n.AddValue("done", j.Done);
+                if (j is SiteJob site) SaveSite(site, n);
             }
+            foreach (var u in unreadSites) bq.AddNode(u.CreateCopy());
             Crew.Save(node.AddNode("CREW"));
             foreach (var d in DoneThisMonth) node.AddValue("doneThisMonth", d);
         }
@@ -145,12 +158,19 @@ namespace Homestead.Finance
 
             var built = new List<BuildingJob>();
             bool hadBuilding = Buildings.Jobs.Any(j => !j.Done);
-            State(Dept.Construction).Account(Produced[(int)Dept.Construction], Buildings.Build(Produced[(int)Dept.Construction], built));
+            State(Dept.Construction).Account(Produced[(int)Dept.Construction], Buildings.Build(Produced[(int)Dept.Construction], built, Now()));
             Produced[(int)Dept.Construction] = 0;
             if (built.Count > 0)
             {
                 foreach (var j in built)
                 {
+                    if (j is SiteJob s)
+                    {
+                        // ФН42: on Kerbin's surface — it stands up at once or waits for its place (HomeSites.Tick says which)
+                        Debug.Log($"[Homestead] finance: {s.FacilityId} «{s.Name}»: work done ({s.Total:F2} t)");
+                        HomeSites.Sites.Poke();
+                        continue;
+                    }
                     Debug.Log($"[Homestead] finance: {j.Name} level {j.ToLevel}: work done ({j.Total:F1} t)");
                     var job = j;
                     Diagnostics.CareerEvents.Fire("build_done", () => Diagnostics.CareerEvents.F("facility", job.FacilityId,
@@ -242,6 +262,7 @@ namespace Homestead.Finance
         {
             var queued = Buildings.Jobs.Find(x => x.FacilityId == facilityId);
             if (queued == null) return Localizer.Format("#LOC_Homestead_FinWin_CancelGone");
+            if (queued is SiteJob) return "paid when queued: HomeSites.Sites.Cancel gives its price back";   // the windows go there
             if (queued.Done) return Localizer.Format("#LOC_Homestead_FinWin_CancelBuilt");
             bool hadWork = Buildings.Jobs.Any(x => !x.Done);
             var j = Buildings.Cancel(facilityId);
@@ -262,12 +283,18 @@ namespace Homestead.Finance
             return Buildings.MoveUp(facilityId);
         }
 
+        /// <summary>UT when the construction department, at its sum of now, has worked <paramref name="tonnes"/> more; +infinity — never.</summary>
+        public double ConstructionReadyUT(double tonnes) => WorkUT(Dept.Construction, tonnes);
+
+        /// <summary>Tonnes the construction department works a day at its output of now (paid output and duty shift).</summary>
+        public double ConstructionPerDay() => Model == null ? 0 : State(Dept.Construction).Paid + Model[Dept.Construction].BasePoints;
+
         /// <summary>Set the level of upgrades whose work is done; a building not loaded (outside the Space Center) waits.
         /// A building below the level the upgrade was queued from holds it (message); one already at the target drops it.
         /// The message «built» comes when the work is done (TakeWork, an autopause; a free upgrade — QueueUpgrade), not here.</summary>
         public void ApplyFinishedUpgrades()
         {
-            foreach (var j in Buildings.Jobs.Where(x => x.Done).ToList())
+            foreach (var j in Buildings.Jobs.Where(x => x.Done && !(x is SiteJob)).ToList())
             {
                 if (!ScenarioUpgradeableFacilities.protoUpgradeables.TryGetValue(j.FacilityId, out var proto)
                     || proto.facilityRefs.Count == 0)

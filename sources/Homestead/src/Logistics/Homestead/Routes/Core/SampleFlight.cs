@@ -89,6 +89,10 @@ namespace Homestead.Routes.Core
         public readonly Dictionary<string, double>[] Burned = { new Dictionary<string, double>(), new Dictionary<string, double>() };
         /// <summary>Units that came into the tanks on the way, by resource, per leg (not paid).</summary>
         public readonly Dictionary<string, double>[] Filled = { new Dictionary<string, double>(), new Dictionary<string, double>() };
+        /// <summary>Units that came into the tanks anywhere but at depot A, by resource (8.6: a route whose fuel A pays alone is flown on A's
+        /// fuel only — a hopper, a drill, ISRU on the way close it). Null — not known: a sample started before 0.9.13
+        /// (<see cref="Filled"/> then stands for it).</summary>
+        public Dictionary<string, double> FilledAway = new Dictionary<string, double>(StringComparer.Ordinal);
         /// <summary>Δv of the engines' thrust, m/s, per leg (for k_п of Б4).</summary>
         public readonly double[] DeltaV = new double[2];
         /// <summary>The engines' impulse, kN·s, and the propellant it took at their Isp, t, per leg (<see cref="Exhaust"/>,
@@ -179,6 +183,7 @@ namespace Homestead.Routes.Core
                 DeltaV[i] = 0;
                 Impulse[i] = ImpulsePropellantT[i] = SkippedImpulse[i] = 0;
             }
+            FilledAway = new Dictionary<string, double>(StringComparer.Ordinal);
             LeftPlanet = FastEntry = LandedOnWheels = LeftGround = false;
             Bodies.Clear();
             LaunchFee = 0;
@@ -200,6 +205,7 @@ namespace Homestead.Routes.Core
         public void Tanks(IReadOnlyDictionary<string, double> now)
         {
             FellNow.Clear();
+            RoseNow.Clear();
             if (!Recording)
                 return;
             _keys.Clear();
@@ -222,6 +228,37 @@ namespace Homestead.Routes.Core
         /// keeps its last thrust and draw (the module); on rails the fall itself is the burn of KSPIE's engines.</summary>
         public readonly Dictionary<string, double> FellNow = new Dictionary<string, double>(StringComparer.Ordinal);
 
+        /// <summary>What rose at the last <see cref="Tanks"/> (this frame), units by resource (float noise left out).</summary>
+        public readonly Dictionary<string, double> RoseNow = new Dictionary<string, double>(StringComparer.Ordinal);
+
+        /// <summary>The vessel is not at depot A: what rose this frame was filled on the way (<see cref="FilledAway"/>).</summary>
+        public void RoseAway()
+        {
+            if (!Recording || FilledAway == null)
+                return;
+            foreach (var p in RoseNow)
+                Add(FilledAway, p.Key, p.Value);
+        }
+
+        /// <summary>The least that counts as refuelling on the way: a kilogram and a thousandth of what the trip burned of the resource —
+        /// less is the noise of the tanks.</summary>
+        public const double FilledNoiseT = 0.001, FilledNoiseShare = 0.001;
+
+        /// <summary>8.6: the resources filled on the way and burned — with any, the depots pay the route leg by leg only; none — depot A may pay it all.
+        /// <paramref name="density"/> — t a unit.</summary>
+        public List<string> RefuelledOnWay(Func<string, double> density)
+        {
+            var away = FilledAway ?? Filled[0].Concat(Filled[1]).GroupBy(p => p.Key).ToDictionary(g => g.Key, g => g.Sum(p => p.Value));
+            return away.Where(p =>
+            {
+                Burned[0].TryGetValue(p.Key, out double there);
+                Burned[1].TryGetValue(p.Key, out double back);
+                double t = density(p.Key);
+                // a resource the trip never burned is no fuel: a reactor's waste, a fuel cell's by-product fill their tanks by themselves
+                return t > 0 && (there + back) * t > FilledNoiseT && p.Value * t > FilledNoiseT + FilledNoiseShare * (there + back) * t;
+            }).Select(p => p.Key).OrderBy(r => r, StringComparer.Ordinal).ToList();
+        }
+
         private void Change(string resource, double d)
         {
             if (d < 0)
@@ -231,7 +268,11 @@ namespace Homestead.Routes.Core
                     FellNow[resource] = -d;
             }
             else if (d > 0)
+            {
                 Add(Filled[Leg], resource, d);
+                if (d > 1e-9)
+                    RoseNow[resource] = d;
+            }
         }
 
         /// <summary>What an engine drew of a resource the tanks do not count (the crew's water as a propellant): burned too.</summary>
@@ -434,6 +475,8 @@ namespace Homestead.Routes.Core
                 set("deltaV" + i, DeltaV[i].ToString("R", Inv));
                 set("exhaust" + i, Impulse[i].ToString("R", Inv) + ":" + ImpulsePropellantT[i].ToString("R", Inv));
             }
+            if (FilledAway != null)
+                set("filledAway", Write(FilledAway));
             set("signs", string.Format(Inv, "{0},{1},{2},{3}", LeftPlanet, FastEntry, LandedOnWheels, LeftGround));
             set("bodies", string.Join(",", Bodies));
             set("launchFee", LaunchFee.ToString("R", Inv));
@@ -502,6 +545,12 @@ namespace Homestead.Routes.Core
                         Error("exhaust" + i);
                 }
             }
+            // optional (not an error): a sample started before 0.9.13 does not know where it was filled
+            string away = get("filledAway");
+            if (away == null)
+                FilledAway = null;
+            else
+                Read(away, FilledAway, "filledAway");
             bool[] signs = Flags(get, "signs", 4);
             LeftPlanet = signs[0];
             FastEntry = signs[1];

@@ -14,20 +14,37 @@ namespace Homestead
         /// and reputation another mod took for it come back. The part has no crew (the warehouse refuses a crewed one).</summary>
         public static void RemovePart(Part part) => KeepingMoney(() => part.Die());
 
+        /// <summary>A kerbal of the Space Center goes to live in a node (Colonies/Unsettling.Join): erased as Poof erases a ship's crew.</summary>
+        public static void Expunge(ProtoCrewMember kerbal) => KeepingMoney(() =>
+        {
+            Settling = true;
+            try
+            {
+                Erase(kerbal);
+            }
+            finally
+            {
+                Settling = false;
+            }
+        });
+
+        static void Erase(ProtoCrewMember kerbal)
+        {
+            //We should let them die before disappearing, this will trigger some game-events, just to make sure everything is cleaned up and every other part and mod of the game is notified about the disappearance (LifeSupport-Scenarios etc)
+            kerbal.Die();
+
+            //Completely erase the kerbal from current game (Does not exist anymore in save)
+            //https://kerbalspaceprogram.com/api/class_fine_print_1_1_utilities_1_1_system_utilities.html#afd1eea0118d0c37dacd3ea696b125ff2
+            SystemUtilities.ExpungeKerbal(kerbal);
+        }
+
         static void Vanish(Vessel vessel)
         {
             Settling = true;
             try
             {
                 foreach (var kerbal in vessel.GetVesselCrew().ToArray())
-                {
-                    //We should let them die before disappearing, this will trigger some game-events, just to make sure everything is cleaned up and every other part and mod of the game is notified about the disappearance (LifeSupport-Scenarios etc)
-                    kerbal.Die();
-
-                    //Completely erase the kerbal from current game (Does not exist anymore in save)
-                    //https://kerbalspaceprogram.com/api/class_fine_print_1_1_utilities_1_1_system_utilities.html#afd1eea0118d0c37dacd3ea696b125ff2
-                    SystemUtilities.ExpungeKerbal(kerbal);
-                }
+                    Erase(kerbal);
             }
             finally
             {

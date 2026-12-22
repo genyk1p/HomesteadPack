@@ -35,6 +35,7 @@ namespace Homestead.Valve
             }
             if (r.SolarPower >= 0) n.AddValue("solar", r.SolarPower);
             if (r.CellId > 0) n.AddValue("cell", r.CellId);
+            if (!string.IsNullOrEmpty(r.Field)) n.AddValue("field", r.Field);
             if (r.Berm != Berm.None) n.AddValue("berm", BermRules.Key(r.Berm));
             if (r.BermAsked) n.AddValue("bermAsked", true);
             SaveSteps(n, "HELD", r.Held);
@@ -83,6 +84,7 @@ namespace Homestead.Valve
             if (error == null && n.HasValue("solar") && !Int(n, "solar", out r.SolarPower)) error = $"solar «{n.GetValue("solar")}»";
             if (error == null && n.HasValue("cell") && !Int(n, "cell", out r.CellId)) error = $"cell «{n.GetValue("cell")}»";
             if (error == null && n.HasValue("berm") && !BermRules.TryKey(n.GetValue("berm"), out r.Berm)) error = $"berm «{n.GetValue("berm")}»";
+            r.Field = n.GetValue("field") ?? "";
             n.TryGetValue("bermAsked", ref r.BermAsked);
             if (error == null) error = LoadSteps(n, "IN", r.In) ?? LoadSteps(n, "OUT", r.Out) ?? LoadSteps(n, "HELD", r.Held);
             if (error == null)

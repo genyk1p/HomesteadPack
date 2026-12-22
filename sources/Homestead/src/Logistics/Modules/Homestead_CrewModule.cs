@@ -27,13 +27,6 @@ namespace Homestead
             return GetCrewRecipe(roster.Select(k => new KeyValuePair<string, int>(k.trait, k.experienceLevel)));
         }
 
-        /// <summary>The crew recipe of a node's residents (Ф-18 «очки из списка»): the same points as when they settled — trait
-        /// and stars as the names list keeps them.</summary>
-        public static IRecipe GetCrewRecipe(IEnumerable<Resident> residents)
-        {
-            return GetCrewRecipe(residents.Select(r => new KeyValuePair<string, int>(r.Trait, r.Level)));
-        }
-
         /// <summary>Crew recipe of kerbals given as trait -> stars: per kerbal 1 LifeSupport and 1 Habitation in, its points
         /// (ResidentRules.Points: 0★ = 1, L★ = 2L) of «trait + CrewPoint» out.</summary>
         static IRecipe GetCrewRecipe(IEnumerable<KeyValuePair<string, int>> crew)

@@ -165,10 +165,13 @@ namespace Homestead.Autopause
         {
             if (!batch.Any) return false;
             batch.Take(SafeStops, out bool stop, out string message, out var kinds);
+            // a ship is being measured for a node (Д8): the stop would end its measurement — the message comes, the measurement
+            // stops the warp itself when it is done, in minutes
+            if (Acceptance.AcceptanceRun.Measuring) stop = false;
             bool warping = TimeWarp.fetch != null && TimeWarp.CurrentRateIndex > 0;
             // The text into the log first: whatever fails below, what happened is on record.
             Debug.Log($"[Homestead] autopause: {string.Join(", ", kinds.Select(k => k.ToString()).ToArray())} at UT " +
-                      $"{Planetarium.GetUniversalTime():F0}{(warping ? stop ? ", time warp stopped" : ", time warp kept (switch off)" : "")}: " +
+                      $"{Planetarium.GetUniversalTime():F0}{(warping ? stop ? ", time warp stopped" : Acceptance.AcceptanceRun.Measuring ? ", time warp kept (a ship is measured)" : ", time warp kept (switch off)" : "")}: " +
                       message.Replace("\n", " | "));
             // the career log (item 14 of todo/dev-next-2026-11-15.md): whether the player was told and the time warp stopped
             int rate = TimeWarp.fetch != null ? TimeWarp.CurrentRateIndex : 0;
@@ -260,7 +263,8 @@ namespace Homestead.Autopause
         void Limit(bool fired)
         {
             var tw = TimeWarp.fetch;
-            bool warping = tw != null && TimeWarp.WarpMode == TimeWarp.Modes.HIGH && TimeWarp.CurrentRateIndex > 0;
+            bool warping = tw != null && TimeWarp.WarpMode == TimeWarp.Modes.HIGH && TimeWarp.CurrentRateIndex > 0
+                && !Acceptance.AcceptanceRun.Measuring;
             bool started = warping && !wasWarping;
             wasWarping = warping;
             if (!warping) return;

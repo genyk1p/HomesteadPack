@@ -319,7 +319,8 @@ namespace Homestead.Radiation
         static List<(double Work, double Done, bool Berm, string Material, int ModuleId, int People)> Works(string body, string biome)
         {
             if (ConstructionScenario.IsLoaded)
-                return ConstructionScenario.JobsOf(body, biome).Select(j =>
+                // a ship's maintenance in the workshops takes no CP
+                return ConstructionScenario.JobsOf(body, biome).Where(j => j.Upkeep?.IsShop != true).Select(j =>
                     (j.Work, j.Done, j.IsBerm, j.IsBerm ? BermRules.Key(j.Material) : "", j.ModuleId, j.Squares.Count(q => q.People))).ToList();
             var list = new List<(double, double, bool, string, int, int)>();
             var data = HighLogic.CurrentGame?.scenarios?.FirstOrDefault(s => s?.moduleName == nameof(ConstructionScenario))?.GetData();
@@ -327,6 +328,7 @@ namespace Homestead.Radiation
             foreach (var n in data.GetNodes(JobRecord.NodeName))
             {
                 if (n.GetValue("body") != body || n.GetValue("biome") != biome) continue;
+                if (n.GetNode(Service.ServiceOrder.NodeName)?.GetValue("place") == Service.ServiceOrder.Shop) continue;
                 double work = 0, done = 0;
                 int module = 0;
                 if (!n.TryGetValue("work", ref work)) continue;

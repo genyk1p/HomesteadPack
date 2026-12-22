@@ -51,11 +51,31 @@ namespace Homestead.Radiation.Core
         public bool Ok;
         /// <summary>When it was counted (UT).</summary>
         public double Ut;
-        /// <summary>Shares of the samples: inside a magnetosphere, inside a belt, the star seen (not saved; for checks).</summary>
+        /// <summary>Shares of the samples: inside a magnetosphere, inside a belt, the star seen. Only the belt's is saved (rad_belt_share,
+        /// since 0.9.21: the brigade's window, <see cref="AllInBelt"/>); NaN — a loaded place of an older version, not known yet
+        /// (RadiationSites.CatchUp counts it once for a belt place). The other two — for checks.</summary>
         public double MagnetosphereShare, BeltShare, SunlitShare;
 
         /// <summary>What a berm can take (storms, belts, the planet's emission), rad/h.</summary>
         public double Shieldable => Storm + Belt + Planet;
+
+        /// <summary>
+        /// The same place as if it were inside the belt the whole time (М5, решение игрока 2026-12-17): a moon inside its planet's belt
+        /// only a part of its orbit (Vall 81–86 %, Aden 28 %) gets on a short stay at a bad stretch the belt's rate while inside — the
+        /// mean of the level divided by that share (the level keeps the mean over the orbit, rules_radiation.txt 1.7). Storms, the
+        /// planet's emission and the background stay the mean ones. Null — not a belt place, the share not known, or the place is
+        /// inside it (almost) always (Laythe, Krel). Whether the place is a moon is the caller's (TripWindow).
+        /// </summary>
+        public SiteRadiation AllInBelt()
+        {
+            if (Class != RadClass.Belt || !(Belt > 0) || !(BeltShare > SiteLevel.BeltShare) || !(BeltShare < SiteLevel.AlwaysInBelt))
+                return null;
+            var r = (SiteRadiation)MemberwiseClone();
+            r.Belt = Belt / BeltShare;
+            r.Total = Total + r.Belt - Belt;
+            r.BeltShare = 1;
+            return r;
+        }
 
         public static string ClassKey(RadClass c) => c == RadClass.Quiet ? "quiet" : c == RadClass.Belt ? "belt" : "open";
 
@@ -73,9 +93,11 @@ namespace Homestead.Radiation.Core
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
         /// <summary>The keys of the save (И3): rad_bg, rad_storm, rad_belt, rad_planet, rad_total (rad/h), rad_class, rad_sigma_regolith,
-        /// rad_sigma_water (g/cm²), rad_ok, rad_ut.</summary>
+        /// rad_sigma_water (g/cm²), rad_ok, rad_ut; rad_belt_share (0…1) when known.</summary>
         public void Save(Action<string, string> set)
         {
+            if (!double.IsNaN(BeltShare))
+                set("rad_belt_share", BeltShare.ToString("R", Inv));
             set("rad_bg", Background.ToString("R", Inv));
             set("rad_storm", Storm.ToString("R", Inv));
             set("rad_belt", Belt.ToString("R", Inv));
@@ -120,6 +142,11 @@ namespace Homestead.Radiation.Core
             string ok = get("rad_ok");
             if (ok == null || !bool.TryParse(ok, out r.Ok))
                 bad.Add("rad_ok " + (ok ?? "(none)"));
+            // a place of an older version has no share (not known: NaN); a broken one is a broken key like the others
+            string share = get("rad_belt_share");
+            r.BeltShare = double.NaN;
+            if (share != null && !(double.TryParse(share, NumberStyles.Float, Inv, out r.BeltShare) && r.BeltShare >= 0 && r.BeltShare <= 1))
+                bad.Add("rad_belt_share " + share);
             return bad.Count > before ? null : r;
         }
 
@@ -133,8 +160,9 @@ namespace Homestead.Radiation.Core
         }
 
         public override string ToString() =>
-            string.Format(Inv, "{0}: total {1:G4} rad/h (bg {2:G4}, storms {3:G4}, belts {4:G4}, planet {5:G4}), berm {6:F1} g/cm² regolith / {7:F1} water{8}",
-                ClassKey(Class), Total, Background, Storm, Belt, Planet, SigmaRegolith, SigmaWater, Ok ? "" : " (not counted: no Kerbalism radiation)");
+            string.Format(Inv, "{0}: total {1:G4} rad/h (bg {2:G4}, storms {3:G4}, belts {4:G4}{9}, planet {5:G4}), berm {6:F1} g/cm² regolith / {7:F1} water{8}",
+                ClassKey(Class), Total, Background, Storm, Belt, Planet, SigmaRegolith, SigmaWater, Ok ? "" : " (not counted: no Kerbalism radiation)",
+                Class != RadClass.Belt ? "" : double.IsNaN(BeltShare) ? " inside ? of the time" : string.Format(Inv, " inside {0:F3} of the time", BeltShare));
     }
 
     /// <summary>
@@ -152,6 +180,9 @@ namespace Homestead.Radiation.Core
         public const double LambdaStorm = 8, LambdaBelt = 15;
         /// <summary>The share of the time inside a belt that makes a place a belt place (РД2).</summary>
         public const double BeltShare = 0.01;
+        /// <summary>A place inside a belt this share of the time or more is in it always (Laythe, Krel: the brigade's window gives one
+        /// number, SiteRadiation.AllInBelt).</summary>
+        public const double AlwaysInBelt = 0.95;
 
         /// <summary>One moment: where the bodies are (the draws), and what the vessel there gets.</summary>
         sealed class Moment : IRadGeometry

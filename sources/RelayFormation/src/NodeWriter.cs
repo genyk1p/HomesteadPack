@@ -9,9 +9,9 @@ namespace RelayFormation
 {
     /// <summary>
     /// Writes a plan into the game: maneuver nodes into each relay's flight plan (the solver of a loaded vessel, the
-    /// FLIGHTPLAN the game keeps for a vessel not loaded and loads when the player switches to it) and a stock alarm before
-    /// each burn. Nodes and alarms this mod wrote before are taken away first; the player's own are left unless he says
-    /// so.
+    /// FLIGHTPLAN the game keeps for a vessel not loaded and loads when the player switches to it) and an alarm before
+    /// each burn (<see cref="Alarms"/>). Nodes and alarms this mod wrote before are taken away first; the player's own are
+    /// left unless he says so.
     /// </summary>
     internal static class NodeWriter
     {
@@ -32,13 +32,7 @@ namespace RelayFormation
         /// <summary>Takes away the nodes and alarms this mod wrote on a vessel (and the player's nodes too when asked).</summary>
         public static void Clear(Vessel v, FormationScenario sc, bool foreignToo)
         {
-            if (sc.Writes.TryGetValue(v.persistentId, out var w))
-            {
-                foreach (uint id in w.Alarms)
-                    if (AlarmClockScenario.Instance != null && AlarmClockScenario.Instance.alarms.ContainsKey(id))
-                        AlarmClockScenario.DeleteAlarm(id);
-                w.Alarms.Clear();
-            }
+            if (sc.Writes.TryGetValue(v.persistentId, out var w)) Alarms.Clear(w);
             bool Ours(double ut) => w != null && w.NodeUts.Any(u => Math.Abs(u - ut) < SameUt);
             if (v.patchedConicSolver != null && v.PatchedConicsAttached)
             {
@@ -77,11 +71,11 @@ namespace RelayFormation
         static double ParseUt(ConfigNode n) =>
             double.TryParse(n.GetValue("UT"), NumberStyles.Float, CultureInfo.InvariantCulture, out double ut) ? ut : double.NaN;
 
-        /// <summary>Writes the burns of one relay: nodes in time order, an alarm for each. Returns how many alarms the game
-        /// did not take, and how many had to ring at once (the burn starts sooner than the alarm's lead).</summary>
-        public static (int failed, int late) Write(Vessel v, RelayResult row, FormationScenario sc)
+        /// <summary>Writes the burns of one relay: nodes in time order, an alarm for each. Returns what became of the
+        /// alarms.</summary>
+        public static Alarms.Tally Write(Vessel v, RelayResult row, FormationScenario sc)
         {
-            int failed = 0, late = 0;
+            var tally = new Alarms.Tally();
             double now = Planetarium.GetUniversalTime();
             var w = sc.WrittenFor(v.persistentId);
             var burns = row.Burns.OrderBy(b => b.Ut).ToList();
@@ -112,31 +106,26 @@ namespace RelayFormation
                 foreach (var n in all.OrderBy(ParseUt)) plan.AddNode(n);
             }
 
+            bool noClock = Alarms.Obstacle != null;   // the window says so once, not the log for every burn
             for (int i = 0; i < burns.Count; i++)
             {
                 var b = burns[i];
-                var alarm = new AlarmTypeRaw
+                double ring = b.Ut - b.Duration / 2 - AlarmLead;
+                bool late = ring < now + 5;
+                if (noClock || !Alarms.Set(v, L("AlarmTitle", v.GetDisplayName(), i + 1, burns.Count),
+                        L("AlarmNotes", BurnName(b.Kind), Num(b.Dv, 2), Duration(b.Duration), i + 1, burns.Count)
+                        + (b.Blocked != null ? "\n\n" + L("AlarmBlocked", b.Blocked, RelayWindow.HomeName()) : ""),
+                        late ? now + 5 : ring, b.Ut, w))
                 {
-                    title = L("AlarmTitle", v.GetDisplayName(), i + 1, burns.Count),
-                    description = L("AlarmNotes", BurnName(b.Kind), Num(b.Dv, 2), Duration(b.Duration), i + 1, burns.Count),
-                    ut = Math.Max(b.Ut - b.Duration / 2 - AlarmLead, now + 5),
-                    vesselId = v.persistentId,
-                    vesselName = v.GetDisplayName(),
-                    linkToVessel = true,
-                };
-                if (b.Ut - b.Duration / 2 - AlarmLead < now + 5) late++;
-                alarm.actions.warp = AlarmActions.WarpEnum.KillWarp;
-                alarm.actions.message = AlarmActions.MessageEnum.Yes;
-                if (AlarmClockScenario.Instance != null && AlarmClockScenario.AddAlarm(alarm)) w.Alarms.Add(alarm.Id);
-                else
-                {
-                    failed++;
-                    Log.Warning($"alarm for «{v.vesselName}» burn {i + 1} not added");
+                    tally.Failed++;
+                    continue;
                 }
+                tally.Set++;
+                if (late) tally.Late++;
             }
             Log.Info($"«{v.vesselName}»: {burns.Count} node(s) written ({(v.PatchedConicsAttached ? "solver" : "flight plan")}), " +
                      string.Join("; ", burns.Select(b => $"{b.Kind} @{b.Ut:F0} dV({b.Node.X:F3}, {b.Node.Y:F3}, {b.Node.Z:F3}) → a={b.After.A:F0} e={b.After.E:F5} i={Kepler.Deg(b.After.Inc):F3} lan={Kepler.Deg(b.After.Lan):F3}")));
-            return (failed, late);
+            return tally;
         }
 
         public static string BurnName(BurnKind k) => L("Burn" + k);

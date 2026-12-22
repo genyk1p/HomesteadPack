@@ -53,6 +53,8 @@ namespace Homestead.Service
         public static string Blocked(LiveNode n, Vessel eva, List<ProtoCrewMember> board)
         {
             if (n.Critical) return L("Critical");
+            string busy = NodeUpkeep.Busy(n.Part.vessel, n.Part.flightID, n.Info.Type);
+            if (busy != null) return busy;
             var lack = new List<string>();
             if (eva != null && !FlightRepair.Crew.Check(n.Info.Step.Eva, eva, out _)) lack.Add(Loc.T("#LOC_Homestead_Service_WhoEva", ServiceData.Crew(n.Info.Step.Eva)));
             foreach (string b in n.Info.Step.Board)
@@ -140,7 +142,7 @@ namespace Homestead.Service
             string lack = LackText(c);
             if (lack != null) return lack;
 
-            string lacking = TakeMaterials(ship, c, out bool back);
+            string lacking = TakeMaterials(ship, c.Units, out bool back);
             if (lacking != null) return back ? L("TankFailed", ServiceData.Title(lacking)) : L("TankFailedLost", ServiceData.Title(lacking));
             // From here the maintenance is done whatever fails; each step is caught on its own and said.
             var failed = new List<string>();
@@ -189,11 +191,12 @@ namespace Homestead.Service
 
         /// <summary>All the materials out of the tanks, or none: one that falls short (or a failure of the game's tanks) puts back what was
         /// taken. Null — taken; else the material; <paramref name="back"/> — everything taken is in the tanks again.</summary>
-        static string TakeMaterials(Vessel ship, Count c, out bool back)
+        internal static string TakeMaterials(Vessel ship, IDictionary<string, double> units, out bool back)
         {
             back = true;
+            Acceptance.AcceptanceRun.Touched(ship);
             var taken = new List<KeyValuePair<int, double>>();
-            foreach (var kv in c.Units.Where(u => u.Value > 0))
+            foreach (var kv in units.Where(u => u.Value > 0))
             {
                 double got = 0;
                 string why = null;
@@ -220,7 +223,7 @@ namespace Homestead.Service
                         Debug.LogError($"[Homestead] service: {ship.vesselName}: {t.Value} of resource {t.Key} not put back: {e}");
                     }
                 back = lost <= 1e-3;
-                Debug.LogError($"[Homestead] service: {ship.vesselName}: {got} of {kv.Value} {kv.Key} taken though {c.Have[kv.Key]} were counted — nothing done, " +
+                Debug.LogError($"[Homestead] service: {ship.vesselName}: {got} of {kv.Value} {kv.Key} taken though they were counted — nothing done, " +
                                (back ? "all given back" : $"{lost} units did not go back") + (why == null ? "" : ": " + why));
                 return kv.Key;
             }

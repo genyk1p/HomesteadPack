@@ -10,11 +10,13 @@ using UnityEngine;
 namespace Homestead.Service
 {
     /// <summary>
-    /// The window «ТО корабля» (todo/eng-tz.md Э9е; skill homestead-ui): what the marked nodes take and «Обслужить» at the top (always in
-    /// sight, however long the list), grey with what is missing; the ship's wear nodes serviced in flight — the same parts worn alike in
-    /// one line, those the crew cannot do at the end under their reason —; the materials and kits against what the ship has. Marked at
-    /// first: every node the crew can do that is worn at all (one just serviced would only waste its materials). Opened by the button of a part for a kerbal outside; closes itself when the
-    /// kerbal goes in or the ship is gone. Refreshed twice a second while open.
+    /// The window «ТО корабля» (todo/eng-tz.md Э9е, Э9г, Э9д; skill homestead-ui), one for every place of it (<see cref="ServiceMode"/>: a
+    /// kerbal outside, a node's yard and workshops, the workshop on board): what the marked nodes take and «Обслужить» at the top (always in
+    /// sight, however long the list), grey with what is missing; the ship's wear nodes serviced there — the same parts worn alike in
+    /// one line, those that cannot be done at the end under their reason —; the materials and kits against what there is. Marked at
+    /// first: every node that may be done and is worn at all (one just serviced would only waste its materials). Opened by the buttons of a
+    /// part (for a kerbal outside; of a pod at a node; of the workshop); closes itself when the ship or the place is gone. Refreshed twice
+    /// a second while open.
     /// </summary>
     [KSPAddon(KSPAddon.Startup.Flight, false)]
     public class ServiceWindow : MonoBehaviour
@@ -24,11 +26,12 @@ namespace Homestead.Service
 
         HsWindow window;
         TextMeshProUGUI main, note, lack, none;
+        HsTooltipArea haveTip;
         HsButton go;
         RectTransform rows;
         HsRow columns, materialsHead;
+        ServiceMode mode;
         Vessel ship;
-        Part at;
         string signature, failed;
         float refreshedAt;
         /// <summary>The player's own marks, by node; a node without one — <see cref="Default"/>.</summary>
@@ -62,7 +65,10 @@ namespace Homestead.Service
         {
             foreach (var v in FlightGlobals.VesselsLoaded ?? new List<Vessel>())
                 foreach (var p in v?.parts ?? new List<Part>())
+                {
                     p?.Modules.GetModule<Ships.Homestead_PartRecord>()?.ServiceButtons();
+                    p?.Modules.GetModule<Homestead_ModuleWorkshop>()?.Menu();
+                }
             if (!ServiceData.On && window != null && window.Visible) window.Close();
         }
 
@@ -77,8 +83,7 @@ namespace Homestead.Service
         void Update()
         {
             if (window == null || !window.Visible) return;
-            // docked off or destroyed, the part the kerbal works at no longer leads to this ship
-            if (ship == null || !ship.loaded || at == null || at.vessel != ship || FlightService.Eva == null)
+            if (mode == null || mode.Over)
             {
                 window.Close();
                 return;
@@ -101,7 +106,49 @@ namespace Homestead.Service
         {
             if (!ServiceData.On) return L("Off");
             if (part == null || part.vessel == null) return L("NotLoaded");
-            if (FlightService.Eva == null) return L("NoEva");
+            return FlightService.Eva == null ? L("NoEva") : Show(new FlightMode { Ship = part.vessel, At = part });
+        }
+
+        /// <summary>The window of the ship of a part at the node it stands at: its yard, or its workshops (the buttons of a pod).</summary>
+        internal static void OpenNode(Part part, bool yard)
+        {
+            string no;
+            try
+            {
+                no = ShowNode(part, yard);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[Homestead] service window: {part?.vessel?.vesselName} at a node did not open: {e}");
+                no = Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain");
+            }
+            if (no != null) Messenger.DisplayMessage(no);
+        }
+
+        /// <summary>The window of the workshop on board (the button of its part).</summary>
+        internal static void OpenAboard(Homestead_ModuleWorkshop w)
+        {
+            string no = ShowAboard(w);
+            if (no != null) Messenger.DisplayMessage(no);
+        }
+
+        static string ShowAboard(Homestead_ModuleWorkshop w)
+        {
+            if (!ServiceData.On) return L("Off");
+            return w == null || w.vessel == null || !w.vessel.loaded ? L("NotLoaded") : Show(new AboardMode { Ship = w.vessel, Workshop = w });
+        }
+
+        static string ShowNode(Part part, bool yard)
+        {
+            if (!ServiceData.On) return L("Off");
+            if (part == null || part.vessel == null || !part.vessel.loaded) return L("NotLoaded");
+            var m = yard ? (ServiceMode)YardMode.At(part.vessel) : ShopMode.At(part.vessel);
+            return m == null ? Localizer.Format(yard ? "#LOC_Homestead_Upkeep_NoYard" : "#LOC_Homestead_Upkeep_NoShop") : Show(m);
+        }
+
+        /// <summary>Null — open; else why not (for the player).</summary>
+        internal static string Show(ServiceMode m)
+        {
             if (instance == null || HsCanvas.Get() == null)
             {
                 Debug.LogError($"[Homestead] service window: {(instance == null ? "its object is not in this scene" : "the UI canvas is not up")}");
@@ -109,24 +156,28 @@ namespace Homestead.Service
             }
             try
             {
-                instance.OpenHere(part);
+                instance.OpenHere(m);
                 return null;
             }
             catch (Exception e)
             {
-                Debug.LogError($"[Homestead] service window: {part.vessel.vesselName} did not open: {e}");
+                Debug.LogError($"[Homestead] service window: {m.Ship?.vesselName} did not open: {e}");
                 instance.window?.Destroy();   // half built: made anew at the next open
                 instance.window = null;
                 return Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain");
             }
         }
 
-        void OpenHere(Part part)
+        void OpenHere(ServiceMode m)
         {
             if (window == null) Build();
-            if (ship != part.vessel) marks.Clear();
-            ship = part.vessel;
-            at = part;
+            if (mode == null || ship != m.Ship || mode.GetType() != m.GetType()) marks.Clear();
+            mode = m;
+            ship = m.Ship;
+            window.SetTitle(m.Title);
+            HsUi.Set(go.Label, m.GoText);
+            HsUi.Set(none, m.None);
+            haveTip.Text = m.HaveTip;
             signature = null;
             failed = null;
             window.Visible = true;
@@ -161,7 +212,7 @@ namespace Homestead.Service
             materialsHead = new HsRow(t, false);
             materialsHead.Label(L("ColMaterial"), -1, HsStyle.SizeLabel, HsStyle.Lichen);
             Head(materialsHead, UnitsWidth, "ColNeed", null);
-            Head(materialsHead, UnitsWidth, "ColHave", "ColHaveTip");
+            haveTip = Head(materialsHead, UnitsWidth, "ColHave", "ColHaveTip");
             bool stripe = true;
             kitsRow = Row(t, L("Kits"), stripe);
             foreach (string m in ServiceData.Materials)
@@ -171,13 +222,13 @@ namespace Homestead.Service
             }
         }
 
-        static void Head(HsRow row, float width, string key, string tip)
+        static HsTooltipArea Head(HsRow row, float width, string key, string tip)
         {
             var c = row.Number(width, HsStyle.SizeLabel, HsStyle.Lichen);
             c.text = L(key);
-            if (tip == null) return;
+            if (tip == null) return null;
             c.raycastTarget = true;
-            HsUi.Tooltip(c, L(tip));
+            return HsUi.Tooltip(c, L(tip));
         }
 
         static MaterialRow Row(Transform t, string label, bool stripe)
@@ -195,13 +246,11 @@ namespace Homestead.Service
             if (window == null) return;
             try
             {
-                var eva = FlightService.Eva;
-                var board = FlightService.Board(ship);
-                nodes = FlightService.Nodes(ship);
+                nodes = mode.Nodes();
                 blocked.Clear();
                 foreach (var n in nodes)
                 {
-                    string no = FlightService.Blocked(n, eva, board);
+                    string no = mode.Blocked(n);
                     if (no != null) blocked[n.Key] = no;
                 }
                 var groups = Groups();
@@ -214,20 +263,24 @@ namespace Homestead.Service
                 }
                 foreach (var r in refreshers) r();
                 var marked = Marked();
-                var c = FlightService.Sum(ship, eva, marked);
-                HsUi.Set(main, L("Main", c.Need.Kits, FlightService.Number(c.Need.WorkT * 1000)));
-                HsUi.Set(note, L("Note", ship.vesselName, marked.Count, nodes.Count));
+                var c = mode.Sum(marked);
+                HsUi.Set(main, c.Main);
+                string text = L("Note", ship.vesselName, marked.Count, nodes.Count) + (string.IsNullOrEmpty(c.Note) ? "" : "\n" + c.Note);
+                bool fit = note.text != text;
+                HsUi.Set(note, text);
                 HsUi.Show(materialsHead.Group, marked.Count > 0);
-                bool fit = Fill(kitsRow, c.Need.Kits > 0, c.Need.Kits.ToString(), c.Kits.ToString(), c.Kits < c.Need.Kits);
+                fit |= Fill(kitsRow, c.Kits > 0, c.Kits.ToString(), c.KitsHave.ToString(), c.KitsHave < c.Kits);
                 foreach (var kv in materials)
                 {
-                    double need = c.Units.TryGetValue(kv.Key, out double u) ? u : 0;
-                    fit |= Fill(kv.Value, need > 0, FlightService.Number(need), NumberFormat.Number(c.Have[kv.Key], c.Have[kv.Key] < 10 ? 2 : 1, Ru),
-                        c.Lack.ContainsKey(kv.Key));
+                    c.Materials.TryGetValue(kv.Key, out var line);
+                    bool show = line != null && line.Need > 0;
+                    fit |= Fill(kv.Value, show, show ? FlightService.Number(line.Need) : "", line?.Have ?? "", line?.Short == true);
                 }
-                whyNot = marked.Count == 0 ? L(nodes.Count == 0 ? "None" : blocked.Count == nodes.Count ? "AllBlocked" : "NoneMarked") : FlightService.Away(eva, at) ?? FlightService.LackText(c);
+                string was = whyNot;
+                whyNot = marked.Count == 0 ? nodes.Count == 0 ? mode.None : L(blocked.Count == nodes.Count ? "AllBlocked" : "NoneMarked") : c.Why;
+                fit |= was != whyNot;
                 go.SetEnabled(whyNot == null, whyNot);
-                if (whyNot == null) go.SetTip(L("DoTip"));
+                if (whyNot == null) go.SetTip(mode.GoTip);
                 fit |= lack.gameObject.activeSelf != (whyNot != null);
                 HsUi.Set(lack, whyNot ?? "");
                 HsUi.Show(lack, whyNot != null);
@@ -320,7 +373,7 @@ namespace Homestead.Service
                 var label = mark.GetComponentInChildren<TextMeshProUGUI>();
                 label.enableWordWrapping = false;
                 label.overflowMode = TextOverflowModes.Ellipsis;
-                HsUi.Tooltip(mark, title + "\n" + first.Title + "\n" + ServiceData.Who(first.Info.Step));
+                HsUi.Tooltip(mark, title + "\n" + first.Title + "\n" + mode.Who(first));
                 refreshers.Add(mark.Refresh);
             }
             else
@@ -347,7 +400,7 @@ namespace Homestead.Service
         string Work()
         {
             var keys = new HashSet<string>(Marked().Select(n => n.Key));
-            string said = FlightService.Do(ship, at, keys, out bool done);
+            string said = mode.Do(keys, out bool done);
             Messenger.DisplayMessage(said);
             if (done)
                 foreach (string k in keys) marks.Remove(k);   // serviced: not marked again by itself
@@ -360,6 +413,11 @@ namespace Homestead.Service
 
         /// <summary>Test (MCP): the window of the part's ship, as its button on EVA opens it, and what it shows.</summary>
         public static string McpOpen(Part part) => Show(part) ?? McpState();
+
+        /// <summary>Test (MCP): the window of the active vessel at its node — «yard» or «shop» — or of its own workshop («aboard»).</summary>
+        public static string McpPlace(string place) =>
+            (place == "aboard" ? ShowAboard(FlightGlobals.ActiveVessel?.FindPartModulesImplementing<Homestead_ModuleWorkshop>().FirstOrDefault())
+                : ShowNode(FlightGlobals.ActiveVessel?.rootPart, place == "yard")) ?? McpState();
 
         /// <summary>Test (MCP): marks on or off — every node whose «part/node» holds <paramref name="filter"/> («» — all).</summary>
         public static string McpMark(string filter, bool on)

@@ -30,9 +30,9 @@ namespace Homestead.Construction
         const string HouseIconPath = "Homestead/Icons/House";
         /// <summary>Cells a side of the view, nearest first (Р87: «у окна масштаб»); the window opens at the second.</summary>
         static readonly int[] Views = { 21, 41, 81, 161 };
-        /// <summary>Time a frame given to counting the ground of the view's cells (25 heights each), ms.</summary>
+        /// <summary>Time a frame given to counting the ground of the view's cells (34 heights each: the slope and the slab), ms.</summary>
         const double CountMs = 4;
-        /// <summary>The steep end of the ground's colours: a slope of this many degrees along the slab (решено разработчиком).</summary>
+        /// <summary>The steep end of the ground's colours: a slope of this many degrees (the slab lies across it) (решено разработчиком).</summary>
         const double SteepDeg = 5;
 
         static BasePlanWindow instance;
@@ -56,6 +56,8 @@ namespace Homestead.Construction
         // the plan as it stands (refreshed twice a second)
         BasePlan.Taken taken;
         readonly Dictionary<GridCell, string> modules = new Dictionary<GridCell, string>();
+        /// <summary>7.5: the fields of the modules that take more than a cell, by their cells — the module's title.</summary>
+        readonly Dictionary<GridCell, string> fields = new Dictionary<GridCell, string>();
         readonly Dictionary<GridCell, string> works = new Dictionary<GridCell, string>();
         float refreshedAt = -100;
         bool dirty;
@@ -135,7 +137,7 @@ namespace Homestead.Construction
                     return plan.Refusal ?? L("NoSquares");
                 proposed = slabs.Squares.Select(q => new PickedSquare
                 {
-                    HasCell = q.HasCell, Cell = q.Cell, NeedsSlab = q.NeedsSlab, SlabT = q.SlabT, CellId = q.CellId, Title = q.Title, Key = q.Key,
+                    HasCell = q.HasCell, Cell = q.Cell, NeedsSlab = q.NeedsSlab, SlabT = q.SlabT, Angle = q.Angle, Field = q.Field, CellId = q.CellId, Title = q.Title, Key = q.Key,
                     Kind = q.Kind,
                 }).ToList();
                 titles = plan.Items.Count > 0 ? plan.Titles : "";
@@ -209,14 +211,14 @@ namespace Homestead.Construction
             var keys = new (Color c, string text)[]
             {
                 (HsStyle.PlanFlat, L("KeyFlat")), (HsStyle.PlanSteep, L("KeySteep", SteepDeg.ToString("0", CultureInfo.InvariantCulture))),
-                (HsStyle.PlanModule, L("KeyModule")), (HsStyle.PlanSlab, L("KeySlab")), (HsStyle.PlanWork, L("KeyWork")),
+                (HsStyle.PlanModule, L("KeyModule")), (HsStyle.PlanField, L("KeyField")), (HsStyle.PlanSlab, L("KeySlab")), (HsStyle.PlanWork, L("KeyWork")),
                 (HsStyle.PlanVessel, L("KeyVessel")), (HsStyle.PlanDepot, L("KeyDepot")), (HsStyle.Wheat, L("KeyBatch")),
                 (HsStyle.PlanZone, L("KeyZone")),
             };
-            for (int i = 0; i < keys.Length; i += 4)
+            for (int i = 0; i < keys.Length; i += 3)
             {
                 var row = HsUi.Horizontal(parent, "legend", HsStyle.Step * 2);
-                foreach (var (c, text) in keys.Skip(i).Take(4))
+                foreach (var (c, text) in keys.Skip(i).Take(3))
                 {
                     HsUi.Box(row.transform, "key", c, HsStyle.PlanKey, HsStyle.PlanKey);
                     var t = HsUi.Text(row.transform, text, HsStyle.SizeNote, HsStyle.Lichen, false, TextAlignmentOptions.Left, -1, false);
@@ -368,14 +370,19 @@ namespace Homestead.Construction
             if (site == null || cb == null) return;
             taken = BasePlan.TakenOf(body, biome, site, cb);
             modules.Clear();
+            fields.Clear();
             foreach (var c in ConstructionScenario.CellsOf(body, biome).Where(c => c.HasCell && c.HasModule))
+            {
                 modules[c.Cell] = c.Module;
+                foreach (var f in c.Field) fields[f] = c.Module;
+            }
             works.Clear();
             foreach (var j in ConstructionScenario.JobsOf(body, biome))
             {
                 if (j.IsSlab && j.HasCell && !works.ContainsKey(j.Cell)) works[j.Cell] = j.Titles ?? j.Where;
                 foreach (var q in j.Squares.Where(q => q.HasCell))
-                    if (!works.ContainsKey(q.Cell)) works[q.Cell] = q.Title;
+                    foreach (var c in q.Cells)
+                        if (!works.ContainsKey(c)) works[c] = q.Title;
             }
             HsUi.Set(header, L("Header", site.Name, cb.displayName.LocalizeRemoveGender(), site.Radius.ToString("0", CultureInfo.InvariantCulture),
                 PlanGrid.ByDistance(site.Radius).Count.ToString("N0", Ru ? RuGroups : (IFormatProvider)CultureInfo.InvariantCulture)));
@@ -457,11 +464,15 @@ namespace Homestead.Construction
             }
             var numbers = BasePlan.Numbers;
             double flat = numbers == null ? 0 : numbers.TPerM3 * numbers.FootM2 * numbers.MinM;
-            double steep = numbers == null ? 1 : numbers.TPerM3 * numbers.FootM2 * (numbers.MinM + numbers.FootLongM * Math.Tan(SteepDeg * Math.PI / 180) / 2);
+            double steep = numbers == null ? 1 : numbers.TPerM3 * numbers.FootM2 * (numbers.MinM + numbers.FootShortM * Math.Tan(SteepDeg * Math.PI / 180) / 2);
             var batchCells = new Dictionary<GridCell, int>();
+            var batchFields = new HashSet<GridCell>();
             if (squares != null)
                 for (int i = 0; i < squares.Count; i++)
+                {
                     if (squares[i].HasCell) batchCells[squares[i].Cell] = i;
+                    batchFields.UnionWith(squares[i].Field);
+                }
             if (px == null || px.Length != n * n) px = new Color32[n * n];
             for (int j = 0; j < n; j++)
                 for (int i = 0; i < n; i++)
@@ -472,6 +483,8 @@ namespace Homestead.Construction
                     else if (batchCells.TryGetValue(c, out int k)) col = k == chosen ? HsStyle.PlanChosen : HsStyle.Wheat;
                     else if (taken != null && taken.Vessels.ContainsKey(c)) col = HsStyle.PlanVessel;
                     else if (modules.ContainsKey(c)) col = HsStyle.PlanModule;
+                    else if (fields.ContainsKey(c)) col = HsStyle.PlanField;
+                    else if (batchFields.Contains(c)) col = Color.Lerp(HsStyle.PlanFlat, HsStyle.Wheat, 0.5f);
                     else if (works.ContainsKey(c)) col = HsStyle.PlanWork;
                     else if (taken != null && taken.EmptySlabs.ContainsKey(c)) col = HsStyle.PlanSlab;
                     else if (taken != null && taken.Held.Contains(c)) col = HsStyle.PlanDepot;
@@ -504,11 +517,17 @@ namespace Homestead.Construction
                 what = L("CellBatch", k + 1, squares[k].Title);
             else if (taken != null && taken.Vessels.TryGetValue(c, out string vessel)) what = L("CellVessel", vessel);
             else if (modules.TryGetValue(c, out string module)) what = L("CellModule", module);
+            else if (fields.TryGetValue(c, out string field)) what = L("CellField", field);
+            else if (squares?.Find(q => q.Field.Contains(c)) is PickedSquare of) what = L("CellField", of.Title);
             else if (works.TryGetValue(c, out string work)) what = L("CellWork", work);
             else if (taken != null && taken.EmptySlabs.ContainsKey(c)) what = L("CellSlab");
             else if (PlanGrid.DepotZone(c)) what = L("CellDepot");
             else if (taken != null && taken.Held.Contains(c)) what = L("CellPad");
-            string line = ground == null || !ground.TryGetValue(c, out double t) ? L("CellUnknown", c)
+            // the slab that lies or is queued there says its own concrete (one queued before 0.9.9 lies along the meridian: another number)
+            double own = ConstructionScenario.CellsOf(body, biome).Where(x => x.HasCell && x.HasSlab && x.Cell.Equals(c)).Select(x => x.SlabT)
+                .Concat(ConstructionScenario.JobsOf(body, biome).Where(j => j.IsSlab && j.HasCell && j.Cell.Equals(c)).Select(j => j.SlabT)).FirstOrDefault();
+            string line = own > 0 ? L("Cell", c, T(own))
+                : ground == null || !ground.TryGetValue(c, out double t) ? L("CellUnknown", c)
                 : double.IsNaN(t) ? L("CellUnread", c)
                 : L("Cell", c, T(t));
             if (taken?.Zones?.ZoneAt(c) is ZoneMap.Core zone)

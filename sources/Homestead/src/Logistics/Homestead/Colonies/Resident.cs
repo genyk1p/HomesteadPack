@@ -9,7 +9,7 @@ namespace Homestead.Colonies
     /// при заселении», КРБ-5). Kept in the depot's node of the save (Depot.cs, node RESIDENT): the names list a later
     /// unsettling (Ф-20: ФН51, ФН53–ФН56) works from — what the kerbal was (the stock roster node and Kerbalism's data, taken
     /// just before Poof erases the kerbal from the game), when they settled, their service term from the finance module and the
-    /// reputation the settling gave (КРБ-7). Nothing here is read back into the game yet: the unsettling is Ф-20.
+    /// reputation the settling gave (КРБ-7). Read back when he leaves the node (Unsettling.cs).
     /// </summary>
     public sealed class Resident
     {
@@ -19,7 +19,7 @@ namespace Homestead.Colonies
 
         public string Name;
         /// <summary>Stock trait (Pilot, Engineer, Scientist, Tourist…) and stars at the settling: the crew points the node got
-        /// (<see cref="Points"/>; Homestead_CrewModule.GetCrewRecipe of residents gives the same recipe as at the settling).</summary>
+        /// (<see cref="Points"/>).</summary>
         public string Trait;
         public int Level;
         /// <summary>A crew kerbal (stock type Crew), not a tourist.</summary>
@@ -42,7 +42,14 @@ namespace Homestead.Colonies
         /// Kerbalism or its data — ФН53, Б13: the copy an early unsettling gives back.</summary>
         public ConfigNode Kerbalism;
 
+        /// <summary>ФН48: settled into a node on Kerbin's surface that had no life support free: he holds a bed only (and eats Aevumin at the
+        /// Space Center's cost, ФН49). Everyone else holds 1 LifeSupport too.</summary>
+        public bool NoLifeSupport;
+
         public int Points => ResidentRules.Points(Level);
+
+        /// <summary>His node of the save read whole (<see cref="raw"/>): only such a resident may leave — nothing of him would be lost.</summary>
+        public bool Whole => raw == null;
 
         /// <summary>The save node as it was read, when part of it did not read (<see cref="Load"/>): saved back unchanged, so a
         /// value this version could not read is not overwritten by its neutral stand-in.</summary>
@@ -64,6 +71,7 @@ namespace Homestead.Colonies
             n.AddValue("crew", Crew);
             n.AddValue("rep", Rep.ToString("R", Inv));
             n.AddValue("settledAt", SettledAt.ToString("R", Inv));
+            if (NoLifeSupport) n.AddValue("noLifeSupport", true);
             if (!double.IsNaN(HiredAt)) n.AddValue("hiredAt", HiredAt.ToString("R", Inv));
             if (!double.IsNaN(RetireAt)) n.AddValue("retireAt", RetireAt.ToString("R", Inv));
             if (!double.IsNaN(LengthenedAt)) n.AddValue("lengthenedAt", LengthenedAt.ToString("R", Inv));
@@ -88,6 +96,8 @@ namespace Homestead.Colonies
             if (!int.TryParse(level, NumberStyles.Integer, Inv, out r.Level)) { r.Level = 0; bad.Add("level " + (level ?? "missing")); }
             string crew = n.GetValue("crew");
             if (!bool.TryParse(crew, out r.Crew)) bad.Add("crew " + (crew ?? "missing"));
+            string noLife = n.GetValue("noLifeSupport");
+            if (noLife != null && !bool.TryParse(noLife, out r.NoLifeSupport)) bad.Add("noLifeSupport " + noLife);
             r.Rep = Number(n, "rep", 0, true, bad);
             r.SettledAt = Number(n, "settledAt", 0, true, bad);
             r.HiredAt = Number(n, "hiredAt", double.NaN, false, bad);

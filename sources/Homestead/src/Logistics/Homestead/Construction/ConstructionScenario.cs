@@ -85,6 +85,9 @@ namespace Homestead.Construction
         /// <summary>The parcels on their way (7.4, todo/pieces-tz.md П6: Parcels), in the order they left.</summary>
         readonly List<ParcelRecord> _parcels = new List<ParcelRecord>();
         readonly List<ConfigNode> _brokenParcels = new List<ConfigNode>();
+        /// <summary>The power lines between the nodes (7.5: PowerLines).</summary>
+        readonly List<PowerLine> _lines = new List<PowerLine>();
+        readonly List<ConfigNode> _brokenLines = new List<ConfigNode>();
         int _nextParcel = 1;
         bool _bermsWereOn;
 
@@ -214,6 +217,7 @@ namespace Homestead.Construction
             Radiation.BermSites.Tick();
             try
             {
+                Halves.Tick();
                 Jobs.Tick();
             }
             catch (Exception e)
@@ -245,6 +249,19 @@ namespace Homestead.Construction
             _brokenCranes.Clear();
             _parcels.Clear();
             _brokenParcels.Clear();
+            _lines.Clear();
+            _brokenLines.Clear();
+            foreach (var ln in node.GetNodes(PowerLine.NodeName))
+            {
+                var l = PowerLine.Load(ln, out string error);
+                if (l != null && _lines.All(x => x.Id != l.Id))
+                {
+                    _lines.Add(l);
+                    continue;
+                }
+                Debug.LogError($"[Homestead] lines: a {PowerLine.NodeName} in the save is broken ({error ?? "a second line " + l?.Id}) — not shown, kept as it is (its power stays booked):\n{ln}");
+                _brokenLines.Add(ln.CreateCopy());
+            }
             foreach (var sn in node.GetNodes(SizeNode))
             {
                 if (!ReadSize(sn, out Guid id, out Footprint f))
@@ -483,6 +500,10 @@ namespace Homestead.Construction
                 pr.Save(node);
             foreach (var pr in _brokenParcels)
                 node.AddNode(pr.CreateCopy());
+            foreach (var l in _lines)
+                l.Save(node);
+            foreach (var l in _brokenLines)
+                node.AddNode(l.CreateCopy());
             foreach (var (body, biome, booked) in _releases)
             {
                 var rel = node.AddNode("RELEASE");
@@ -636,6 +657,7 @@ namespace Homestead.Construction
             }
             c.Module = "";
             c.ModuleUT = -1;
+            c.Field.Clear();
             if (!c.HasSlab) Instance._cells.Remove(c);
         }
 
@@ -726,6 +748,25 @@ namespace Homestead.Construction
 
         internal static bool RemoveCrane(CraneRecord r) => Instance != null && Instance._cranes.Remove(r);
 
+        /// <summary>The power lines between the nodes (7.5).</summary>
+        public static IReadOnlyList<PowerLine> AllLines => Instance?._lines ?? new List<PowerLine>();
+
+        /// <summary>Adds the pair's record with an id of its own: never one a broken record or a queued work still names.</summary>
+        internal static bool AddLine(PowerLine l)
+        {
+            if (Instance == null) return false;
+            int next = 1;
+            foreach (var x in Instance._lines) next = Math.Max(next, x.Id + 1);
+            foreach (var j in Instance._jobs) next = Math.Max(next, j.LineId + 1);
+            foreach (var n in Instance._brokenLines.Concat(Instance._brokenJobs.Where(b => b.HasValue("line"))))
+                if (int.TryParse(n.GetValue(n.HasValue("line") ? "line" : "id"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int id)) next = Math.Max(next, id + 1);
+            l.Id = next;
+            Instance._lines.Add(l);
+            return true;
+        }
+
+        internal static bool RemoveLine(PowerLine l) => Instance != null && Instance._lines.Remove(l);
+
         /// <summary>The places of a node's warehouse, in the order they came.</summary>
         public static List<Place> PlacesOf(string body, string biome) =>
             Instance?._places.Where(p => p.Body == body && p.Biome == biome).OrderBy(p => p.Id).ToList() ?? new List<Place>();
@@ -814,10 +855,16 @@ namespace Homestead.Construction
         }
 
         /// <summary>Test (MCP, god mode, mcp_* saves): a place of the prefab's snapshot of <paramref name="partName"/> on a node's
-        /// warehouse.</summary>
+        /// warehouse; «part|RecipeKey» — a module of a colony with that recipe.</summary>
         public static string McpPut(string body, string biome, string partName, int quantity)
         {
             if (Instance == null) return "ConstructionScenario not loaded";
+            int bar = partName.IndexOf('|');
+            if (bar > 0)
+            {
+                var m = Add(body, biome, Departments.ModuleBuilds.PlaceNode(partName.Substring(0, bar), partName.Substring(bar + 1), 0), quantity, false, "MCP");
+                return m == null ? "not added" : $"place {m.Id} {partName} ×{m.Quantity} on {body}:{biome}";
+            }
             var info = PartLoader.getPartInfoByName(partName);
             if (info?.partPrefab == null) return "no part " + partName;
             var node = new ConfigNode("PART");

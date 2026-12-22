@@ -255,7 +255,17 @@ namespace Homestead.Construction
         {
             var place = ConstructionScenario.Find(placeId);
             if (place == null) return Localizer.Format("#LOC_Homestead_Store_SlotGone");
-            var title = PlaceReader.Read(place.Part, place.Quantity).Title;
+            // a place whose snapshot does not read is listed as a broken row with its «Уничтожить»: it goes by its part's name
+            string title;
+            try
+            {
+                title = PlaceReader.Read(place.Part, place.Quantity).Title;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[Homestead] warehouse: place {place.Id} ({place.PartName}) does not read, destroyed by its part's name: {e.Message}");
+                title = place.PartName;
+            }
             if (!ConstructionScenario.Remove(placeId)) return Localizer.Format("#LOC_Homestead_Store_SlotGone");
             Debug.Log($"[Homestead] warehouse: {place.Body}:{place.Biome} place {place.Id} {place.PartName} ×{place.Quantity} destroyed");
             return Localizer.Format("#LOC_Homestead_Store_Destroyed", $"{place.Body}:{place.Biome}", Named(title, place.Quantity));

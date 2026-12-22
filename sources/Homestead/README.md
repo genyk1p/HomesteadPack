@@ -4,9 +4,70 @@ A continuation of a colony and logistics package for Kerbal Space Program 1.12: 
 
 Based on the code of Robert Palmer (RoverDude), GPL v3. Not affiliated with the original authors.
 
-Status: beta (0.9.4). It is made to be played inside a pack of other mods with a new career; see the pack's README.
+Status: beta (0.9.32). It is made to be played inside a pack of other mods with a new career; see the pack's README.
 
 ## What is different
+
+### Real ships join a colony (since 0.9.24)
+
+The tab «Acceptance» of the colonies window, in flight: a real ship with a KSPIE reactor, or with a plant aboard, becomes a part of the
+colony it stands at. It is measured for a day first. The mod takes the ship on rails by the lowest time warp and then up to ×1000
+(lower where the batteries or a tank would not last a step), puts every tank of a colony resource at 20 % for an hour of trial and at
+5 % for ten minutes of warm-up and a counted day, pours in what the ship's processes take, and puts every tank back as it was —
+whatever ends the measurement: its end, «Cancel», the time warp stopped, another ship, another scene, a game saved in the middle and
+loaded. What the crew eats, drinks and breathes is the ship's own and goes off its own tanks; the reactor's own tanks are not touched.
+
+- **Who did what** is read from Kerbalism's brokers in its own resource step (a Harmony postfix, by name): the rules of the crew and the
+  life support processes listed in `GameData/Homestead/Acceptance.cfg` are the crew, everything else is the station.
+- **The day counts** while the batteries never run empty and end no lower than they began, the waste heat does not rise, the reactors
+  run, nothing pushes the ship, its parts, crew, orbit (on the ground — place) and valves stay the same, no resource the colony does not
+  give falls, the crew's supplies last, nobody gets a dangerous dose and no storm comes. Kerbalism's messages about other crews stop the
+  time as ever; a lost link and ships without a crew do not.
+- **A power station**: the player declares its power; the mod takes that much from KSPIE's bus in every step (a module
+  `InterstellarPowerSupply` added for the measurement). The most one may declare is the ship's dry mass over the kg a kW of the model's
+  station of the same reaction. The fuel, the waste, the upkeep and the people are the recipe's in the share of the power.
+- **A plant**: the flows as measured, in whole steps of the colony, no more than the ship's mass holds by the recipe of its process; the
+  energy is the recipe's or the measured one (KSPIE's refineries, Kerbalism's processes, the stock converters, the liquefying tanks), the
+  larger: a plant whose product another one aboard drank is paid for by it; from the declared power first. A process of no recipe, or of one closed by a field
+  trial, is refused.
+- **A reactor on the ground** (0.9.25) joins only from where every building with people on a plan — the base's and its neighbours' — is out
+  of its danger zone, the one the reactor's recipe has on a plan (with the zones in force; asked once, nothing is kept).
+- **The node** holds what the ship will take for the time of the measurement. «Accept» joins it for good: the price of the model's modules
+  of that size less the ship's own dry price is paid at once, the crew become residents, the inventories go to the warehouse.
+- A **trial measurement** asks no colony and changes nothing.
+
+The numbers and the tables «reactor, process — recipe» are the economy model's: `Economy/Acceptance.cfg`. Switch: «Ship acceptance»
+(Homestead: colonies). Without Kerbalism there is no acceptance.
+
+### Vein prospecting (since 0.9.22)
+
+The colonies window has the tab «Prospecting» in flight and in the tracking station: every biome of a found body (not a star, not a
+gas giant) with what is known of its veins. Before a survey a biome's vein depends on where the survey stands, so the truth of a
+biome is its spread — the veins a survey would measure at the centre of every 1° cell of the biome (counted once a game session,
+a few milliseconds a frame while the tab shows the body; «counting…» meanwhile). SCANsat's resource scan shows a range around that
+spread: wide by the low-resolution map (the M700), narrow by the high-resolution one, inside the wide one. The ends are drawn by
+chance, apart from each other, but fixed by the game's seed, the body, the biome, the resource and the level — the same range every
+time, never the truth in the middle; a biome with none shows «0 – a little». A surveyed biome, or one with a base, shows its vein
+exactly. The home world, a game without SCANsat or with the scan admission off — the narrow range without a scan. The veins of the
+whole body (air, regolith gases) — a line of their own, exact. The shares of the ranges — `GameData/Homestead/Prospect.cfg`; the
+setting «Vein prospecting» (Homestead: colonies) switches the tab off.
+
+### A hopper on a route's ship (since 0.9.20)
+
+A ship with a transport computer may carry a hopper: on the sample trip it refuels at the far colony from that colony's streams —
+refuelling on the way, so each colony pays the fuel of its own leg. The transport computer refuses its steps (connect at the origin,
+connect at the destination, score the round trip) only while the hopper is connected: disconnect it first — the ship leaves for its
+fleet when scored, and the hopper would keep holding the colony's stream. A hopper filling the tanks at the origin after the ship
+connected there is not refuelling on the way. In the fleet the hopper is dry mass like any part.
+
+### The colonies window on the game's interface (since 0.9.18)
+
+The colonies window (the Homestead toolbar button) is drawn the way the finance window is: it follows the game's UI scale, keeps
+its place and tab for each scene, and a grey button says why in its tooltip. Its tabs are the same as before: depots, veins,
+routes (with the window of a route's transfers), the planner in the editor, training at the space center, sites in flight,
+milestones, passengers, the warehouse and the yard. The space center's passenger flights window (0.9.15) and the hiring panel
+of the Astronaut Complex (0.9.16) moved the same way; the old IMGUI window is gone, and the question before a route is
+cancelled is the game's own dialog.
 
 ### Thick walls, the module with drones and the crane operator's cab (since 0.9.3)
 Needs Kerbalism's radiation: a wall acts on the dose Kerbalism counts.
@@ -30,6 +91,8 @@ Needs Kerbalism's radiation: a wall acts on the dose Kerbalism counts.
   planet, the flight, an hour on the low orbit, the work), how many crews it takes at once or in turns with 30 days of rest as guests of
   the node (and whether it has the places), the least wall of the robotic module, the stress of the work and the cabins the ship of
   the way needs. The economical orbit is the default way; an active shield switched on counts.
+  Where a moon is inside its planet's belt only a part of its orbit (Vall, Aden) the days till the dangerous dose have a second number
+  (since 0.9.21): the same stay at a bad stretch of the orbit, all the time inside the belt. The level of a place keeps the mean.
 - The setting «Thick walls of cabins» (on) hides the choice on other mods' cabins; walls that stand keep their mass and effect.
 - The module `HomesteadWall` is put on the cabins by `Patches/HabitatWall.cfg`; saved in a part: `sigma`, `material`, `wallMass`, `wallCost`.
 
@@ -233,6 +296,21 @@ connected with the author or his publisher.
   modules let it go, no kerbal in it; a frame with room for it must be there. It is a work of the same queue — 1 CP·day a tonne,
   heavier than the crew lifts waits for a crane — and holds nothing of the depot. At its end the part leaves its vessel into the
   frame (with its vessel's «flown» mark); the vessel not loaded or away — the work waits; the module gone — the work goes.
+- Power lines and fields of solar stations (since 0.9.12; `Construction/PowerLines.cs`, `LineKits.cs`, `JobsLine.cs`, `JobsField.cs`, `Solar/SolarFields.cs`; the window
+  «Power lines» of the warehouse tab). The part Power Line Kit holds cable and converters (the sliders of the VAB); the kits of one warehouse add up. A construction crew lays
+  a line of 500 kW to another colony of the same body: no losses, no upkeep; the player sets how much goes over it and which way, the giving colony holds it for good. A line
+  over 20 km has a thicker cable (`Economy/PowerLine.cfg`, up to 300 km). Rolled up, a line gives half its cable back and the converters. A field is a circle of 200 m with no
+  depot, marked at any point clear of bases and fields: a line joins it to its colony, a crew puts solar stations of the warehouse there, they give the power of the field's
+  own light — as modules of the colony, no more than the lines carry.
+- A solar station taken down (since 0.9.10; `Construction/JobsStrip.cs`, `Construction/Halves.cs`): «Take down» of the warehouse tab queues a work of the node's construction crews —
+  the station's mass in CP·days. As much power as the station gives must be free at the node; the work holds it till its end, so nothing is left without power. Done, the station
+  leaves the depot and a half of it (half the mass and price) falls on the warehouse. A half joins no depot; it is loaded, sent or destroyed like any place. Two halves of one
+  recipe on one warehouse become a whole station by themselves. No money comes of it.
+- The ground of big modules on the plan of a base (since 0.9.9; `Construction/Core/AreaRules.cs`, numbers — `Economy/Construction.cfg`): a reactor holds the cells of its radiators'
+  field round its own (a small fission plant 5, a 2.5 MW one 24, a tokamak 471), a solar station — its area by the body (Kerbin 10 fixed and 18 tracking, Mun 4 and 6, Minmus 9
+  and 22, Duna 12 and 21; at a pole one, a mast). The field is the nearest free cells, no slab under them; nothing else is set there, a vessel in it pauses the work. Modules
+  that stood before keep their one cell. A slab lies across the slope, its long side along the contour (the least concrete), by the mean slope under the cell; slabs cast or
+  queued before stay as they were.
 - Concrete slabs (since 0.8.91; with «Base construction» on, on the ground off Kerbin): «Unpack» gives every module of the batch
   its square — a 10 m cell of the base's plan round its centre (the depot's 30 × 30 m and the pad are not), the nearest free one.
   A building (habitation, life support, workshops, plants, reactors, repositories, the lab...; not solar stations and harvesters)
@@ -256,8 +334,39 @@ connected with the author or his publisher.
   debris, pausing a work gets «Carry off» under that work: the brigades carry it — its tonnes in CP·days, heavier than they lift
   only with a crane — to the nearest place within 300 m where every cell it holds is free and outside the works, its height above
   the ground kept (no physics on the way). A vessel with a crew, or the active one, is moved by the player.
-- Slabs in flight (since 0.8.93): near a base each slab of its plan shows as a plain block of 4 × 8 m — sand while it is cast,
-  concrete once it is — level at its highest point, no collider (the textures come with the visual stage).
+- A base seen on the ground (slabs since 0.8.93, buildings since 0.9.26): in flight within 3 km of a base each slab of its plan shows as a
+  concrete block of 4 × 8 m, darker while it is cast, level at its highest point, and on it stands the building of the module that joined
+  there, its door to the depot, its windows lit when the star is lower than 3° over the horizon (dark again over 5°). Only a look: no
+  collider, no physics, nothing in the save; nothing under the sea. The block stands on the ground as the game draws it (felt by rays) — it
+  is up to 2 m off the game's own formula, by which the concrete is counted. Which recipe is shown by which model —
+  `GameData/Homestead/Buildings.cfg`: a new building is its files under `Models/Buildings` and a line there, no code; a module with no model
+  yet stays a bare slab. Since 0.9.28 every kind of module that stands on a slab has its model (27 models); a big one is wider than its slab and
+  keeps within its own cell of the plan. The models and pictures are ours (Blender and Python scripts). Off in the difficulty settings: «Base buildings on the ground».
+- What stands on no slab is seen too (since 0.9.29; 37 models, every recipe has one): the modules of a camp, drills, solar stations, the
+  plants that take gases from the air, passenger terminals — at bases on Kerbin as well. Such a building stands level on the common frame, or
+  on a deck of its own, over the highest point of the ground under it, its legs reach the ground each where it stands. The other cells
+  a station or a reactor holds show its panels and radiators (500 of them at most, the small fields whole first); parts named `..._turn`
+  follow the star round the vertical, fixed panels look to the equator. Two pipes and a cable join these buildings (`Core/CampNet.cs`): each goes the shortest
+  way along the borders of cells to what is laid already, or to a corner of the depot's square or of a cell with a slab, where the line
+  goes into the ground. Frames, legs and pipes of a base are one mesh (`Construction/SiteFrames.cs`), put together anew when its
+  buildings or the drawn ground under them change. Where the ground is drawn under the sea nothing is shown. The sockets of the legs, the ports of the pipes and the
+  fields are in `Buildings.cfg`; small and large drills have the same recipes and are told apart by the mass in the module's record.
+- Round the buildings (since 0.9.30; `Construction/SiteAround.cs`, the rules — `Core/AroundRules.cs`): the depot of a base with the player's flag, in
+  the cell north of the middle — the middle is the yard where ships land; a vessel that stands in its cell, a landing pad or the sea sends
+  it to another cell of the depot's square, it does not come back by itself. The landing pad of a base: 20 × 20 m, laid on the drawn ground as a cloth, for a
+  vessel stands on the ground itself (no collider). Floodlight towers: four in the depot's square, then at corners between buildings, 12 a
+  base at most; in the dark all their lamps glow and the four nearest to the vessel give real light. A tower is not shown under a vessel that
+  stands on its place. The models — DEPOT, PAD, TOWER of `Buildings.cfg`.
+- Power lines and the fields of solar stations away from a base (since 0.9.31). A line (`Construction/SiteLines.cs`, the rules — `Core/MastRules.cs`): one row of
+  masts with two wires a pair of places, however many lines lie between them, the shortest way over the ground, a mast every 50 m at most; only within 1.5 km along it
+  of the point nearest to the vessel, so a line of three thousand kilometres costs no more than a short one. At a base it ends with a station on legs past the last building on
+  its way. Nothing is shown within 3 km of the Space Center's own node, and no mast stands in the sea. A field has no plan: the cells its stations are shown in are made up
+  (`Core/FieldRules.cs`) — rows with ways between them round an empty middle, the stations look to the equator; during a flight none of them moves, after a load the rows close
+  up. A cell of a field with a vessel standing in it is not shown. The models of a line — LINE of `Buildings.cfg`; a field has none of its own.
+- Parts on ships (since 0.9.32): 34 of them have looks of their own, twelve models in `Models/Craft` — a module on its way is a folded building in a transport frame with
+  the sign of what is inside (one model, a picture a part), the yard and the department are round ones; the crane, the cab, the two brigades, the kits of the depot, the
+  pad, the line and the cable, the round containers and the concrete bunker. Size, nodes, collider, mass and price are what they were. They are drawn outside the mod; the sizes
+  the scaled ones are counted from — `CRAFT` of `tools/gen_construction.py`, `gen_containers.py`.
 - The gantry crane (since 0.8.94): a part whose lift is set in the VAB, 25 to 1000 kN; its mass is 1 t + 0.03 t a kN and its
   price follows. At a base on the ground (not on an orbit, not on Kerbin — no weight limit there) «Deploy the crane» queues a
   work of the brigades, the crane's tonnes in CP·days, before the works not begun; «Fold the crane» — the same work, last. A
@@ -280,6 +389,21 @@ connected with the author or his publisher.
 - A node keeps the names of the kerbals settled into it: name, trait, stars and crew points show under the depot in the Depots tab. The kerbal leaves the game's roster as before, but the node keeps the whole roster entry (logs, experience), Kerbalism's health data and the service term of the finance module — for a later unsettling.
 - Reputation: the economy model's reward (`settle_rep_per_name` of `Finance/Model.cfg`, now 1) for each crew kerbal settled into a node off the home world, once per name (it is kept with the name), exactly and never above the cap; nothing on the home world (orbit included) or for tourists. The old reward per crew point is gone.
 
+### Settlements and the steps of their needs (since 0.9.14)
+- Bases of one body no farther than 20 km from each other are one settlement (a chain counts: A—B and B—C near make one of three); its residents
+  are counted together. An orbital node is a settlement of its own. Not on Kerbin's surface: there a resident needs only a bed.
+- The first 5 residents need a bed and life support. Residents 6 to 20 need normal housing, 0.06 kg of ColonySupplies a day, a medic's point for
+  15 and a club for 20. From the 21st on: comfortable housing, 0.18 kg, a medic's point for 8, a club for 10 and a garden dome (it takes a
+  biologist) for 20. Every next resident adds the needs of his own step; a better place serves a lower step.
+- When something is short, new residents do not settle («Connect» says what and how much); nothing is switched off, and modules without a crew
+  connect. Goods, medics' points and the places of clubs and domes are held in the streams of the settlement's depots, the kerbal's own first.
+  A resident leaving frees his share and is never held by these needs.
+- The club and the dome are two recipes of the part Recreation Module (`Homestead_Recreation375`, node `colonization`, the dome's recipe —
+  `advColonization`). The window «Residents» shows the settlement's needs — what there is, what is needed now and with one more resident —, the
+  colony planner in the VAB the same for the crew assigned. Guests are not counted.
+- Housing that joined before its modules were recorded (0.8.136) counts as normal. Setting «Steps of needs of a settlement» (Homestead:
+  colonies, on). Numbers: `Economy/Living.cfg` (`tools/gen_economy.py`); saved in a depot: node `NEEDS`.
+
 ### Own name in game
 - Part titles, descriptions, right-click menus, windows, messages and difficulty settings use Homestead or just the thing's name (depot, hopper, route, terminal); every part has a Russian title. The toolbar button has its own icon. Part makers are "Homestead ... Division".
 - Since 0.8.21 every colony text is in Russian too: buttons of the part menus (depot, hopper, route, recipe), screen messages, the module lines of the part tooltip, the filters of the colony windows, the seats of the crew transfer window; the colony professions (Colonist, Miner, Technician and the others) have their own titles and descriptions in both languages. 54 keys left from removed parts and functions are gone, and the texts no longer use the dash and arrow signs the game font does not have. Since 0.8.97 the old colony windows too: the tabs (Depots, Harvestable Resources, Routes, Planner), the column headers, the route list, the transfer window and the route-cancel dialog; the labels and buttons of the filter row take the width of their text, so the longer Russian words are no longer wrapped or cut.
@@ -295,6 +419,24 @@ connected with the author or his publisher.
   the deposit back whole: before its payday out of the month's launch fees, after it onto the account; a message on screen,
   the journal line «launch fee given back».
 - Finance window (since 0.6.0, own toolbar button): summary (how long the money lasts, the line for rockets, reputation, the colonies' threshold and debt), departments (sums with forecast and severance, science and construction queues), month report, journal of every income and expense, history charts, settings. New interface: uGUI built by code (`src/Logistics/Homestead/UI`), the game's UI scale, colours, font sizes and gaps in one style file.
+- **The construction department builds on Kerbin's surface without a ship** (since 0.9.8; `HomeSites/Sites.cs`, window `HomeSites/SitesWindow.cs`, opened in the Space Center by
+  the finance window, tab «Departments», and by the warehouse tab of a depot on Kerbin). It founds a depot at a point — the Space Center, a flat site found in a biome, or
+  coordinates — and puts up any module that may stand on Kerbin's surface at a depot there. The price is the VAB's, with the experience of the part, taken when the job is
+  queued and given back whole by a cancel; the work is the mass, from the same pool as the building upgrades and in the same queue (`Finance/Core/BuildingQueue.cs`,
+  `SiteJob`). With «Base construction» on, a module that stands on a slab gets one: the concrete at the VAB's price, its work, 3 days to set while the department does the
+  next job. The depot gets the veins of its biome at once and no reward. A module the depot's sums do not close for is built and waits; modules that feed each other stand
+  together. What stands counts for the experience of its part as a flown one does. A base on Kerbin needs no SCANsat coverage, founded by a ship too.
+- **Residents leave a node, and settle into one on Kerbin without a ship** (since 0.9.7; `Colonies/Unsettling.cs`, window `Colonies/ResidentsWindow.cs`, button «Residents» of a node
+  in the colonies window). Leaves only who has no crew points a module uses: away from Kerbin's surface he becomes a guest on the same bed and life support, from a node of
+  Kerbin's surface he is in the Astronaut Complex at once (with room there). The reputation of his settling goes back, the service term stood while he lived off Kerbin,
+  his health is a guest's. On Kerbin's surface a kerbal of the Space Center settles by a button; there a resident takes life support only if the node has it free, else his
+  Aevumin is the Space Center's. Anyone settles with 35 % of the service term left, or more than 10 years once Aevumin works (`settle_min_*` of `Finance/Model.cfg`).
+  A recipe may have a note of its own in its details: the key `#LOC_Homestead_RECIPE_NOTE_<RecipeKey>`.
+- **Wages of those who live in the nodes** (since 0.9.6; `Finance/FinanceScenario.Wages.cs`): 500 f a month a crew point (no stars — 1 point, L stars — 2L), tourists none. The
+  colony line `depot_wages`: runs up with time from the day of settling (booked on payday and at the module's switch), paid after everything, into the colonies' debt too;
+  a save from before it pays from its first look. Connecting a ship with a crew asks the threshold of the colonies' obligations first (В3, В4: the account not below zero).
+  The summary and the planner in the VAB show the colonies' money (В5, `Finance/Core/ColonyForecast.cs`): the lasting lines, what may be taken on top, the inflow of
+  reputation they need, and the month the account goes below zero if the inflow stops or stays.
 - Colonies' money lines: an interface for WOLF code (charge a line, ask the threshold before a new obligation, lines that run
   with time); since 0.8.57 the routes' launch fees charge them (see «The money of a route» below).
 - Ships on Kerbin (since 0.6.2, replacing Kerbal Construction Time; work in progress): the launch button and the launch-site buttons of the VAB and SPH put the ship into the ship department's queue (the game's part, size and mass checks; the price is taken at once, with the payday forecast); the ship department builds it by its work: the dry mass plus ship_work_per_part of Finance/Model.cfg (now 1 t) for each part; items in containers by mass only; an edit counts its new hull parts, an item moved onto the hull among them, rolls it out and reconditions the pad in its points; the ships window (a click on the launch pad or runway in the Space Center, or the finance window) lists the queue and the ready ships: roll out, launch with the crew chosen at the launch, scrap, cancel. A revert to the editor puts the ship back on its site. Recovery by copies (since 0.6.3): every part and stored item keeps what was paid for it at queueing and whether it has flown (a confirmed liftoff marks it); a recovery or a scrap brings back what was paid for copies that have not flown and 25 % of today's price × the distance factor for flown ones, resources of copies that have not flown not above what they cost; the recovery window lists these numbers. A flown ship back into the list (since 0.6.4): the flight's recover button asks «recover» or «to the VAB / SPH list» (no money for the ship); before it flies again it needs maintenance — its price and work by the wear of its parts' failure nodes, done in the ship department's queue, after which every node is as new (a broken one mended). Builders to space (since 0.6.5): the ship or construction department gives 15 points of its real output for a brigade of seven zero-level kerbals in the Astronaut Complex (2 mechanics, 2 technicians, an engineer, a quartermaster, a pilot); its sum falls by the same share, the severance (240 000 f) is the price; the button is grey while the output, the Complex's room or the money are short. Kerbal Construction Time is no longer needed (since 0.6.6 the modpack goes without it).
@@ -354,8 +496,7 @@ connected with the author or his publisher.
 - Multiline texts (since 0.8.41): the «?» hints, the start window's «what changed», the recover dialog, the info of colony
   recipes and hoppers are laid out — an item on its own line, a group's header in bold, a blank line between groups, an item
   indented under its group with a wrapped line kept under the start of its text. In the localisation an item's line starts with
-  two spaces (four — the second level); `UI/Core/TextLayout` makes them TextMeshPro indents, the IMGUI windows (hiring, space
-  center flights) show the spaces. The hoppers' info is in the game's language («Needs», «Provides», a day).
+  two spaces (four — the second level); `UI/Core/TextLayout` makes them TextMeshPro indents. The hoppers' info is in the game's language («Needs», «Provides», a day).
 - Reactor licenses (since 0.8.42, field trials Т6): the power recipe of a KSPIE reactor (ten of them) is closed until that
   reactor passes its trial in flight — a vessel with the reactor on a fuel mode of the license, away from Kerbin's surface and
   air, at the station's power (95 %; at a minimum throttle the generators' output counts too) runs the license's Kerbalism
@@ -391,12 +532,25 @@ connected with the author or his publisher.
   economy model's part tables, `Finance/LaborShare.cfg`) is paid ×2 — and the markup falls as pieces of it fly: work ×
   (1 + e^(−n/8)). The counter grows once per copy at a confirmed liftoff (parts, items in containers, items in the crew's pockets);
   a copy in another size or variant counts its share of a piece; a colony module counts per recipe. The part's menu in the VAB shows
-  the pieces and the markup; the price at queueing keeps it (an item's markup lives with the item); a revert takes the counter back.
+  the pieces and the markup — a container also a line per kind of its items, nested ones too (since 0.9.19): how many lie there,
+  their counter, multiplier and markup; the price at queueing keeps it (an item's markup lives with the item); a revert takes the
+  counter back.
 - Repair in flight (since 0.6.5, Kerbalism's failure nodes): only a broken, not critical node whose resource is not used up; the crew the node asks (an engineer for «true»), repair kits by the stock rule from the EVA kerbal's pack and the ship's inventories; the wear stays and the next failure is drawn again from what is left. Maintenance (a node not broken, a critical one, a worn-out one) is on Kerbin or at a yard; since 0.8.144 the simpler nodes also in flight (below). Kerbalism's «require repair kits» off is named at a load by the start window's check (since 0.7.3).
 - **Maintenance of a ship in flight** (since 0.8.144, todo/eng-tz.md Э9е, Э9ж, Э9з, Э9и; `Service/`; switch: difficulty settings, page «Homestead: autopauses», Maintenance of ships): the button «Service the ship» of a part with a node of the place «kit», for a kerbal outside within 3.5 m (it hangs on `Homestead_PartRecord`, which every part has already: old ships get it without a change of the save). Its window lists the ship's nodes serviced in flight — docked and grabbed vessels are one ship —, the same parts worn alike in one line, and what the marked ones take: repair kits as tools (1, 2, 3 by the step of the work; from the kerbal's pack and the ship's inventories) and seven materials by what the part is built of (the yard's table), at the larger of 10 % and the node's wear; no money. Checked whole, then taken, then the nodes are as new (`LiveNode.Reset`; a breakdown not critical goes with it, a critical one is for a yard or Kerbin). Who: the step's engineer outside, a mechanic and a technician on board.
   - The table of nodes — `Service/Nodes.cfg`, written by `tools/gen_service.py` from the model (`kits_r2_parts_out.csv` with `tools/parts_registry/maintenance.csv` over it): node, step, place (kit, shop, yard), a sample part where the node is an accessory of a heavy part. The mass a node is a share of is the table's (the part's config mass, × TweakScale), not the game's, which changes with the seats' kerbals and Kerbalism's setups.
   - The materials' tanks — `Service/Materials.cfg`: Kerbalism's supply containers get a tank of each material and the mixed one (`HsServiceMix`, the proportion of a usual session; Alloys is `HsAlloys` of the field trials). `Service/RepairKit.cfg`: 50 repair kits in a slot (a stack stored before keeps its 4).
   - In the editor «Maintenance materials» (a supply container, a pod, a probe core): what one maintenance takes against what the ship carries, and «Fill» of those containers for N of them (`Core/FillPlan.cs`; a hopper's cargo is not touched).
+- **Maintenance of a ship at a node and in a workshop on board** (since 0.9.5, todo/eng-tz.md Э9г, Э9д; the same switch and the same window, `Service/ServiceModes.cs`):
+  - **The node's yard**: the button «Maintenance by the node's yard» of a pod of a loaded ship standing at the node. Whole parts, critical failures
+    too: money — the share worn (at least 10 %) × the work in the part's price × the experience; the materials gather from the node's free
+    streams; the crews' CP in the node's queue (`Construction/JobsService.cs`). The ship within the yard's limit.
+  - **The node's workshops** (the module that gives Maintenance): nodes a yard is not needed for, no money. The node's free Maintenance is booked for the
+    work and sets its rate (1 t a day for the 20 of one module). Materials from the streams, what they do not give in time — from the ship's tanks;
+    the repair kits from its inventories. A cancel gives back the unused part of the tanks' materials and puts the kits on the node's warehouse.
+  - **The workshop on board**: the same module not connected to a node, on any ship (`Homestead_ModuleWorkshop`): the nodes that need a workshop, 1 t a
+    day, 10 kW, the crew aboard, while the ship is loaded, in time warp too.
+  - A node is in one work at a time; a ship that leaves the node or docks loses its work there. Connecting a module that takes a ship of several
+    parts into the colony asks first.
   - MCP: `ServiceWindow.McpOpen(part) / McpMark / McpDo / McpState`, `MaterialsWindow.McpOpen / McpFill / McpState`. The career log gets `flight_service`.
 - Science instrument failures (since 0.8.114, with the build's patch folder `zzz_ScienceFailures`, which puts Kerbalism failure nodes on the
   science instruments and on probe cores' slot sensors; without it nothing happens): a broken instrument switches off the modules its node
@@ -427,23 +581,21 @@ connected with the author or his publisher.
   He3-He3 and p-Li6 work (since 0.8.73) — the other reactors refuse a depot there, the VAB planner names them. Hoppers: four kinds, 4 t a day (2.5 m) or 10 t a day (3.75 m) of a resource in
   whole steps, the fuel hoppers also LiquidFuel + Oxidizer 9 : 11; the player takes a share. Routes carry kg (a container carries
   its own mass: 1, 3, 7, 15 t), the cargo weighs its steps; a route costs nothing until the counter of burnt fuel comes (block Б).
-- **Big and round cargo containers** (since 0.8.46): boxes of 6.25 m (29 t) and 10 m (120 t) — at the 5 m box's density of cargo
-  and price a tonne; round ones of 1.25–10 m carry what the box of their size carries, weigh 2 % more and cost 2 % more, take
+- **Big and round cargo containers** (since 0.8.46): boxes of 6.25 m (29 t) and 10 m (120 t) — at the 5 m box's density of cargo;
+  every container costs 490 funds a tonne of what it carries (since 0.9.23); round ones of 1.25–10 m carry what the box of their size carries, weigh 2 % more and cost 2 % more, take
   2 600 K (not a heat shield). A round one has three lengths in the editor (B9 switch: 100, 66, 33 %): payload, mass, cost, nodes
   and drag (in flight) follow the length; the length is saved with the part, so a vessel not loaded keeps the length it was built
   with. With Community Tech Tree up to 6.25 m they open with advLogistics, the 10 m ones with exoticFuelStorage (without it —
-  advScienceTech, as the part files say). Part files and the round ones' model: `tools/gen_containers.py`; their payload:
-  `Containers.cfg` (`gen_economy.py`).
-- **The old windows on code of its own** (since 0.8.147): the drop-down lists, the window of a route's transfers and the question
-  before a sample is dropped are drawn by `UI/HsImguiDropdown.cs` and `UI/HsImguiWindow.cs`; the classes borrowed by the original
-  package from other authors are gone. The list opens over the window's contents, scrolls by the wheel and shows the picked row; the
+  advScienceTech, as the part files say). Part files: `tools/gen_containers.py` (it checks the
+  price and mass of the four smaller boxes too); their payload: `Containers.cfg` (`gen_economy.py`).
+- **The old windows on code of its own** (since 0.8.147, replaced by the game's interface in 0.9.18): the drop-down lists, the window
+  of a route's transfers and the question before a sample is dropped were drawn by Homestead's own IMGUI classes; the classes
+  borrowed by the original package from other authors are gone. The list opens over the window's contents, scrolls by the wheel and shows the picked row; the
   places of the filter of the routes tab («from», «to») work now. Field trials know the KSPIE converters in any language of the game, not only in Russian.
-- **Own models** (since 0.8.146): the 25 box parts (square containers, drills, depot, terminal, pad kit, base modules), the eight
+- **Own models** (since 0.8.146; since 0.9.32 the parts but the square containers have new ones, see «Parts on ships»): the square containers, the eight
   hoppers and the two route recorders, with their textures — all drawn by `tools/gen_models.py`, which writes the game's `.mu` files
   and checks their outer size, collider and the hoppers' end pieces against what the parts had before: names, nodes, mass, price and
-  size are the same, ships and bases of older saves stand as they stood. Colour by purpose: drills yellow; farm, extractor, plants
-  orange; living, life support, waste green; power, science, upkeep, transport, terminal blue; depot and repository grey; bioreactor
-  light with lime bands; pad kit concrete with hazard stripes; containers light. Hoppers by their band: fuel red, raw yellow, supplies
+  size are the same, ships and bases of older saves stand as they stood. Hoppers by their band: fuel red, raw yellow, supplies
   green, goods orange.
 - **Sample round trip of a cargo route** (since 0.8.53, block Б, portion 4-1): the flight recorder's buttons go A -> B -> A.
   «Connect to origin depot» starts the sample, «Connect to destination depot» at B starts the way back, «Score the round trip» at
@@ -830,7 +982,7 @@ Passenger routes are balanced for KSP Interstellar Extended. With stock engines 
 `tools\build.ps1 -Mod Homestead` from the KSPMods folder; the DLLs go to `GameData/Homestead/Plugins`.
 
 ## License
-GPL v3, see `GPLV3.txt` and the original `License.txt`. The models and textures in `GameData/Homestead/Models` are Homestead's own, GPL v3, all drawn by its scripts (`tools/gen_models.py`, `gen_containers.py`, `gen_construction.py`). The models and textures of the original package are All Rights Reserved and are not used since 0.8.146.
+GPL v3, see `GPLV3.txt` and the original `License.txt`. The models and textures in `GameData/Homestead/Models` are Homestead's own, GPL v3, drawn for it: by its scripts (`tools/gen_models.py`, `gen_construction.py`) and, the buildings and the parts on ships, in the author's own Blender scripts. The models and textures of the original package are All Rights Reserved and are not used since 0.8.146.
 
 ## AI disclosure
 Homestead is written together with Claude Code (Anthropic), model Claude Opus 5.5: the AI wrote the code, the author set the design, checked the architecture and tests in game.

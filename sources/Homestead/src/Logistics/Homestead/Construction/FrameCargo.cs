@@ -86,6 +86,8 @@ namespace Homestead.Construction
             string name = craftPart ? CraftPartName(n.GetValue("part")) : n.GetValue("name");
             var info = string.IsNullOrEmpty(name) ? null : PartLoader.getPartInfoByName(name);
             var item = new FrameItem { Name = info?.title ?? name ?? "?", Quantity = Math.Max(1, quantity) };
+            if (!craftPart && LineKits.IsKit(n)) item.Name = LineKits.Title(n, item.Name);
+            if (!craftPart && Halves.IsHalf(n)) item.Name = KSP.Localization.Localizer.Format("#LOC_Homestead_Half_Title", item.Name);
             ConfigNode frame = null, inventory = null, changer = null;
             foreach (var m in n.GetNodes("MODULE"))
             {
@@ -128,7 +130,8 @@ namespace Homestead.Construction
                 int i = 0;
                 changer.TryGetValue(Homestead_RecipeOptionController.SelectedRecipeField, ref i);
                 i = Homestead_RecipeOptionController.ResolveRecipe(options, i, changer.GetValue(Homestead_RecipeOptionController.SelectedRecipeKeyField));
-                if (i < options.Count && options[i].ModuleMass > 0) return options[i].ModuleMass;
+                // 7.5: a half of a solar station taken down weighs half of it
+                if (i < options.Count && options[i].ModuleMass > 0) return options[i].ModuleMass * (Halves.IsHalf(n) ? 0.5 : 1);
             }
             double t = Num(n, "mass", prefab?.mass ?? 0);
             foreach (var r in n.GetNodes("RESOURCE"))

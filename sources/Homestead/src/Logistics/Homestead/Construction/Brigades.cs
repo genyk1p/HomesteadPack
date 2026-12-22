@@ -696,6 +696,7 @@ namespace Homestead.Construction
                 else if (needEc > 0) ecShare = m.part.RequestResource(EC, needEc) / needEc;
                 // on a distributor's power the kits by the share it gave (none — none taken)
                 double kitsAsk = fed ? needKits * ecShare : needKits;
+                if (kitsAsk > 0) Acceptance.AcceptanceRun.Touched(m.vessel);
                 if (kitsAsk > 0) kitsShare = m.part.RequestResource(Kits, kitsAsk) / needKits;
                 else if (needKits > 0) kitsShare = 0;
             }
@@ -838,6 +839,13 @@ namespace Homestead.Construction
             double kn = Prefab(partName)?.liftKN ?? 0;
             return kn > 0 && !double.IsInfinity(kn) ? kn : 0;
         }
+
+        /// <summary>How many brigades are connected to node body:biome (in the editor — those of the last save). The colonies
+        /// window says it on the depot's line: the lines of <see cref="DepotLines"/> hold the cranes too.</summary>
+        internal static int CountAt(string body, string biome) =>
+            ConstructionScenario.IsLoaded
+                ? ConstructionScenario.AllBrigades.Count(r => r.Body == body && r.Biome == biome)
+                : SavedRecords(body, biome).Count;
 
         /// <summary>
         /// The brigades of node body:biome in the «Депо» tab of the Homestead window, under its residents, with the level of each

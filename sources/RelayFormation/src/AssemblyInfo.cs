@@ -1,1 +1,1 @@
-[assembly: KSPAssembly("RelayFormation", 0, 1, 0)]
+[assembly: KSPAssembly("RelayFormation", 0, 2, 0)]

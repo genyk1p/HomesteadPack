@@ -16,7 +16,7 @@ namespace Homestead.UI.Core
         /// two steps (an odd space more counts as none), and its wrapped part stays under the start of its text
         /// (<c>&lt;indent=3em&gt;…&lt;/indent&gt;</c>; spaces alone would move the first line only). Lines without leading spaces,
         /// blank lines and lines of spaces only stay as they are. For texts shown by TextMeshPro (the windows of Homestead,
-        /// the part info, the game's dialogs); IMGUI windows show the same text as it is, the spaces as the indent of its first line.
+        /// the part info, the game's dialogs); an IMGUI window (none of Homestead's since 0.9.18) would show the spaces as they are.
         /// </summary>
         public static string Indented(string text)
         {

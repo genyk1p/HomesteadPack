@@ -16,6 +16,19 @@ namespace Homestead
         /// <summary>RESIDENT nodes of the save that did not read: saved back as they were, never dropped.</summary>
         readonly List<ConfigNode> _unreadResidents = new List<ConfigNode>();
 
+        readonly Dictionary<string, int> _needs = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        /// <summary>А8: what this node holds for the kerbals of its settlement (Colonies/Settlements), steps a day by stream — a part of the
+        /// stream's Outgoing; only above 0.</summary>
+        public IReadOnlyDictionary<string, int> Needs => _needs;
+
+        /// <summary>The steps of <paramref name="stream"/> held for the settlement's kerbals; the stream itself is the caller's.</summary>
+        public void SetNeed(string stream, int steps)
+        {
+            if (steps > 0) _needs[stream] = steps;
+            else _needs.Remove(stream);
+        }
+
         public string Body { get; private set; }
         public string Biome { get; private set; }
         public bool IsEstablished { get; private set; } = false;
@@ -147,6 +160,9 @@ namespace Homestead
             if (resident != null)
                 _residents.Add(resident);
         }
+
+        /// <summary>He left the node (Colonies/Unsettling); his streams are the caller's.</summary>
+        public bool RemoveResident(Resident resident) => _residents.Remove(resident);
 
         public NegotiationResult Negotiate(IRecipe recipe)
         {
@@ -424,6 +440,17 @@ namespace Homestead
                 }
             }
 
+            // А8, optional (since 0.9.14): what the node holds for its settlement's kerbals
+            _needs.Clear();
+            foreach (ConfigNode.Value v in node.GetNode("NEEDS")?.values ?? new ConfigNode.ValueList())
+            {
+                if (int.TryParse(v.value, out int steps) && steps > 0)
+                    _needs[v.name] = steps;
+                else
+                    Debug.LogError($"[Homestead] depot {Body}:{Biome}: NEEDS {v.name} «{v.value}» not read — it stays taken in the stream, the settlement " +
+                                   "will hold it once more");
+            }
+
             _residents.Clear();
             _unreadResidents.Clear();
             foreach (var residentNode in node.GetNodes(Resident.NodeName))
@@ -494,6 +521,12 @@ namespace Homestead
                     streamNode.AddValue("Incoming", streamValue.Incoming);
                     streamNode.AddValue("Outgoing", streamValue.Outgoing);
                 }
+            }
+
+            if (_needs.Count > 0)
+            {
+                var needs = depotNode.AddNode("NEEDS");
+                foreach (var kv in _needs) needs.AddValue(kv.Key, kv.Value);
             }
 
             foreach (var resident in _residents)

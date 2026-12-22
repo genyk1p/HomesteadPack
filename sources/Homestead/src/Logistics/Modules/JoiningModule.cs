@@ -27,6 +27,8 @@ namespace Homestead
         public bool TerminalPart;
         /// <summary>The module's mass for the camp's ceiling (А2: the chosen recipe's, else the part's prefab), t.</summary>
         public double MassT;
+        /// <summary>7.5: a half of a solar station taken down (Construction/Halves) — it joins no depot.</summary>
+        public bool Half;
         /// <summary>A stored part only: the recipe key saved in its snapshot that the part no longer has (the model's list
         /// changed) — <see cref="Option"/> is the one its part would work by instead; null — as saved.</summary>
         public string ReplacedKey;
@@ -39,13 +41,17 @@ namespace Homestead
         public bool IsColonyModule => Option != null || !string.IsNullOrEmpty(OwnKey);
 
         /// <summary>«Жилой модуль (Казарма)»: the part, and the chosen recipe when there is a choice.</summary>
-        public string LongTitle => Option != null && !string.IsNullOrEmpty(Option.DisplayName) ? $"{Title} ({Option.DisplayName})" : Title;
+        public string LongTitle => Half ? KSP.Localization.Localizer.Format("#LOC_Homestead_Half_Title", WholeTitle) : WholeTitle;
+
+        string WholeTitle => Option != null && !string.IsNullOrEmpty(Option.DisplayName) ? $"{Title} ({Option.DisplayName})" : Title;
 
         /// <summary>The module of a live part.</summary>
         public static JoiningModule Of(IRecipeProvider module)
         {
             var part = (module as PartModule)?.part;
-            var option = part?.FindModuleImplementing<Homestead_RecipeOptionController>()?.SelectedOption;
+            var controller = part?.FindModuleImplementing<Homestead_RecipeOptionController>();
+            var option = controller?.SelectedOption;
+            bool half = controller != null && controller.half;
             return new JoiningModule
             {
                 Recipe = module?.HomesteadRecipe,
@@ -55,7 +61,8 @@ namespace Homestead
                 Title = part?.partInfo?.title ?? part?.name ?? module?.GetType().Name,
                 IntakeShare = part?.FindModuleImplementing<Homestead_WasteIntake>()?.Share ?? 1,
                 TerminalPart = part?.FindModuleImplementing<Homestead_PassengerTerminalModule>() != null,
-                MassT = option != null && option.ModuleMass > 0 ? option.ModuleMass : part?.partInfo?.partPrefab?.mass ?? part?.mass ?? 0,
+                MassT = (option != null && option.ModuleMass > 0 ? option.ModuleMass : part?.partInfo?.partPrefab?.mass ?? part?.mass ?? 0) * (half ? 0.5 : 1),
+                Half = half,
             };
         }
 
@@ -75,6 +82,7 @@ namespace Homestead
                 return null;
             Homestead_RecipeOption option = null;
             string replaced = null;
+            bool half = Homestead.Construction.Halves.IsHalf(part);
             var options = prefab.FindModulesImplementing<Homestead_RecipeOption>();
             if (prefab.FindModuleImplementing<Homestead_RecipeOptionController>() != null && options.Count > 0)
             {
@@ -112,12 +120,13 @@ namespace Homestead
                 Title = prefab.partInfo?.title ?? name,
                 IntakeShare = share,
                 TerminalPart = prefab.FindModuleImplementing<Homestead_PassengerTerminalModule>() != null,
-                MassT = option != null && option.ModuleMass > 0 ? option.ModuleMass : prefab.mass,
+                MassT = (option != null && option.ModuleMass > 0 ? option.ModuleMass : prefab.mass) * (half ? 0.5 : 1),
+                Half = half,
                 ReplacedKey = replaced,
             };
         }
 
-        /// <summary>Every module the part <paramref name="prefab"/> may be, one a recipe — its title, key and recipe (the plan of a base
+        /// <summary>Every module the part <paramref name="prefab"/> may be, one a recipe — its title, key, recipe and mass (the plan of a base
         /// knows the modules set before their records only by the title: Construction/BaseZones).</summary>
         public static IEnumerable<JoiningModule> VariantsOf(Part prefab)
         {
@@ -133,6 +142,7 @@ namespace Homestead
                 yield return new JoiningModule
                 {
                     Recipe = ins == null || outs == null ? null : new Recipe(ins, outs), Option = option, OwnKey = converter.RecipeKey, Title = title,
+                    MassT = option != null && option.ModuleMass > 0 ? option.ModuleMass : prefab.mass,
                 };
             }
         }

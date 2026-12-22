@@ -755,6 +755,8 @@ namespace Homestead.Routes
                 info += "; " + L("ShipNoWindow");
             else if (!string.IsNullOrEmpty(ship.WindowA) && ship.SynodicDays > 0)
                 info += "; " + L("ShipWindow", BodyTitle(ship.WindowA), BodyTitle(ship.WindowB), Days(ship.SynodicDays));
+            if (ship.HomePaysAll)
+                info += "; " + L("ShipHomePays", ship.Home);
             if (FleetMath.Fee(ship) > 0)
                 info += "; " + L("ShipFee", Fleets.Funds(FleetMath.Fee(ship)));
             // the crew on assignment with the ship (4-3б); its life support — LifeSupport of depot A

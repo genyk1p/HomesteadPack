@@ -70,6 +70,47 @@ namespace Homestead
 
         protected abstract void ConnectToDepot();
 
+        /// <summary>The player said yes to <see cref="AskVanish"/>: the next ConnectToDepot goes on (and only that one).</summary>
+        protected bool _vanishConfirmed;
+
+        /// <summary>
+        /// todo/eng-tz.md Э9д: connecting a module takes the whole ship it is on into the colony (Poof) — a ship with a workshop on board has
+        /// the button next to «Maintenance». Asked when every check has passed and the ship has more than this one part;
+        /// <paramref name="again"/> — the connection anew (everything is checked again). True — asked, the caller returns.
+        /// </summary>
+        protected bool AskVanish(System.Action again)
+        {
+            bool said = _vanishConfirmed;
+            _vanishConfirmed = false;
+            if (said || vessel.parts.Count <= 1) return false;
+            PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new MultiOptionDialog("HomesteadVanish",
+                    Localizer.Format("#LOC_Homestead_Upkeep_VanishText", vessel.vesselName, vessel.parts.Count, vessel.GetCrewCount()),
+                    Localizer.Format("#LOC_Homestead_Upkeep_VanishTitle"), HighLogic.UISkin,
+                    new DialogGUIButton(Localizer.Format("#LOC_Homestead_Upkeep_VanishYes"), () =>
+                    {
+                        // called by the dialog's button: nothing above it would catch or say a failure
+                        try
+                        {
+                            if (this == null || part == null || vessel == null || !vessel.loaded) return;
+                            _vanishConfirmed = true;
+                            again();
+                        }
+                        catch (System.Exception e)
+                        {
+                            Debug.LogError($"[Homestead] connecting {vessel?.vesselName} after the question failed: {e}");
+                            Messenger.DisplayMessage(Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain"));
+                        }
+                        finally
+                        {
+                            _vanishConfirmed = false;
+                        }
+                    }),
+                    new DialogGUIButton(Localizer.Format("#LOC_Homestead_Upkeep_VanishNo"), () => { })),
+                false, HighLogic.UISkin);
+            return true;
+        }
+
         public void ChangeRecipe(string inputResources, string outputResources)
         {
             ParseRecipe(inputResources, outputResources);

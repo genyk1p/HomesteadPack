@@ -49,6 +49,8 @@ namespace Homestead.Finance
             // a sample round trip of a cargo route breaks (8.1)
             Routes.Samples.Transferred(giver);
             Routes.Samples.Transferred(receiver);
+            // and a ship's measurement for a node (Д8, Cr2-10): what was pumped is not given back
+            Acceptance.AcceptanceRun.Transferred(giver, receiver);
         }
 
         /// <summary>One side of the transfer; a failure is logged once per side and error, and the other side still counts.</summary>

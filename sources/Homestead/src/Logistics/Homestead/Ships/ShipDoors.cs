@@ -213,7 +213,7 @@ namespace Homestead.Ships
                 if (string.IsNullOrEmpty(site)) site = sph ? "Runway" : "LaunchPad";
                 var tests = FinanceScenario.LimitTests(ship, null, sph, site);
                 tests.Add(new PreFlightTests.ExperimentalPartsAvailable(ship));
-                tests.Add(new PreFlightTests.NoControlSources(ShipConstruction.ShipManifest));
+                tests.Add(new PreFlightTests.NoControlSources(EditorCrew.Now(ship)));   // not ShipConstruction.ShipManifest: it may be old
                 tests.Add(NuclearCargo.Test(NuclearCargo.OfParts(ship.parts)));   // Д-fin-14: no money for a ship that will not fly
                 tests.Add(Construction.FrameCargo.Test(Construction.FrameCargo.OfParts(ship.parts)));   // D-9: no overloaded frame
                 if (RefitSession.Active && RefitSession.Taken)

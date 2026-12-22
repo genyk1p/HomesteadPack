@@ -60,6 +60,11 @@ namespace Homestead.Construction.Core
         public double BermCpPerT;
         /// <summary>8.5 (РД8): the reactors and the zone of each where no building with people may stand.</summary>
         public readonly Dictionary<string, ReactorZone> Zones = new Dictionary<string, ReactorZone>();
+        /// <summary>7.5: the ground of a solar station by the body; a body without a line — <see cref="OtherStation"/>, the first one's.</summary>
+        public readonly Dictionary<string, StationCells> Stations = new Dictionary<string, StationCells>();
+        public StationCells OtherStation;
+
+        public StationCells StationOn(string body) => body != null && Stations.TryGetValue(body, out var c) ? c : OtherStation;
 
         public bool IsCamp(string key) => !string.IsNullOrEmpty(key) && Keys.Contains(key);
 
@@ -71,7 +76,7 @@ namespace Homestead.Construction.Core
             batch?.Where(m => m != null && IsCamp(m.Key)).Sum(m => m.MassT) ?? 0;
 
         /// <summary>Whether a batch may deploy at once at a base that has used <paramref name="usedT"/> of the ceiling (Р6 а):
-        /// every module of a camp type and the batch within what is left. Only with the construction on (the caller asks).</summary>
+        /// every module of a camp type and the batch within what is left; a ship with a crew alone always may. Only with the construction on (the caller asks).</summary>
         public CampCheck Check(IEnumerable<CampModule> batch, double usedT)
         {
             var c = new CampCheck { CapT = CapT, UsedT = Math.Max(0, usedT) };
@@ -82,7 +87,7 @@ namespace Homestead.Construction.Core
                 if (!IsCamp(m.Key)) c.NotCamp.Add(m);
             }
             c.Verdict = c.NotCamp.Count > 0 ? CampVerdict.NotCamp
-                : c.UsedT + c.BatchT > CapT + Tolerance ? CampVerdict.OverCap
+                : c.BatchT > 0 && c.UsedT + c.BatchT > CapT + Tolerance ? CampVerdict.OverCap   // a crew alone adds nothing to a camp over the ceiling
                 : CampVerdict.Ok;
             return c;
         }

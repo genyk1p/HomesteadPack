@@ -7,8 +7,8 @@ What the changes are about: reactors, generators, beamed power and refineries wo
 reactor modes, converters and the warp drive by the physics of their fuel and energy; engines wear while they push on rails, and a burn
 under time warp ends at its maneuver node; texts; errors that stopped radiators, collectors and beams.
 
-The source of the three libraries (`Interstellar.dll`, `InterstellarFuelSwitch.dll`, `Interstellar_Redist.dll`), commit 1512b88d20:
-folder `KSP-Interstellar-Extended` of `HomesteadPack-0.9.4-source.zip`, offered beside this archive. It builds with `WarpPlugin.sln`; the references point to an installed
+The source of the three libraries (`Interstellar.dll`, `InterstellarFuelSwitch.dll`, `Interstellar_Redist.dll`), commit 477de81725:
+folder `KSP-Interstellar-Extended` of `HomesteadPack-0.10.0-source.zip`, offered beside this archive. It builds with `WarpPlugin.sln`; the references point to an installed
 KSP 1.12.5 with the mods of the pack.
 
 ## Changed

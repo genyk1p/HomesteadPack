@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Homestead.Cargo
 {
     /// <summary>
-    /// What the game's loader leaves out of a part with a plain text model, a .dae (todo/containers-tz.md, «Модели», C4: the
-    /// round cargo containers, GameData/Homestead/Models/CargoRound, written by tools/gen_containers.py): a convex collider on
+    /// What the game's loader leaves out of a part with a plain text model, a .dae (the module cargo frames,
+    /// GameData/Homestead/Models/ModuleFrame, written by tools/gen_construction.py; the other parts have .mu models): a convex collider on
     /// every mesh, a material of a KSP shader (the loader's grey "Diffuse" takes no part highlight), and an object at the
     /// part's origin holding the model, which a length variant of B9PartSwitch scales (TRANSFORM) — the model itself has its
     /// pivot at its lowest point. Done once, on the prefab while the part compiles, before the game takes the part's
@@ -91,7 +91,7 @@ namespace Homestead.Cargo
             base.OnStart(state);
             // The prefab's work, seen from a copy: the work may have been skipped without a word (a loader that no longer
             // compiles the prefab with partInfo unset, an exception half way), and then the part has no collider
-            // anywhere under «model»: a cabin's thick wall puts an object of its own between them (Radiation/HomesteadWall)
+            // anywhere under «model»: another module may put an object of its own between them (as Radiation/HomesteadWall does)
             Transform pivot = part.FindModelTransform(pivotName);
             if (pivot != null && pivot.GetComponentInChildren<Collider>(true) != null)
                 return;

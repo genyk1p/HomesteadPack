@@ -2,6 +2,8 @@ using KSP.UI.Screens;
 using System;
 using System.IO;
 using Homestead.Passengers;
+using Homestead.UI;
+using TMPro;
 using UnityEngine;
 
 namespace Homestead
@@ -9,27 +11,26 @@ namespace Homestead
     /// <summary>
     /// Passenger flights window at the space center (ECONOMY.md Б19: rewritten for the passenger routes, П31, П34; порция 5-5а):
     /// the Space Center's node drawn by <see cref="Passengers.NodeView"/> (порция 5-5б, the same as in the «Пассажиры» tab of the
-    /// Homestead window) — its terminal (F, Q, in flight), the passenger routes with an end at the Space Center (whether a flight
+    /// colonies window) — its terminal (F, Q, in flight), the passenger routes with an end at the Space Center (whether a flight
     /// can leave now; picked — the free crew kerbals of the Astronaut Complex with ticks and «Пуск») and the flights on the way to
     /// and from it. Arrivals need nothing: a flight to the Space Center lands its kerbals home in the Astronaut Complex by itself.
+    /// On the new interface since Homestead 0.9.15 (roadmap item 36, step 7): a window of the Homestead kit (HsWindow), its own
+    /// toolbar button; the view is worked out and its texts written twice a second while it is open; a failure of that is an
+    /// Ember line over what it showed before, logged once a kind.
     /// </summary>
     [KSPAddon(KSPAddon.Startup.SpaceCentre, false)]
     public class SpaceCenterFlightsWindow : MonoBehaviour
     {
-        private const string LOCK_ID = "HomesteadSpaceCenterFlightsWindow";
         private const string ICON_PATH = "GameData/Homestead/Icons/crew-transfers.png";
+        private const float Width = 640;
 
-        private readonly int _windowId = "HomesteadSpaceCenterFlightsWindow".GetHashCode();
         private ApplicationLauncherButton _button;
-        private bool _isLocked;
-        private Vector2 _scroll;
-        private bool _visible;
-        private Rect _windowRect = new Rect(240f, 120f, 640f, 560f);
+        private HsWindow _window;
+        private TextMeshProUGUI _failedLine;
         private readonly NodeView _view = new NodeView();
-        // logged once a kind, each its own: Update works the view out, OnGUI draws it
-        private string _tickFailed, _drawFailed;
-        /// <summary>The last working out failed: the window says so above what it showed before.</summary>
-        private bool _tickBroken;
+        private float _refreshedAt = -100;
+        /// <summary>The last refresh error (logged once a kind); the window failed to build (tried again at the next open).</summary>
+        private string _tickFailed;
 
         private void Start()
         {
@@ -56,12 +57,8 @@ namespace Homestead
             {
                 texture.LoadImage(File.ReadAllBytes(iconFile));
             }
-            _button = ApplicationLauncher.Instance.AddModApplication(
-                () => _visible = true,
-                () => _visible = false,
-                null, null, null, null,
-                ApplicationLauncher.AppScenes.SPACECENTER,
-                texture);
+            _button = ApplicationLauncher.Instance.AddModApplication(Open, Hide, null, null, null, null,
+                ApplicationLauncher.AppScenes.SPACECENTER, texture);
         }
 
         private void OnDestroy()
@@ -72,109 +69,104 @@ namespace Homestead
                 ApplicationLauncher.Instance.RemoveModApplication(_button);
                 _button = null;
             }
-            Unlock();
+            // the window lives on the game's lasting UI canvas: destroy it with its keeper
+            _window?.Destroy();
+            _window = null;
+        }
+
+        private void Open()
+        {
+            if (_window == null && HsCanvas.Get() == null)
+            {
+                // a moment after a scene change: the next click tries again
+                _button?.SetFalse(false);
+                return;
+            }
+            try
+            {
+                if (_window == null) Build();
+                _window.Visible = true;
+                Refresh();
+            }
+            catch (Exception e)
+            {
+                // half built: made anew at the next open
+                Debug.LogError($"[Homestead] space center flights window failed to open: {e}");
+                ScreenMessages.PostScreenMessage(Loc.T("#LOC_Homestead_UI_ActionFailedPlain"), 8f, ScreenMessageStyle.UPPER_CENTER);
+                _window?.Destroy();
+                _window = null;
+                _button?.SetFalse(false);
+            }
+        }
+
+        private void Hide()
+        {
+            if (_window != null) _window.Visible = false;
+        }
+
+        private void Build()
+        {
+            var icon = GameDatabase.Instance.GetTexture("Homestead/Icons/House", false);
+            _window = new HsWindow("ksc-flights", Loc.T("#LOC_Homestead_KscWindow_Title"), icon, Width, false);
+            _window.Closed = () =>
+            {
+                HsDropdown.Close();
+                _button?.SetFalse(false);
+            };
+            var root = HsUi.Vertical(_window.Body, "flights", 0);
+            HsUi.Layout(root, -1, -1, 1);
+            _failedLine = HsUi.Text(root.transform, Loc.T("#LOC_Homestead_UI_ActionFailedPlain"), HsStyle.SizeLabel, HsStyle.Ember);
+            HsUi.Show(_failedLine, false);
+            _view.BuildUi(root.transform);
         }
 
         private void Update()
         {
-            if (_visible)
-            {
-                // the view and a «Пуск» pressed are worked out here, out of the drawing (OnGUI runs every frame and more, and its
-                // layout and repaint must see the same controls)
-                try
-                {
-                    _view.Show(FlightGlobals.GetHomeBodyName(), "KSC");
-                    _view.Tick();
-                    _tickBroken = false;
-                    _tickFailed = null;
-                }
-                catch (Exception e)
-                {
-                    _tickBroken = true;
-                    if (_tickFailed != e.Message)
-                    {
-                        Debug.LogError($"[Homestead] space center flights window: not worked out: {e}");
-                        _tickFailed = e.Message;
-                    }
-                }
-            }
-            // Keep clicks on the window from reaching the buildings behind it
-            var mouse = Input.mousePosition;
-            var overWindow = _visible && _windowRect.Contains(new Vector2(mouse.x, Screen.height - mouse.y));
-            if (overWindow && !_isLocked)
-            {
-                InputLockManager.SetControlLock(ControlTypes.KSC_FACILITIES | ControlTypes.CAMERACONTROLS, LOCK_ID);
-                _isLocked = true;
-            }
-            else if (!overWindow)
-            {
-                Unlock();
-            }
+            if (_window == null || !_window.Visible) return;
+            if (Time.realtimeSinceStartup - _refreshedAt >= HsStyle.RefreshSeconds) Refresh();
         }
 
-        private void Unlock()
+        private void Refresh()
         {
-            if (_isLocked)
-            {
-                InputLockManager.RemoveControlLock(LOCK_ID);
-                _isLocked = false;
-            }
-        }
-
-        private void OnGUI()
-        {
-            if (!_visible)
-            {
-                return;
-            }
-            GUI.skin = HighLogic.Skin;
-            _windowRect = GUILayout.Window(_windowId, _windowRect, DrawWindow, Loc.T("#LOC_Homestead_KscWindow_Title"));
-        }
-
-        private void DrawWindow(int id)
-        {
-            GUILayout.BeginVertical();
-            // the scroll view is closed whatever happens inside: an open group would make Unity complain every frame
-            _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(480f));
+            _refreshedAt = Time.realtimeSinceStartup;
+            bool changed;
             try
             {
-                if (_tickBroken)
-                    GUILayout.Label(Loc.T("#LOC_Homestead_UI_ActionFailedPlain"));
-                _view.Draw();
-                _drawFailed = null;
+                _view.Show(FlightGlobals.GetHomeBodyName(), "KSC");
+                _view.Tick();
+                changed = _view.RefreshUi();
+                if (_failedLine.gameObject.activeSelf)
+                {
+                    HsUi.Show(_failedLine, false);
+                    changed = true;
+                }
+                _tickFailed = null;
             }
             catch (Exception e)
             {
-                // logged once a kind: OnGUI runs every frame
-                if (_drawFailed != e.Message)
+                // the window keeps what it showed, under an Ember line; KSP.log once a kind
+                if (_tickFailed != e.ToString())
                 {
-                    Debug.LogError($"[Homestead] space center flights window failed: {e}");
-                    _drawFailed = e.Message;
+                    Debug.LogError($"[Homestead] space center flights window: not worked out: {e}");
+                    _tickFailed = e.ToString();
                 }
-                GUILayout.Label(Loc.T("#LOC_Homestead_UI_ActionFailedPlain"));
+                changed = !_failedLine.gameObject.activeSelf;
+                HsUi.Show(_failedLine, true);
             }
-            finally
-            {
-                GUI.enabled = true;
-                GUILayout.EndScrollView();
-            }
+            if (changed) _window.FitHeight();
+        }
 
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button(Loc.T("#LOC_Homestead_Close"), GUILayout.Width(100f)))
-            {
-                _visible = false;
-                _button?.SetFalse(false);
-            }
-            GUILayout.EndHorizontal();
-            GUILayout.EndVertical();
-            if (Homestead.UI.HsImguiClose.Draw(_windowRect.width))
-            {
-                _visible = false;
-                _button?.SetFalse(false);
-            }
-            Homestead.UI.HsImguiHint.Draw(new Rect(0f, 0f, _windowRect.width, _windowRect.height));
-            GUI.DragWindow();
+        /// <summary>Test (MCP): open the window (as its toolbar button) and say what the view shows (NodeView.McpState); its
+        /// buttons — NodeView.McpPress, as for the colonies window's «Пассажиры» tab.</summary>
+        public static string McpShow()
+        {
+            var w = FindObjectOfType<SpaceCenterFlightsWindow>();
+            if (w == null) return "no flights window in this scene";
+            if (w._button != null) w._button.SetTrue(true);
+            else w.Open();
+            if (w._window == null || !w._window.Visible) return "not opened (see KSP.log)";
+            w.Refresh();
+            return NodeView.McpState();
         }
     }
 }

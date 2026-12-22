@@ -284,7 +284,10 @@ namespace Homestead.Ships
         /// (<see cref="FreshExperiments"/>), BatteryAging's battery is new (<see cref="FreshBattery"/>, Ф39 А); neither is
         /// counted. Returns how many nodes were reset.
         /// </summary>
-        public static int ResetPart(ConfigNode pn, double now, bool fresh)
+        /// <param name="only">Null — the whole part (above); else only its failure nodes and KSPIE's of these names (the table's of the
+        /// maintenance, Service/Core/ServiceTable: a Reliability's type, «EngineFailures», «BeamGenerator»…), no experiments and no battery:
+        /// the maintenance of a ship away from Kerbin (Э9г, Э9д).</param>
+        public static int ResetPart(ConfigNode pn, double now, bool fresh, Func<string, bool> only = null)
         {
             int n = 0;
             string nowText = fresh ? "0" : now.ToString("R", Inv);
@@ -293,6 +296,7 @@ namespace Homestead.Ships
             foreach (var m in modules)
             {
                 string name = m.GetValue("name");
+                if (only != null && !only(name == ReliabilityModule ? m.GetValue("type") ?? "" : IsBeam(name) ? "BeamGenerator" : name ?? "")) continue;
                 if (name == ReliabilityModule || name == EngineFailuresModule)
                 {
                     Set(m, "needMaintenance", "False");
@@ -328,8 +332,11 @@ namespace Homestead.Ships
                     n++;
                 }
             }
-            FreshExperiments(pn);   // not counted: the sample is not a failure node and costs nothing
-            FreshBattery(pn, now, fresh);   // not counted either: Ф39 А, the price and work of the maintenance stay as they were
+            if (only == null)
+            {
+                FreshExperiments(pn);   // not counted: the sample is not a failure node and costs nothing
+                FreshBattery(pn, now, fresh);   // not counted either: Ф39 А, the price and work of the maintenance stay as they were
+            }
             if (repairs.Count > 0)
             {
                 var rec = modules.FirstOrDefault(x => x.GetValue("name") == ModuleName);

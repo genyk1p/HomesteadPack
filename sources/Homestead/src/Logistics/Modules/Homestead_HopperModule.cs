@@ -113,7 +113,9 @@ namespace Homestead
                 return;
             }
             var otherHomesteadPartModules = vessel.FindPartModulesImplementing<Homestead_AbstractPartModule>();
-            if (otherHomesteadPartModules.Any(p => !(p is ICorporeal)))
+            // М3 (todo/econ-small-batch.md, 2026-12-16): a route's transport computer may ride with it — refuelling on the way (rule 8.1);
+            // the computer refuses its own steps while this hopper is connected.
+            if (otherHomesteadPartModules.Any(p => !(p is ICorporeal) && !(p is Homestead_TransporterModule)))
             {
                 Messenger.DisplayMessage(Messenger.INVALID_HOPPER_PART_ATTACHMENT_MESSAGE);
                 return;

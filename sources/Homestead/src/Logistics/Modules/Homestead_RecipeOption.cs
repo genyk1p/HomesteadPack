@@ -326,6 +326,11 @@ namespace Homestead
             {
                 info.AppendLine(Localizer.Format("#LOC_Homestead_RECIPE_WASTE"));
             }
+            // a word of its own about this recipe, where the texts have one (Ф25 А: the tritium of p-Li6)
+            if (!string.IsNullOrEmpty(RecipeKey) && Localizer.TryGetStringByTag("#LOC_Homestead_RECIPE_NOTE_" + RecipeKey, out string note))
+            {
+                info.AppendLine(note);
+            }
             if (ModuleMass > 0 && ModuleCost > 0)
             {
                 // numbers as in the windows (skill homestead-ui): a decimal comma in ru, thousands split by U+00A0

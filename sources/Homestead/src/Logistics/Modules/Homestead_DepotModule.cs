@@ -42,15 +42,24 @@ namespace Homestead
             else
                 harvestTypes = DEFAULT_HARVEST_TYPES;
 
-            return ResourceManager.GetResourceAbundance(
-                bodyIndex: v.mainBody.flightGlobalsIndex,
-                altitude: v.altitude,
-                latitude: v.latitude,
-                longitude: v.longitude,
+            return CalculateAbundance(v.mainBody, v.altitude, v.latitude, v.longitude, harvestTypes, config);
+        }
+
+        /// <summary>The veins under a point of dry ground, with no vessel (ФН46: the construction department on Kerbin).</summary>
+        internal static Dictionary<string, int> CalculateAbundance(CelestialBody body, double altitude, double latitude, double longitude,
+                                                                   Configuration config) =>
+            CalculateAbundance(body, altitude, latitude, longitude, DEFAULT_HARVEST_TYPES, config);
+
+        private static Dictionary<string, int> CalculateAbundance(CelestialBody body, double altitude, double latitude, double longitude,
+                                                                  HarvestTypes[] harvestTypes, Configuration config) =>
+            ResourceManager.GetResourceAbundance(
+                bodyIndex: body.flightGlobalsIndex,
+                altitude: altitude,
+                latitude: latitude,
+                longitude: longitude,
                 harvestTypes: harvestTypes,
                 config: config,
-                forHomeworld: v.mainBody.isHomeWorld);
-        }
+                forHomeworld: body.isHomeWorld);
 
         /// <summary>
         /// The place checks of a founding and of a survey (its start and its end, Surveys/BiomeSurvey): a star, no place a depot
@@ -156,6 +165,8 @@ namespace Homestead
                     return;
                 }
             }
+
+            if (AskVanish(EstablishDepot)) return;
 
             // А6: a save older than the reward marks gets them from its depots, before this founding sets its flag
             try

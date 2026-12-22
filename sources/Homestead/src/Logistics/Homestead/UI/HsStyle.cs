@@ -79,6 +79,7 @@ namespace Homestead.UI
         public static readonly Color PlanSteep = Hex(0x9A6A3A);
         public static readonly Color PlanUnknown = Hex(0x2E3F37);
         public static readonly Color PlanModule = Hex(0xEAE5D6);
+        public static readonly Color PlanField = Hex(0xA89F7E);
         public static readonly Color PlanSlab = Hex(0x9FB0A6);
         public static readonly Color PlanWork = Hex(0xB98A3A);
         public static readonly Color PlanVessel = Hex(0x5B8DB8);

@@ -181,7 +181,7 @@ namespace Homestead
         /// <summary>
         /// The routes of passenger fleets (П1: a pair's seats and its cargo are two routes): one route a pair, kept by the route of
         /// its first ship's direction, carrying no cargo (<see cref="Route.Seats"/>). Apart from <see cref="ScenarioPersister.Routes"/>
-        /// — that list is the cargo routes of the depots and of the old windows (cargo given to a route, the route monitor).
+        /// — that list is the cargo routes of the depots (cargo given to a route: the routes tab and its transfers window).
         /// </summary>
         private readonly List<Route> _seatRoutes = new List<Route>();
         /// <summary>ROUTE nodes of SEAT_ROUTES that did not read: saved back as they were.</summary>

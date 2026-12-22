@@ -7,8 +7,9 @@
 The check compares the mod's files with what this script makes, pictures by their pixels.
 
 Written (GameData/Homestead/Models/..., the icon — in GameData/Homestead/Icons):
-  Box/box.mu, box_<scheme>.png             a container 1 × 2 × 1 m: the square cargo containers (by MODEL scale), drills, depot,
-                                           terminal, pad kit and the base modules
+  Box/box.mu, box_<scheme>.png             a container 1 × 2 × 1 m: the square cargo containers (by MODEL scale) and the two hidden
+                                           modules (Bioreactor.cfg, TransportModule.cfg); the other parts' looks — Models/Craft,
+                                           drawn in the project's concepts/craft_*
   Hopper/hopper250.mu, hopper375.mu, hopper_<scheme>.png      the hoppers' tanks, 2.5 and 3.75 m
   Recorder/recorder.mu, recorder_<scheme>.png                 the route's transporter and connector
   crew-transfers.png                       the button of the crew flights window (SpaceCenterFlightsWindow.cs)
@@ -52,13 +53,9 @@ SIZES = {
 }
 SIZE_MATCH = 0.0015   # m
 
-# The paint by what the part does: (body, band). Pad kit: concrete with hazard stripes; bioreactor: light with lime bands.
+# The paint by what the part does: (body, band). Bioreactor: light with lime bands.
 LIGHT, DARK = (214, 212, 202), (66, 71, 77)
-BOX_SCHEMES = {
-    "container": ((196, 196, 190), DARK), "yellow": ((208, 158, 38), DARK), "orange": ((190, 90, 34), LIGHT),
-    "green": ((82, 126, 62), LIGHT), "blue": ((54, 98, 146), LIGHT), "gray": ((104, 109, 114), LIGHT),
-    "bio": ((184, 192, 176), (112, 160, 34)), "pad": ((156, 150, 140), "hazard"),
-}
+BOX_SCHEMES = {"container": ((196, 196, 190), DARK), "blue": ((54, 98, 146), LIGHT), "bio": ((184, 192, 176), (112, 160, 34))}
 HOPPER_SCHEMES = {"fuel": (164, 54, 38), "harvest": (214, 164, 40), "life": (82, 132, 62), "make": (196, 94, 34)}
 RECORDER_SCHEMES = {"orange": (206, 104, 34), "green": (82, 132, 62)}
 HOPPER_BODY = (178, 180, 178)
@@ -368,16 +365,6 @@ class Paint:
     def rect(self, box, fill):
         self.d.rectangle((box[0], box[1], box[2] - 1, box[3] - 1), fill=fill)
 
-    def hazard(self, box, pitch=64):
-        """Yellow and black slanting stripes."""
-        x0, y0, x1, y1 = box
-        tile = Image.new("RGB", (x1 - x0, y1 - y0), (212, 166, 36))
-        d = ImageDraw.Draw(tile)
-        hgt = y1 - y0
-        for x in range(-hgt - pitch, x1 - x0 + pitch, pitch):
-            d.polygon([(x, hgt), (x + pitch // 2, hgt), (x + pitch // 2 + hgt, 0), (x + hgt, 0)], fill=(38, 38, 38))
-        self.im.paste(tile, (x0, y0))
-
     def bolts(self, pts, r, c):
         for x, y in pts:
             self.d.ellipse((x - r, y - r, x + r, y + r), fill=shade(c, 0.55))
@@ -412,11 +399,7 @@ def box_picture(body, band) -> Image.Image:
     p.rect(BOX_SIDE.box, body)
     stripes = ((150, 262), (640, 700))            # a wide band on the upper sheet, a thin one on the lower
     for y0, y1 in stripes:
-        if band == "hazard":
-            p.hazard((0, y0, 512, y1))
-        else:
-            p.rect((0, y0, 512, y1), band)
-    dark = DARK if band == "hazard" else band
+        p.rect((0, y0, 512, y1), band)
     p.rect((300, 800, 452, 892), shade(body, 0.62))          # the plate with the seals' marks
     p.rect((306, 806, 446, 886), shade(LIGHT, 0.86))
     for i in range(4):
@@ -426,7 +409,7 @@ def box_picture(body, band) -> Image.Image:
     p.rect(BOX_CAP.box, shade(body, 0.82))
     cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
     p.d.ellipse((cx - 200, cy - 200, cx + 200, cy + 200), fill=STEEL, outline=shade(STEEL, 0.5), width=6)
-    p.d.ellipse((cx - 150, cy - 150, cx + 150, cy + 150), fill=shade(STEEL, 0.8), outline=dark, width=12)
+    p.d.ellipse((cx - 150, cy - 150, cx + 150, cy + 150), fill=shade(STEEL, 0.8), outline=band, width=12)
     for i in range(8):
         a = math.pi * i / 4 + math.pi / 8
         p.d.line((cx + 60 * math.cos(a), cy + 60 * math.sin(a), cx + 138 * math.cos(a), cy + 138 * math.sin(a)),

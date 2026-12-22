@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2 — 2026-12-22
+- A grey line one pixel wide hung under the alarm clock's left edge after its «Add alarm» panel was opened and folded (a stock
+  flaw: the game does not turn the folded panel off, only slides it behind the window). The folded panel is not drawn now.
+
+## 0.3.1 — 2026-12-14
+- Fix: the alarm clock's bottom left «×» hung in the empty space below the window. The area of its «Add alarm» panel is always on,
+  left of the window and longer than it; only what stands in the window's width counts now.
+
 ## 0.3.0 — 2026-11-27
 
 First public release (0.1.0–0.2.1 were not published; their entries are in CHANGELOG.md). What the mod does:

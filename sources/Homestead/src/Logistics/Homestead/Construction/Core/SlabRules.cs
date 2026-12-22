@@ -69,7 +69,7 @@ namespace Homestead.Construction.Core
     /// <summary>
     /// The slab (Р58, Р90): concrete = t/m³ × the foot × (the slab 0,15 m + the mean fill up to the highest point of the ground)
     /// by 25 points of the relief under the foot — a 5 × 5 grid over it, its edges and its middle (a plane slope along the long
-    /// side gives the model's slab_t: the mean fill is half the drop). The work is 0,2 CP·day a tonne (Р41), then it sets 3 days.
+    /// side gives the model's slab_t: the mean fill is half the drop). The foot lies across the slope (<see cref="Angle"/>). The work is 0,2 CP·day a tonne (Р41), then it sets 3 days.
     /// </summary>
     public static class SlabRules
     {
@@ -79,16 +79,59 @@ namespace Homestead.Construction.Core
         /// <summary>Tonnes below this count as none (sums of floats).</summary>
         public const double Eps = 1e-6;
 
-        /// <summary>The 25 points under the foot, m from its middle: east along the short side, north along the long one (the slab
-        /// lies along the meridian — решено разработчиком, 7.2).</summary>
-        public static List<(double East, double North)> Points(SlabNumbers n)
+        /// <summary>The 25 points under the foot, m from its middle, its long side turned <paramref name="angle"/> degrees from the north to
+        /// the east (<see cref="Angle"/>); 0 — along the meridian: east along the short side, north along the long one.</summary>
+        public static List<(double East, double North)> Points(SlabNumbers n, double angle = 0) => Points(n.FootShortM, n.FootLongM, angle);
+
+        /// <summary>The same under a foot of <paramref name="a"/> × <paramref name="b"/> m, <paramref name="b"/> — the side that is turned.</summary>
+        public static List<(double East, double North)> Points(double a, double b, double angle)
         {
             var list = new List<(double, double)>(Side * Side);
-            double a = n.FootShortM, b = n.FootLongM;
+            double s = Math.Sin(angle * Math.PI / 180), c = Math.Cos(angle * Math.PI / 180);
             for (int j = 0; j < Side; j++)
                 for (int i = 0; i < Side; i++)
-                    list.Add((-a / 2 + a * i / (Side - 1), -b / 2 + b * j / (Side - 1)));
+                {
+                    double across = -a / 2 + a * i / (Side - 1), along = -b / 2 + b * j / (Side - 1);
+                    list.Add((across * c + along * s, along * c - across * s));
+                }
             return list;
+        }
+
+        /// <summary>Ground flatter than this has no slope to lie across, degrees.</summary>
+        public const double FlatDeg = 0.5;
+
+        /// <summary>The points the slope under a cell is read at, m from its middle: 3 × 3 over the cell.</summary>
+        public static List<(double East, double North)> SlopePoints()
+        {
+            var list = new List<(double, double)>(9);
+            for (int j = -1; j <= 1; j++)
+                for (int i = -1; i <= 1; i++)
+                    list.Add((i * PlanGrid.CellM / 2, j * PlanGrid.CellM / 2));
+            return list;
+        }
+
+        /// <summary>
+        /// The player's answer to Д-build-8 (2026-12-12, ВЭ11: «в»): the slab lies across the slope, its long side along the contour — the
+        /// least concrete. The angle of the long side, degrees from the north to the east, [0, 180), by the mean slope (the plane nearest
+        /// to the heights of <see cref="SlopePoints"/>); ground flatter than <see cref="FlatDeg"/> — 0, along the meridian, as before
+        /// 0.9.9. NaN — a height unknown.
+        /// </summary>
+        public static double Angle(IList<(double East, double North)> points, IList<double> heights)
+        {
+            if (points == null || heights == null || points.Count != heights.Count || heights.Any(h => double.IsNaN(h) || double.IsInfinity(h))) return double.NaN;
+            // the points are symmetric round the middle: the plane's slopes east and north apart
+            double ee = points.Sum(p => p.East * p.East), nn = points.Sum(p => p.North * p.North);
+            if (!(ee > 0) || !(nn > 0)) return 0;
+            double east = 0, north = 0;
+            for (int i = 0; i < points.Count; i++)
+            {
+                east += points[i].East * heights[i] / ee;
+                north += points[i].North * heights[i] / nn;
+            }
+            if (Math.Atan(Math.Sqrt(east * east + north * north)) * 180 / Math.PI < FlatDeg) return 0;
+            double angle = Math.Atan2(-north, east) * 180 / Math.PI;   // the contour's direction (-north, east) from the north
+            angle = (angle % 180 + 180) % 180;
+            return angle > 180 - 1e-9 ? 0 : angle;
         }
 
         /// <summary>Р90: the concrete of a slab over ground of these heights (m, the points of <see cref="Points"/>), t; NaN — a height

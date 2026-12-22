@@ -89,8 +89,16 @@ namespace Homestead.Finance
 
             colonies.Begin();
             colonies.Row(L("ColAllowed"), F(o.Allowed), hint: "Fin_Col_Allowed");
-            colonies.Row(L("ColTaken"), F(o.Taken));
+            var money = s.ColonyMoney();   // В5
+            colonies.Row(L("ColTaken"), F(o.Taken), hint: "Fin_Sum_Colonies");
+            colonies.Row(L("ColLeft"), money.LeftText, hint: "Fin_Col_Left");
             if (o.Sums > 0) colonies.Row(L("ColZero", F(o.SeveranceAtZeroSums)), F(o.AllowedAtZeroSums));
+            colonies.Row(L("ColNeed"), money.NeedText, money.Short && o.Taken > 0 ? HsStyle.Ember : (Color?)null, hint: "Fin_Col_Need");
+            if (o.Taken > 0)
+            {
+                colonies.Row(L("ColMinusNoInflow"), ColonyLines.When(money.MinusNoInflow), hint: "Fin_Col_MinusNoInflow");
+                colonies.Row(L("ColMinusNow"), ColonyLines.When(money.MinusNow), money.MinusNow >= 0 ? HsStyle.Ember : (Color?)null, hint: "Fin_Col_MinusNow");
+            }
             if (o.Debt > 0)
             {
                 colonies.Row(L("ColDebt"), F(o.Debt), hint: "Fin_Col_Debt");

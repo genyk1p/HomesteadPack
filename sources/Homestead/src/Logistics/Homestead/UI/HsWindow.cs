@@ -39,6 +39,14 @@ namespace Homestead.UI
             public Image Underline;
         }
 
+        TextMeshProUGUI titleText;
+
+        /// <summary>Another title (a window that serves several places).</summary>
+        public void SetTitle(string title)
+        {
+            if (titleText != null && titleText.text != title) titleText.text = title;
+        }
+
         /// <param name="withTabs">false — a window of one page (the start window): no row of tabs.</param>
         public HsWindow(string id, string title, Texture icon, float width, bool withTabs = true)
         {
@@ -77,7 +85,7 @@ namespace Homestead.UI
                 raw.raycastTarget = false;
                 HsUi.Layout(raw, HsStyle.IconSize, HsStyle.IconSize);
             }
-            HsUi.Text(bar.transform, title, HsStyle.SizeHeader, HsStyle.Birch, true, TextAlignmentOptions.MidlineLeft, -1, false);
+            titleText = HsUi.Text(bar.transform, title, HsStyle.SizeHeader, HsStyle.Birch, true, TextAlignmentOptions.MidlineLeft, -1, false);
             HsCloseButton.Create(bar.transform, Close);
 
             // Tabs
@@ -313,8 +321,7 @@ namespace Homestead.UI
     /// <summary>
     /// The «×» at the right of a title bar: a square button with a cross drawn from a texture made here, not a glyph — a text
     /// follows the text rules, and a «×» squeezed by a button's padding was cut to nothing by the «...» of a narrow text
-    /// (Homestead 0.8.27, player's screenshot 2026-11-14: «no close cross in our windows»). The texture is also the cross of
-    /// the windows still drawn by IMGUI (HsImguiClose).
+    /// (Homestead 0.8.27, player's screenshot 2026-11-14: «no close cross in our windows»).
     /// </summary>
     public class HsCloseButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
     {

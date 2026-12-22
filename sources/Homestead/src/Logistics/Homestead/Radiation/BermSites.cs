@@ -163,7 +163,7 @@ namespace Homestead.Radiation
 
         /// <summary>The game's window of the difficulty settings is open: it writes each toggle into the game's own parameters at once, and
         /// «Отмена» puts the old ones back — a switch is read only once it is closed (its input lock, DifficultyOptionsMenu.Start).</summary>
-        static bool SettingsOpen => InputLockManager.GetControlLock("difficultyOptionsMenu") != ControlTypes.None;
+        internal static bool SettingsOpen => InputLockManager.GetControlLock("difficultyOptionsMenu") != ControlTypes.None;
 
         /// <summary>Once a second, in every scene of ConstructionScenario, before the queues: the switch turned off since the last look
         /// (<see cref="ConstructionScenario.BermsWereOn"/>, kept in the save), the camps' berms queued where a brigade is, the

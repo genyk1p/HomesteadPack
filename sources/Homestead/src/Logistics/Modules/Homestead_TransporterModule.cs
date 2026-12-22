@@ -38,7 +38,6 @@ namespace Homestead
         protected const string PAW_GROUP_NAME = "homestead-transporter";
         protected const string PAW_GROUP_DISPLAY_NAME = "#LOC_Homestead_PAW_TransporterModule_GroupDisplayName";
 
-        private readonly Homestead_GuiConfirmationDialog _confirmationDialog;
         protected List<ICargo> _cargoModules;
 
         #region KSP fields
@@ -190,7 +189,27 @@ namespace Homestead
             groupDisplayName = PAW_GROUP_DISPLAY_NAME)]
         public void CancelRouteEvent()
         {
-            _confirmationDialog.Show();
+            // a short question: the stock dialog (until Homestead 0.9.18 an IMGUI window of this module)
+            PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new MultiOptionDialog("HomesteadCancelRoute", Localizer.Format("#LOC_Homestead_TRANSPORTER_UI_CONFIRM_CANCEL_ROUTE_MESSAGE"),
+                    Localizer.Format("#LOC_Homestead_TRASNPORTER_UI_CONFIRMATION_DIALOG_WINDOW_TITLE"), HighLogic.UISkin,
+                    new DialogGUIButton(Localizer.Format("#LOC_Homestead_TRANSPORTER_UI_YES_MESSAGE"), () =>
+                    {
+                        // the part went while the question was open (staged off, vessel gone): nothing to cancel
+                        if (this == null) return;
+                        // called by the dialog's button: nothing above it would catch or say a failure
+                        try
+                        {
+                            ConfirmCancelRoute();
+                        }
+                        catch (Exception e)
+                        {
+                            Debug.LogError($"[Homestead] routes: cancelling the route of {part?.partInfo?.name} failed: {e}");
+                            Messenger.DisplayMessage(Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain"));
+                        }
+                    }),
+                    new DialogGUIButton(Localizer.Format("#LOC_Homestead_TRANSPORTER_UI_NO_MESSAGE"), () => { })),
+                false, HighLogic.UISkin);
         }
 
         [KSPAction("Score the round trip")]
@@ -212,11 +231,6 @@ namespace Homestead
         }
         #endregion
 
-        public Homestead_TransporterModule() : base()
-        {
-            _confirmationDialog = new Homestead_GuiConfirmationDialog(this);
-        }
-
         protected virtual void CacheCargoModules()
         {
             var modules = vessel?.FindPartModulesImplementing<Homestead_CargoModule>();
@@ -236,7 +250,7 @@ namespace Homestead
 
         protected virtual bool CanConnectToOrigin()
         {
-            var deployCheckResult = CanConnectToDepot();
+            var deployCheckResult = CanConnectToDepot(idleHopperRides: true);
             if (!string.IsNullOrEmpty(deployCheckResult))
             {
                 DisplayMessage(deployCheckResult);
@@ -275,7 +289,7 @@ namespace Homestead
         protected override void ConnectToDepot()
         {
             // Check for issues that would prevent deployment
-            var deployCheckResult = CanConnectToDepot();
+            var deployCheckResult = CanConnectToDepot(idleHopperRides: true);
             if (!string.IsNullOrEmpty(deployCheckResult))
             {
                 DisplayMessage(deployCheckResult);
@@ -574,7 +588,7 @@ namespace Homestead
         {
             if (IsConnectedToOrigin && Sample.Recording)
                 return ROUTE_IN_PROGRESS_MESSAGE;
-            var check = CanConnectToDepot();
+            var check = CanConnectToDepot(idleHopperRides: true);
             if (!string.IsNullOrEmpty(check))
                 return check;
 
@@ -754,8 +768,47 @@ namespace Homestead
         private string BrokenText() =>
             Localizer.Format(BrokenKey("#LOC_Homestead_ROUTE_SAMPLE_BROKEN_"), Depot(OriginBody, OriginBiome));
 
-        /// <summary>At A again: check the sample (8.1) and open the route.</summary>
-        private void ScoreSample()
+        PopupDialog _payerDialog;
+
+        /// <summary>The fuel on the way back is A's as well: what the sample took into its tanks away from depot A (8.6); none — it may be.</summary>
+        private List<string> RefuelledOnWay() => Sample.RefuelledOnWay(r => PartResourceLibrary.Instance?.GetDefinition(r)?.density ?? 0);
+
+        /// <summary>8.6 (Q3 B): the sample was flown on A's fuel alone — the player chooses who pays the route's fuel; the answer scores it.</summary>
+        private void AskPayer(CycleNumbers byLegs, CycleNumbers homePays)
+        {
+            string a = Depot(OriginBody, OriginBiome), b = Depot(DestinationBody, DestinationBiome);
+            // what the depots will really give a flight: without a window — the fuel of the mean day, which the two types may differ in
+            double there = PaidKg(0, byLegs).Sum(p => p.Value), back = PaidKg(1, byLegs).Sum(p => p.Value);
+            double whole = PaidKg(0, homePays).Concat(PaidKg(1, homePays)).Sum(p => p.Value);
+            string text = UI.HsText.Format("#LOC_Homestead_ROUTE_PAYER_TEXT", a, b, Colonies.Units.Tonnes(there), Colonies.Units.Tonnes(back),
+                Colonies.Units.Tonnes(whole), Span(byLegs.CycleDays * DaySeconds), Span(homePays.CycleDays * DaySeconds));
+            if (homePays.CycleDays > byLegs.CycleDays + 1e-6)
+                text += "\n\n" + Localizer.Format("#LOC_Homestead_ROUTE_PAYER_WINDOW");
+            if (_payerDialog != null)
+                _payerDialog.Dismiss();
+            DialogGUIButton Choice(string label, bool all) => new DialogGUIButton(label, () =>
+            {
+                _payerDialog = null;
+                try
+                {
+                    ScoreSample(all);
+                }
+                catch (Exception e)
+                {
+                    // the dialog's button: nothing above it would catch or say a failure
+                    Debug.LogError($"[Homestead] routes: {vessel?.vesselName}: scoring the sample failed: {e}");
+                    DisplayMessage(Localizer.Format("#LOC_Homestead_ROUTE_FLEET_FAILED"));
+                }
+            });
+            _payerDialog = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new MultiOptionDialog("HomesteadRoutePayer", text, Localizer.Format("#LOC_Homestead_ROUTE_PAYER_TITLE"), HighLogic.UISkin, 460,
+                    Choice(Localizer.Format("#LOC_Homestead_ROUTE_PAYER_LEGS"), false), Choice(Localizer.Format("#LOC_Homestead_ROUTE_PAYER_HOME", a), true),
+                    new DialogGUIButton(Localizer.Format("#LOC_Homestead_ROUTE_PAYER_CANCEL"), () => _payerDialog = null)), false, HighLogic.UISkin);
+        }
+
+        /// <summary>At A again: check the sample (8.1) and open the route. <paramref name="homePaysAll"/> — the player's answer who pays the
+        /// fuel (<see cref="AskPayer"/>); null — not asked yet: asked when there is a choice, else by legs.</summary>
+        private void ScoreSample(bool? homePaysAll = null)
         {
             // The ship leaves for its route through a save and the Space Center (Routes.Fleets.Leave): only the vessel the player
             // flies, and only when the game lets him leave for the Space Center (not moving over the ground, not in an atmosphere…).
@@ -765,7 +818,7 @@ namespace Homestead
                 DisplayMessage(Localizer.Format("#LOC_Homestead_ROUTE_FLEET_NOT_NOW"));
                 return;
             }
-            var check = CanConnectToDepot();
+            var check = CanConnectToDepot(idleHopperRides: true);
             if (string.IsNullOrEmpty(check))
                 check = SurveyFileRefusal();   // п. 8.8: the ship leaves the game for its fleet
             if (!string.IsNullOrEmpty(check))
@@ -825,9 +878,23 @@ namespace Homestead
                 return;
             }
             double now = Planetarium.GetUniversalTime();
-            if (!Cycle(now, payload, out var cycle))
+            var refuelled = RefuelledOnWay();
+            if (homePaysAll == true && refuelled.Count > 0)
+            {
+                // the tanks were filled while the question stood (it cannot be at A: that is not «on the way»)
+                DisplayMessage(Localizer.Format("#LOC_Homestead_ROUTE_PAYER_REFUELLED", string.Join(", ", refuelled.Select(Fleets.Title))));
+                return;
+            }
+            bool ask = homePaysAll == null && refuelled.Count == 0;
+            CycleNumbers homePays = default(CycleNumbers);
+            if (!Cycle(now, payload, homePaysAll == true, out var cycle) || ask && !Cycle(now, payload, true, out homePays))
             {
                 DisplayMessage(Localizer.Format("#LOC_Homestead_ROUTE_FLEET_NO_NUMBERS"));
+                return;
+            }
+            if (ask)
+            {
+                AskPayer(cycle, homePays);
                 return;
             }
             var registry = _registry as ScenarioPersister;
@@ -838,9 +905,11 @@ namespace Homestead
                 return;
             }
             var ship = MakeShip(now, payload, cycle);
+            ship.HomePaysAll = homePaysAll == true;
             string scored = $"{OriginBody}:{OriginBiome} -> {DestinationBody}:{DestinationBiome}: " +
                       $"out {(Sample.ArriveUT - Sample.StartUT) / DaySeconds:F3} d, back {(now - Sample.ArriveUT) / DaySeconds:F3} d, " +
-                      $"burned out [{Burned(0)}], back [{Burned(1)}], filled out [{Units(Sample.Filled[0])}], back [{Units(Sample.Filled[1])}], " +
+                      $"burned out [{Burned(0)}], back [{Burned(1)}], filled out [{Units(Sample.Filled[0])}], back [{Units(Sample.Filled[1])}]" +
+                      $"{(refuelled.Count > 0 ? ", on the way " + string.Join(" ", refuelled) : "")}, paid {(ship.HomePaysAll ? "all by A" : "by legs")}, " +
                       $"Δv {Sample.DeltaV[0]:F0} + {Sample.DeltaV[1]:F0} m/s, class {Sample.Class}, dry share {Sample.DryShare(_dry):P1}, " +
                       $"crew {Sample.Crew}, bodies {string.Join(", ", Sample.Bodies)}, takeoffs {Sample.Takeoffs}, launch fee {Sample.LaunchFee:F0}" +
                       (Sample.FeesUntracked ? " (not tracked all the way: finance module off)" : "") +
@@ -888,7 +957,7 @@ namespace Homestead
             string summary;
             try
             {
-                summary = Summary(now, payload, cycle);
+                summary = Summary(now, payload, cycle) + "\n\n" + PayerText(ship.HomePaysAll, refuelled);
                 kept = KeepSample();
                 ResetRoute();
                 var snapshot = Fleets.Snapshot(vessel, ship.Crew > 0);
@@ -1131,31 +1200,52 @@ namespace Homestead
                     ship.ArcBehind[leg] = cycle.Legs[leg].ArcBehind;
                     ship.ArcAhead[leg] = cycle.Legs[leg].ArcAhead;
                 }
-            var lib = PartResourceLibrary.Instance;
             for (int leg = 0; leg < 2; leg++)
             {
                 ship.DeltaV[leg] = Sample.DeltaV[leg];
-                // «без окон» (Б4): every leg pays the fuel of the mean day, not of the sample's own day
-                double ratio = cycle.NoWindow ? cycle.Legs[leg].FuelRatio : 1;
-                if (double.IsNaN(ratio) || double.IsInfinity(ratio) || ratio <= 0)
-                {
-                    // not reached: NoWindowLeg.Enough needs a finite ratio above 0
-                    Debug.LogError($"[Homestead] routes: {vessel.vesselName}: leg {leg} «без окон» with a fuel ratio {ratio} — paid as the sample");
-                    ratio = 1;
-                }
-                ship.FuelRatio[leg] = ratio;
-                foreach (var p in Sample.Burned[leg])
-                {
-                    double density = lib?.GetDefinition(p.Key)?.density ?? 0;
-                    if (Samples.InModel(p.Key) && density > 0 && p.Value > 0 && !double.IsInfinity(p.Value))
-                        ship.FuelKg[leg][p.Key] = p.Value * density * 1000 * ratio;
-                }
+                ship.FuelRatio[leg] = FuelRatio(leg, cycle);
+                foreach (var p in PaidKg(leg, cycle))
+                    ship.FuelKg[leg][p.Key] = p.Value;
             }
             if (!Pax.Any)
                 foreach (var m in vessel.FindPartModulesImplementing<Homestead_CargoModule>())
                     if (m != null && m.VerifyRoute(RouteId))
                         ship.Containers.Add(new FleetContainer { Part = m.part?.partInfo?.name ?? "?", Kg = m.EffectivePayload });
             return ship;
+        }
+
+        /// <summary>Who pays the route's fuel (8.6), for the window after scoring; by legs without a choice — why.</summary>
+        private string PayerText(bool homePaysAll, List<string> refuelled)
+        {
+            string a = Depot(OriginBody, OriginBiome), b = Depot(DestinationBody, DestinationBiome);
+            return homePaysAll ? Localizer.Format("#LOC_Homestead_ROUTE_PAYER_SUMMARY_HOME", a)
+                : Localizer.Format("#LOC_Homestead_ROUTE_PAYER_SUMMARY_LEGS", a, b)
+                  + (refuelled.Count > 0 ? " " + Localizer.Format("#LOC_Homestead_ROUTE_PAYER_SUMMARY_WHY", string.Join(", ", refuelled.Select(Fleets.Title))) : "");
+        }
+
+        /// <summary>«Без окон» (Б4): every leg pays the fuel of the mean day, not of the sample's own day — how many times as much.</summary>
+        private double FuelRatio(int leg, CycleNumbers cycle)
+        {
+            double ratio = cycle.NoWindow ? cycle.Legs[leg].FuelRatio : 1;
+            if (!double.IsNaN(ratio) && !double.IsInfinity(ratio) && ratio > 0)
+                return ratio;
+            // not reached: NoWindowLeg.Enough needs a finite ratio above 0
+            Debug.LogError($"[Homestead] routes: {vessel.vesselName}: leg {leg} «без окон» with a fuel ratio {ratio} — paid as the sample");
+            return 1;
+        }
+
+        /// <summary>What a depot pays for a leg of every flight, kg by resource: what the sample burned that the model has a step for.</summary>
+        private List<KeyValuePair<string, double>> PaidKg(int leg, CycleNumbers cycle)
+        {
+            double ratio = FuelRatio(leg, cycle);
+            var paid = new List<KeyValuePair<string, double>>();
+            foreach (var p in Sample.Burned[leg])
+            {
+                double density = PartResourceLibrary.Instance?.GetDefinition(p.Key)?.density ?? 0;
+                if (Samples.InModel(p.Key) && density > 0 && p.Value > 0 && !double.IsInfinity(p.Value))
+                    paid.Add(new KeyValuePair<string, double>(p.Key, p.Value * density * 1000 * ratio));
+            }
+            return paid;
         }
 
         /// <summary>The fleet the ship joined: ships, intensity, what it carries now (a passenger fleet — seats a month).</summary>
@@ -1194,7 +1284,7 @@ namespace Homestead
                 case SampleRefusal.EcPropellant:
                     return Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_EC_PROPELLANT", Title(Sample.EcPropellant));
                 case SampleRefusal.PropellantNotInModel:
-                    return Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_NOT_IN_MODEL", string.Join(", ", notInModel.Select(Title)));
+                    return Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_NOT_IN_MODEL", string.Join(", ", notInModel.Select(Fleets.Title)));
             }
             return refusal.ToString();
         }
@@ -1420,6 +1510,9 @@ namespace Homestead
                     Sample.FeesUntracked = true;
                 Samples.ReadTanks(vessel, _tanks);
                 Sample.Tanks(_tanks);
+                // 8.6: filled on the way, or still (again) at depot A
+                if (Sample.RoseNow.Count > 0 && (vessel.mainBody.name != OriginBody || GetVesselBiome() != OriginBiome))
+                    Sample.RoseAway();
 
                 double thrust = vessel.packed ? FeedRails() : FeedEngines();
                 double mass = vessel.totalMass;
@@ -1636,12 +1729,15 @@ namespace Homestead
             public string NoWindowWhy;
             /// <summary>«Без окон»: both legs have the reserve — no rounding up to windows, fuel of the mean day.</summary>
             public bool NoWindow;
+            /// <summary>Counted for a route flown on A's fuel alone (8.6).</summary>
+            public bool OneFilling;
         }
 
         /// <summary>The ship's cycle in the route by its sample (8.3–8.4; RouteCycle): flight + service of its class, a launch
         /// window between the bodies of A and B, what it carries a day, its spare parts. The fleet runs on it (FleetShip). False —
-        /// no numbers of routes (Economy/Routes.cfg, its error is in KSP.log): the ship cannot join a fleet.</summary>
-        private bool Cycle(double now, IRoutePayload payload, out CycleNumbers c)
+        /// no numbers of routes (Economy/Routes.cfg, its error is in KSP.log): the ship cannot join a fleet.
+        /// <paramref name="homePaysAll"/> — the route is flown on A's fuel alone (8.6): «без окон» only if one filling lasts both legs.</summary>
+        private bool Cycle(double now, IRoutePayload payload, bool homePaysAll, out CycleNumbers c)
         {
             c = default(CycleNumbers);
             var rules = RouteNumbers.Rules;
@@ -1673,8 +1769,8 @@ namespace Homestead
                 if (a?.orbit != null && b?.orbit != null)
                 {
                     synodicDays = RouteCycle.Synodic(a.orbit.period, b.orbit.period) / day;
-                    legs = NoWindowLegs(now, a, b, dryT, containersT, out why);
-                    noWindow = legs != null && legs[0].Enough && legs[1].Enough;
+                    legs = NoWindowLegs(now, a, b, dryT, containersT, homePaysAll, out why);
+                    noWindow = legs != null && (homePaysAll ? NoWindow.BothOnOneFilling(legs[0], legs[1]) : legs[0].Enough && legs[1].Enough);
                 }
             }
             double cycleDays = RouteCycle.CycleDays(flightDays, serviceDays, noWindow ? null : synodicDays);
@@ -1705,7 +1801,7 @@ namespace Homestead
             {
                 DryT = dryT, CargoT = cargoT, FlightDays = flightDays, ServiceDays = serviceDays, CycleDays = cycleDays, PerDayT = perDayT,
                 SparesKg = sparesKg, Window = synodicDays == null ? null : pair, SynodicDays = noWindow ? null : synodicDays,
-                Legs = legs, NoWindowWhy = why, NoWindow = noWindow,
+                Legs = legs, NoWindowWhy = why, NoWindow = noWindow, OneFilling = homePaysAll,
             };
             return true;
         }
@@ -1737,6 +1833,8 @@ namespace Homestead
                 }
             else if (c.Window != null && c.NoWindowWhy != null)
                 sb.Append("\n").Append(Item("  " + Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_SUMMARY_NOWINDOW_NOT_JUDGED")));
+            if (c.OneFilling && !c.NoWindow && c.Legs != null && c.Legs[0].Enough && c.Legs[1].Enough)
+                sb.Append("\n").Append(Item("  " + Localizer.Format("#LOC_Homestead_ROUTE_PAYER_WINDOW")));
             if (!seats)   // a passenger ship carries no cargo
                 sb.Append("\n").Append(Item(Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_SUMMARY_PER_DAY", Colonies.Units.Tonnes(c.PerDayT * 1000))));
             sb.Append("\n").Append(Item(Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_SUMMARY_SPARES", Colonies.Units.Tonnes(c.SparesKg))));
@@ -1748,9 +1846,10 @@ namespace Homestead
         /// (connection to connection): the window pair <paramref name="a"/> (A's side) and <paramref name="b"/> go round one body;
         /// the ends go down to the depots (a moon's depot through its planet, a surface depot with its ascent or landing).
         /// The ship's Δv: full tanks of the propellants its engines drew, its dry mass without containers and their payload as
-        /// cargo (8.4: «полные баки, полный груз»). Null — cannot be judged (<paramref name="why"/>): the route keeps its window.
+        /// cargo (8.4: «полные баки, полный груз»). With <paramref name="homePaysAll"/> the tanks last both legs: the days a leg may leave on
+        /// (П35) are those left by what the other leg burned. Null — cannot be judged (<paramref name="why"/>): the route keeps its window.
         /// </summary>
-        private NoWindowLeg[] NoWindowLegs(double now, CelestialBody a, CelestialBody b, double dryT, double cargoT, out string why)
+        private NoWindowLeg[] NoWindowLegs(double now, CelestialBody a, CelestialBody b, double dryT, double cargoT, bool homePaysAll, out string why)
         {
             why = null;
             try
@@ -1801,7 +1900,8 @@ namespace Homestead
                         try
                         {
                             NoWindow.OpenArc(parent.gravParameter, from.orbit.semiMajorAxis, to.orbit.semiMajorAxis, t1 - t0, phase,
-                                leg == 0 ? endA : endB, leg == 0 ? endB : endA, rules, l.K, l.ShipDv, out l.ArcBehind, out l.ArcAhead);
+                                leg == 0 ? endA : endB, leg == 0 ? endB : endA, rules, l.K,
+                                homePaysAll ? l.ShipDv - Sample.DeltaV[1 - leg] : l.ShipDv, out l.ArcBehind, out l.ArcAhead);
                         }
                         catch (Exception e)
                         {
@@ -1943,10 +2043,6 @@ namespace Homestead
         {
             base.GetLocalizedTextValues();
 
-            if (Localizer.TryGetStringByTag("#LOC_Homestead_TRASNPORTER_UI_CONFIRMATION_DIALOG_WINDOW_TITLE", out string confirmationDialogTitle))
-            {
-                _confirmationDialog.Title = confirmationDialogTitle;
-            }
             if (Localizer.TryGetStringByTag("#LOC_Homestead_TRANSPORTER_INSUFFICIENT_PAYLOAD_MESSAGE", out string payloadMessage))
             {
                 INSUFFICIENT_PAYLOAD_MESSAGE = payloadMessage;
@@ -2110,11 +2206,6 @@ namespace Homestead
                     Debug.LogError($"[Homestead] routes: transfers between vessels will not break samples: {e}");
                 }
             }
-        }
-
-        void OnGUI()
-        {
-            _confirmationDialog.Draw();
         }
 
         protected virtual void ResetRoute()

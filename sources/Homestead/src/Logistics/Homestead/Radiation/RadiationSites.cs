@@ -156,25 +156,37 @@ namespace Homestead.Radiation
         /// <summary>
         /// Once a scene (the first frame after the scenarios loaded): bases and anchored nodes without a level, or counted without
         /// Kerbalism's radiation, get it now (И3: «старая база — один раз при первой загрузке сцены с телами и Kerbalism»). A place
-        /// that has a level is never counted again.
+        /// that has a level is never counted again; only a belt place of an older version gets once its share of the time inside the
+        /// belt (<see cref="NoShare"/>).
         /// </summary>
         public static void CatchUp(IRegistryCollection registry)
         {
             if (FlightGlobals.Bodies == null || FlightGlobals.Bodies.Count == 0)
                 return;
             bool available = KerbalismRadiation.Available(out _);
-            int counted = 0, failed = 0;
+            int counted = 0, failed = 0, shares = 0, sharesFailed = 0;
             foreach (var site in BasesScenario.Catalog.Bases)
             {
-                if (site.Radiation != null && (site.Radiation.Ok || !available))
+                string place = "base " + site.Body + ":" + site.Name;
+                bool share = available && NoShare(site.Radiation);
+                if (share && _mismatch.Contains(place))
+                    continue;
+                if (site.Radiation != null && (site.Radiation.Ok || !available) && !share)
                     continue;
                 var body = FlightGlobals.GetBodyByName(site.Body);
                 if (body == null)
                 {
-                    SkipOnce("base " + site.Body + ":" + site.Name);
+                    SkipOnce(place);
                     continue;
                 }
                 double altitude = body.TerrainAltitude(site.Latitude, site.Longitude, true);
+                if (share)
+                {
+                    if (TakeShare(site.Radiation, ForSurface(body, site.Latitude, site.Longitude, altitude, Samples), place))
+                        shares++;
+                    else sharesFailed++;
+                    continue;
+                }
                 site.Radiation = ForSurface(body, site.Latitude, site.Longitude, altitude, Samples);
                 if (site.Radiation?.Ok == true) counted++; else failed++;
                 Debug.Log($"[Homestead] radiation: base {site.Body}:{site.Name} (before levels) — {site.Radiation?.ToString() ?? "not counted"}");
@@ -182,12 +194,23 @@ namespace Homestead.Radiation
             if (registry != null)
                 foreach (var depot in registry.GetDepots().OfType<Depot>())
                 {
-                    if (depot.AnchorRadius <= 0 || (depot.Radiation != null && (depot.Radiation.Ok || !available)))
+                    string place = "node " + depot.Body + ":" + depot.Biome;
+                    bool share = available && NoShare(depot.Radiation);
+                    if (share && _mismatch.Contains(place))
+                        continue;
+                    if (depot.AnchorRadius <= 0 || (depot.Radiation != null && (depot.Radiation.Ok || !available) && !share))
                         continue;
                     var body = FlightGlobals.GetBodyByName(depot.Body);
                     if (body == null)
                     {
-                        SkipOnce("node " + depot.Body + ":" + depot.Biome);
+                        SkipOnce(place);
+                        continue;
+                    }
+                    if (share)
+                    {
+                        if (TakeShare(depot.Radiation, ForNode(body, depot.AnchorRadius), place))
+                            shares++;
+                        else sharesFailed++;
                         continue;
                     }
                     OnAnchored(depot, body);
@@ -196,9 +219,39 @@ namespace Homestead.Radiation
             if (counted > 0 || failed > 0)
                 Debug.Log($"[Homestead] radiation: {counted} place(s) of the save counted, {failed} not (bases and anchored nodes without a level; " +
                           "those not counted are tried again at the next scene)");
+            if (shares > 0 || sharesFailed > 0)
+                Debug.Log($"[Homestead] radiation: {shares} belt place(s) of an older version got the share of the time inside the belt (their levels stay), " +
+                          $"{sharesFailed} not (tried again at the next scene, unless counted again they are not the kept level)");
+        }
+
+        /// <summary>A belt place of an older version (before 0.9.21): its share of the time inside the belt was not kept (the brigade's
+        /// window needs it, SiteRadiation.AllInBelt) — counted once more; the level itself is never counted again.</summary>
+        static bool NoShare(SiteRadiation r) => r != null && r.Ok && r.Class == RadClass.Belt && double.IsNaN(r.BeltShare);
+
+        /// <summary>Takes only the share of <paramref name="again"/> (the same place counted once more); false — not counted (logged by
+        /// the count; tried again at the next scene), or the count is not the kept one any more (another class, belts off by more than
+        /// 5 %: Kerbalism's belts changed since — the share would not fit the kept belts; the share stays unknown, the window gives
+        /// one number, not tried again this session).</summary>
+        static bool TakeShare(SiteRadiation kept, SiteRadiation again, string place)
+        {
+            if (_mismatch.Contains(place) || again == null || !again.Ok || double.IsNaN(again.BeltShare))
+                return false;
+            if (again.Class != kept.Class || Math.Abs(again.Belt / kept.Belt - 1) > 0.05)
+            {
+                _mismatch.Add(place);
+                Debug.LogWarning(string.Format(Inv, "[Homestead] radiation: {0} — counted again it is not the kept level (now {1}, kept {2}): " +
+                                 "its share of the time inside the belt stays unknown, the brigade's window gives one number", place, again, kept));
+                return false;
+            }
+            kept.BeltShare = again.BeltShare;
+            Debug.Log(string.Format(Inv, "[Homestead] radiation: {0} — share of the time inside the belt {1:F3} (counted again: belts {2:G4} rad/h, kept {3:G4})",
+                                    place, again.BeltShare, again.Belt, kept.Belt));
+            return true;
         }
 
         static readonly HashSet<string> _skipped = new HashSet<string>();
+        /// <summary>Places whose count again did not match the kept level (TakeShare): not counted again this session.</summary>
+        static readonly HashSet<string> _mismatch = new HashSet<string>();
 
         static void SkipOnce(string place)
         {

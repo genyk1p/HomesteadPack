@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq;
 using Homestead.Bases.Core;
 using UnityEngine;
 using Homestead;
@@ -37,6 +38,28 @@ namespace Homestead.Bases
         [GameParameters.CustomParameterUI("#LOC_Homestead_Set_ThickWalls", toolTip = "#LOC_Homestead_Set_ThickWalls_Tip", autoPersistance = true)]
         public bool ThickWalls = true;
 
+        /// <summary>А8: «Ступени потребностей посёлка», on by default (Colonies/Settlements). Off — a colony grows by beds and life support
+        /// alone, as before 0.9.14.</summary>
+        [GameParameters.CustomParameterUI("#LOC_Homestead_Set_SettlementNeeds", toolTip = "#LOC_Homestead_Set_SettlementNeeds_Tip", autoPersistance = true)]
+        public bool SettlementNeeds = true;
+
+        /// <summary>«Разведка жил», on by default: the tab «Разведка» of the colonies window (ColonyUI/ProspectTab,
+        /// todo/homestead-scan-deposits.md) — the veins of every biome of a body as ranges by the SCANsat scan, exact after a survey.
+        /// Off — no tab; nothing else changes.</summary>
+        [GameParameters.CustomParameterUI("#LOC_Homestead_Set_Prospecting", toolTip = "#LOC_Homestead_Set_Prospecting_Tip", autoPersistance = true)]
+        public bool Prospecting = true;
+
+        /// <summary>«Приёмка кораблей», on by default (todo/accept-tz.md, ПМ19): the tab «Приёмка» of the colonies window in flight
+        /// (Homestead.Acceptance) — a real ship with a reactor or a plant joins a node by a day's measurement. Off — no tab; a
+        /// measurement going is taken back.</summary>
+        [GameParameters.CustomParameterUI("#LOC_Homestead_Set_Acceptance", toolTip = "#LOC_Homestead_Set_Acceptance_Tip", autoPersistance = true)]
+        public bool ShipAcceptance = true;
+
+        /// <summary>«Здания баз на местности», on by default (todo/base-look-tz.md): the modules on slabs are seen in flight as buildings
+        /// (Construction/SitePlanes, SiteBuildings). Off — bare slabs. Only the look.</summary>
+        [GameParameters.CustomParameterUI("#LOC_Homestead_Set_Buildings", toolTip = "#LOC_Homestead_Set_Buildings_Tip", autoPersistance = true)]
+        public bool BaseBuildings = true;
+
         private static BasesOptions Current => HighLogic.CurrentGame?.Parameters?.CustomParams<BasesOptions>();
 
         public static bool RequireScanOn => Current?.RequireScan ?? false;
@@ -44,7 +67,11 @@ namespace Homestead.Bases
 
         public static bool IsOn => Current?.BasesWithCoordinates ?? false;
         public static bool RadiationOn => Current?.Radiation ?? false;
+        public static bool SettlementNeedsOn => Current?.SettlementNeeds ?? false;
         public static bool ThickWallsOn => Current?.ThickWalls ?? true;
+        public static bool ProspectingOn => Current?.Prospecting ?? false;
+        public static bool AcceptanceOn => Current?.ShipAcceptance ?? false;
+        public static bool BuildingsOn => Current?.BaseBuildings ?? false;
         public static double Radius => Current?.BaseRadius ?? 1000;
         public static double MinRadius => 200;
         public static double MaxSlope => Current?.SiteSlope ?? 5;
@@ -57,7 +84,7 @@ namespace Homestead.Bases
         public override bool HasPresets => false;
     }
 
-    /// <summary>Keeps the bases in the save (SCENARIO BasesScenario { BASE { ... } }).</summary>
+    /// <summary>Keeps the bases and the fields of solar stations in the save (SCENARIO BasesScenario { BASE { ... } FIELD { ...; owner } }).</summary>
     [KSPScenario(ScenarioCreationOptions.AddToAllGames,
         GameScenes.SPACECENTER, GameScenes.FLIGHT, GameScenes.TRACKSTATION, GameScenes.EDITOR)]
     public class BasesScenario : ScenarioModule
@@ -69,13 +96,14 @@ namespace Homestead.Bases
         {
             Catalog.Clear();
             Homestead.Solar.SolarSites.OnSaveLoaded();   // the jobs of the old bases' objects are dropped
-            foreach (var n in node.GetNodes("BASE"))
+            foreach (var n in node.GetNodes("BASE").Concat(node.GetNodes("FIELD")))
             {
                 var site = new BaseSite
                 {
                     Body = n.GetValue("body"),
                     Biome = n.GetValue("biome"),
                     Name = n.GetValue("name"),
+                    Owner = n.name == "FIELD" ? n.GetValue("owner") : null,
                 };
                 double.TryParse(n.GetValue("lat"), NumberStyles.Float, CultureInfo.InvariantCulture, out site.Latitude);
                 double.TryParse(n.GetValue("lon"), NumberStyles.Float, CultureInfo.InvariantCulture, out site.Longitude);
@@ -94,7 +122,8 @@ namespace Homestead.Bases
                     Debug.LogError($"[Homestead] bases: the light of {site.Body}:{site.Name} not read ({string.Join(", ", solBad.ToArray())}) — counted again");
                 try
                 {
-                    Catalog.Add(site);
+                    if (n.name == "FIELD") Catalog.AddField(site);
+                    else Catalog.Add(site);
                 }
                 catch (System.Exception e)
                 {
@@ -105,9 +134,10 @@ namespace Homestead.Bases
 
         public override void OnSave(ConfigNode node)
         {
-            foreach (var site in Catalog.Bases)
+            foreach (var site in Catalog.Bases.Concat(Catalog.Fields))
             {
-                var n = node.AddNode("BASE");
+                var n = node.AddNode(site.IsField ? "FIELD" : "BASE");
+                if (site.IsField) n.AddValue("owner", site.Owner);
                 n.AddValue("body", site.Body);
                 n.AddValue("biome", site.Biome);
                 n.AddValue("name", site.Name);
@@ -151,7 +181,10 @@ namespace Homestead.Bases
                     }
             }
             if (!editor)
+            {
                 Homestead.Solar.SolarSites.Pump();
+                Homestead.Colonies.Settlements.Tick();
+            }
         }
     }
 
@@ -165,10 +198,17 @@ namespace Homestead.Bases
         /// <summary>Called from Homestead_AbstractPartModule.GetVesselBiome for landed / splashed vessels.</summary>
         public static string Resolve(Vessel vessel, string biome)
         {
-            if (!BasesOptions.IsOn || vessel?.mainBody == null || string.IsNullOrEmpty(biome))
+            if (vessel?.mainBody == null)
                 return biome;
-            var site = BasesScenario.Catalog.FindAt(vessel.mainBody.name, vessel.latitude, vessel.longitude, vessel.mainBody.Radius);
-            return site?.Name ?? biome;
+            return Resolve(vessel.mainBody, biome, vessel.latitude, vessel.longitude);
+        }
+
+        /// <summary>The same at a point of the ground.</summary>
+        public static string Resolve(CelestialBody body, string biome, double latitude, double longitude)
+        {
+            if (!BasesOptions.IsOn || body == null || string.IsNullOrEmpty(biome))
+                return biome;
+            return BasesScenario.Catalog.FindAt(body.name, latitude, longitude, body.Radius)?.Name ?? biome;
         }
 
         /// <summary>
@@ -186,30 +226,40 @@ namespace Homestead.Bases
             planned = null;
             message = null;
             tooClose = false;
-            if (!BasesOptions.IsOn || vessel?.mainBody == null || !IsOnSurface(vessel))
+            if (vessel?.mainBody == null || !IsOnSurface(vessel))
                 return biome;
-            var body = vessel.mainBody;
-            if (BasesScenario.Catalog.IsBaseName(body.name, biome))
+            return PlanFounding(vessel.mainBody, biome, vessel.latitude, vessel.longitude, out planned, out message, out tooClose);
+        }
+
+        /// <summary>The same at a point of the ground, with no vessel (ФН46: the construction department founds on Kerbin);
+        /// <paramref name="biome"/> — the point's biome, or the base's name there (<see cref="Resolve(CelestialBody, string, double, double)"/>).</summary>
+        public static string PlanFounding(CelestialBody body, string biome, double latitude, double longitude, out BaseSite planned,
+                                          out string message, out bool tooClose)
+        {
+            planned = null;
+            message = null;
+            tooClose = false;
+            if (!BasesOptions.IsOn || body == null || BasesScenario.Catalog.IsBaseName(body.name, biome))
                 return biome;
 
-            message = ScanGate.Check(body, biome, vessel.latitude, vessel.longitude);
+            message = ScanGate.Check(body, biome, latitude, longitude);
             if (message != null)
                 return null;
 
-            var radius = Terrain.BaseRadius(body, vessel.latitude, vessel.longitude);
-            planned = BasesScenario.Catalog.Plan(body.name, biome, vessel.latitude, vessel.longitude,
+            var radius = Terrain.BaseRadius(body, latitude, longitude);
+            planned = BasesScenario.Catalog.Plan(body.name, biome, latitude, longitude,
                 radius, body.Radius, out var overlapping);
             if (planned == null)
             {
-                var distance = BaseGeometry.SurfaceDistance(vessel.latitude, vessel.longitude,
+                var distance = BaseGeometry.SurfaceDistance(latitude, longitude,
                     overlapping.Latitude, overlapping.Longitude, body.Radius);
-                message = Loc.T("#LOC_Homestead_Bases_TooClose", overlapping.Name,
+                message = Loc.T(overlapping.IsField ? "#LOC_Homestead_Bases_TooCloseField" : "#LOC_Homestead_Bases_TooClose", Homestead.Solar.SolarFields.TitleOf(body.name, overlapping.Name),
                     distance.ToString("N0"), (overlapping.Radius + radius).ToString("N0"));
                 tooClose = true;
                 return null;
             }
             // 8.5 (РД8): its point not in the zone of a neighbour's reactor (as too near: a survey still writes its file)
-            message = Homestead.Construction.BaseZones.FoundingRefusal(body, vessel.latitude, vessel.longitude, radius);
+            message = Homestead.Construction.BaseZones.FoundingRefusal(body, latitude, longitude, radius);
             if (message != null)
             {
                 planned = null;
@@ -219,6 +269,8 @@ namespace Homestead.Bases
             return planned.Name;
         }
 
+        /// <summary><paramref name="founder"/> — null when no vessel founds it (the construction department, ФН46): the radiation is
+        /// counted at the ground.</summary>
         public static void Commit(BaseSite planned, Vessel founder)
         {
             if (planned == null)

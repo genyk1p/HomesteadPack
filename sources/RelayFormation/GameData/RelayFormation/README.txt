@@ -1,13 +1,20 @@
-Relay Formation 0.1.0
+Relay Formation 0.3.0
 
-Spreads the relay satellites of one body over one orbit: one period, one plane, equal gaps.
+Spreads the relay satellites of one body over one orbit: one period, one plane (or several
+planes of one orbit), equal gaps.
 - Mark the relays that form the ring and press Count: the window plans the maneuvers of each
   relay (plane turn, the formation's altitude, phasing), checks its delta-v, and writes the
-  maneuver nodes and a stock alarm before each burn.
+  maneuver nodes and an alarm before each burn.
 - Fly the burns yourself (MechJeb or by hand), then Count again: relays in place stay,
   the rest get small corrections.
+- Several planes (0.3.0): one altitude and inclination, nodes an angle apart, the places of each
+  next plane shifted. Put the relays roughly into the planes, the window brings them in.
+- A maneuver at which the relay seems to be behind a body from Kerbin is marked in its line and
+  in its alarm (only a warning; links through other relays are not counted).
 The window is in flight, in the map view and in the Tracking Station (toolbar button:
-a ring with four dots). Career: opens with the tech node Improved Unmanned.
+a ring with four dots). Career: opens with the tech node Advanced Unmanned Tech; in another
+tech tree that leaves this node empty - with any node of a probe core with a full SAS.
+Alarms go to the stock alarm clock; if another mod switched it off - to Kerbal Alarm Clock.
 Requires KSP 1.12, nothing else. Safe to add to an existing save.
 Details: https://github.com/genyk1p/RelayFormation
 
@@ -17,4 +24,4 @@ the author defined the idea and requirements, reviewed the design and tested it 
 
 Мод написан в соавторстве с Claude Code (Anthropic), модель Claude Opus 5.5.
 
-License: GPL v3 (LICENSE.txt). Author: Geny.
+License: GPL v3 (LICENSE.txt). Author: Geny. Credits: CREDITS.txt.

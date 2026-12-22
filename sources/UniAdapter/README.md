@@ -61,9 +61,8 @@ dotnet build src -c Release
 The build references the game's own assemblies; the KSP install path defaults to the Steam location, override it with the
 `KSPDIR` environment variable or `-p:KSPDIR=...`. The DLL lands in `GameData/UniAdapter/Plugins`.
 
-`tools/gen_config.py` writes the part's config and model from the author's economy model, and `Tests/` check the formulas
-against it; both need that model (not in this repository). The released config is the generated one — nothing else is needed
-to build or play.
+The part's config and model in `GameData/UniAdapter/Parts` are generated with the author's own tools, which are not in this repository.
+Nothing else is needed to build or play: the build's warning about a missing script in `tools` can be ignored.
 
 ## AI disclosure
 

@@ -364,6 +364,12 @@ namespace Homestead.Routes.Core
             behind = Math.Min(Math.PI, (i - 1) * step + half);
         }
 
+        /// <summary>8.4, a route whose fuel depot A pays alone: one filling of the tanks lasts both legs on 90 % of days — each leg has its
+        /// reserve (<see cref="NoWindowLeg.Enough"/>) and the two together are within the ship's own Δv (the smaller of the two, when the legs
+        /// flew at other exhaust speeds).</summary>
+        public static bool BothOnOneFilling(NoWindowLeg there, NoWindowLeg back) =>
+            there.Enough && back.Enough && there.K * there.P90 + back.K * back.P90 <= Math.Min(there.ShipDv, back.ShipDv);
+
         /// <summary>The ship's own Δv, m/s: full tanks of its propellants and full cargo — ve × ln(m_full ÷ m_dry) (8.4: «полные
         /// баки, полный груз»).</summary>
         public static double ShipDv(double ve, double dryT, double cargoT, double propellantT)

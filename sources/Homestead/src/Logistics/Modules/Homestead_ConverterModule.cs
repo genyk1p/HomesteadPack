@@ -22,10 +22,19 @@ namespace Homestead
         /// Checks for issues that would prevent connecting to a depot.
         /// </summary>
         /// <returns>A message if there was an error, otherwise empty string.</returns>
-        protected string CanConnectToDepot()
+        protected string CanConnectToDepot() => CanConnectToDepot(false);
+
+        /// <param name="idleHopperRides">М3 (todo/econ-small-batch.md, решение игрока 2026-12-16): a route's ship may carry a hopper —
+        /// refuelling on the way from the colony's stream (rule 8.1); only a hopper connected now stops it («disconnect it first»:
+        /// the ship leaves the game for its fleet at scoring, the hopper would keep holding the depot's stream). The other modules
+        /// join the depot themselves — any hopper aboard stops them, as before.</param>
+        protected string CanConnectToDepot(bool idleHopperRides) => PlaceRefusal(vessel, _registry, idleHopperRides);
+
+        /// <summary>The same for any vessel: a real ship taken into a node asks it too (Homestead.Acceptance, todo/accept-tz.md).</summary>
+        internal static string PlaceRefusal(Vessel vessel, IDepotRegistry registry, bool idleHopperRides = false)
         {
             var body = vessel.mainBody.name;
-            var biome = GetVesselBiome();
+            var biome = GetVesselBiome(vessel);
 
             if (biome == string.Empty)
             {
@@ -35,7 +44,7 @@ namespace Homestead
             {
                 return Messenger.INVALID_ORBIT_SITUATION_MESSAGE + Messenger.OrbitRefusal(vessel, biome);
             }
-            if (!_registry.HasEstablishedDepot(body, biome))
+            if (!registry.HasEstablishedDepot(body, biome))
             {
                 return Messenger.MISSING_DEPOT_MESSAGE;
             }
@@ -46,7 +55,12 @@ namespace Homestead
                 return Messenger.INVALID_DEPOT_PART_ATTACHMENT_MESSAGE;
             }
             var otherHopperModules = vessel.FindPartModulesImplementing<Homestead_HopperModule>();
-            if (otherHopperModules.Any())
+            if (idleHopperRides)
+            {
+                if (otherHopperModules.Any(h => h.IsConnectedToDepot))
+                    return Localizer.Format("#LOC_Homestead_ROUTE_HOPPER_CONNECTED");
+            }
+            else if (otherHopperModules.Any())
             {
                 return Messenger.INVALID_HOPPER_PART_ATTACHMENT_MESSAGE;
             }
@@ -59,7 +73,9 @@ namespace Homestead
         /// its end). Refused, not asked (решено разработчиком: the connection already asks about the recipe and the waste) —
         /// transmit it first. Null — none aboard.
         /// </summary>
-        protected string SurveyFileRefusal()
+        protected string SurveyFileRefusal() => SurveyFileRefusal(vessel);
+
+        internal static string SurveyFileRefusal(Vessel vessel)
         {
             var files = Homestead.Surveys.SurveyScience.FilesOnBoard(vessel);
             return files.Count == 0 ? null
@@ -115,7 +131,7 @@ namespace Homestead
         /// (todo/trials-tz.md Т4; the option's key or the part's own, Т2); another body of a recipe with Bodies; or settings
         /// errors (logged): no factor for the body, the output of its vein (or every output) below one
         /// step there (OutputFactors.LostMainOutput), the part's recipe unreadable. ConnectToDepot joins
-        /// with it; the VAB planner shows it (Homestead_PlanningMonitor); «развернуть как лагерь» asks it of a stored part
+        /// with it; the VAB planner shows it (ColonyUI.PlannerTab); «развернуть как лагерь» asks it of a stored part
         /// (Construction/CampDeploy) — so all give the same numbers.
         /// A solar station (этап 5, Д1–Д5) gives the power of its place: the light kept for the depot <paramref name="biome"/> (its
         /// base's or its own, Solar/SolarSites) — a copy with Power = the station's kW there, rounded down; no light kept yet, or
@@ -132,6 +148,12 @@ namespace Homestead
         {
             refusal = null;
             factor = 1;
+            if (module.Half)
+            {
+                // 7.5: a half of a solar station taken down joins no depot and gives nothing (Construction/Halves)
+                refusal = Localizer.Format("#LOC_Homestead_Half_NotWhole", module.Title);
+                return null;
+            }
             var recipe = module.Recipe;
             var option = module.Option;
             if (recipe == null)
@@ -245,7 +267,8 @@ namespace Homestead
             bool homeSurface = Colonies.Places.IsHomeSurface(vessel);
             foreach (var changer in vessel.FindPartModulesImplementing<Homestead_RecipeOptionController>())
             {
-                var why = OptionRefusal(changer.SelectedOption, vessel.mainBody.name, homeSurface, place, onePerBiome);
+                var why = changer.half ? Localizer.Format("#LOC_Homestead_Half_NotWhole", changer.part.partInfo?.title)
+                    : OptionRefusal(changer.SelectedOption, vessel.mainBody.name, homeSurface, place, onePerBiome);
                 if (why != null)
                 {
                     DisplayMessage(why);
@@ -318,6 +341,13 @@ namespace Homestead
             if (residents == null)
             {
                 DisplayMessage(captureError);
+                return;
+            }
+            // ФН54: the service term left; В3, В4: their wages are a lasting obligation of the colonies
+            var wages = Colonies.Unsettling.TermRefusal(residents) ?? Finance.FinanceScenario.SettleRefusal(residents);
+            if (wages != null)
+            {
+                DisplayMessage(wages);
                 return;
             }
 
@@ -422,6 +452,25 @@ namespace Homestead
             foreach (var flow in wastePlan.Origin())
                 recipes.Add(new Recipe(flow.In, flow.Out));
 
+            // what the node lacks is said before the question, not after its «yes»
+            var lacking = Waste.WasteSites.Missing(depot, recipes);
+            if (lacking.Count > 0)
+            {
+                ShowMissing(lacking);
+                return;
+            }
+            // А8: the crew is the settlement's growth — its needs with them
+            var growth = Colonies.Settlements.GrowthRefusal(depot as Depot, residents.Count, recipes, Colonies.Settlements.HousingOf(records));
+            if (growth != null)
+            {
+                DisplayMessage(growth);
+                return;
+            }
+            if (AskVanish(() =>
+                {
+                    _wasteChoice = wasteChoice;
+                    ConnectToDepot();
+                })) return;
             var result = depot.Negotiate(recipes);
 
             if (result is FailedNegotiationResult)

@@ -5,7 +5,7 @@
     <LangVersion>8.0</LangVersion>
     <AssemblyName>WindowCloseButtons</AssemblyName>
     <RootNamespace>WindowCloseButtons</RootNamespace>
-    <Version>0.3.0</Version>
+    <Version>0.3.2</Version>
     <Product>WindowCloseButtons</Product>
     <Description>Close buttons at the top right and bottom left corners of the stock app windows (messages, resources, alarms, action groups, contracts...) and of the Kerbalism vessel monitor.</Description>
     <Copyright>Copyright (c) 2026 Geny, MIT</Copyright>

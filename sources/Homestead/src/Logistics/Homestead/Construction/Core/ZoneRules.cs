@@ -11,7 +11,7 @@ namespace Homestead.Construction.Core
     {
         /// <summary>No building with people nearer than this to the reactor's core, m.</summary>
         public double RadiusM;
-        /// <summary>The cells of its radiators' field: it lies round the core inside the base (the cells themselves come with 7.5).</summary>
+        /// <summary>The cells of its radiators' field, round the core inside the base (AreaRules.Field).</summary>
         public int FieldCells;
 
         /// <summary>The field's radius round the core, m (a disc of its cells' area).</summary>
@@ -44,7 +44,7 @@ namespace Homestead.Construction.Core
         }
 
         public readonly List<Core> Cores = new List<Core>();
-        public readonly List<(double East, double North)> People = new List<(double, double)>();
+        public readonly List<(double East, double North, string Title)> People = new List<(double, double, string)>();
 
         public ZoneMap Copy()
         {
@@ -64,11 +64,19 @@ namespace Homestead.Construction.Core
         public void AddAt(double east, double north, ZoneKind kind, string title)
         {
             if (kind == null || double.IsNaN(east) || double.IsNaN(north)) return;
-            if (kind.People) People.Add((east, north));
+            if (kind.People) People.Add((east, north, title ?? ""));
             if (kind.Zone != null) Cores.Add(new Core { East = east, North = north, RadiusM = kind.Zone.RadiusM, Title = title ?? "" });
         }
 
         static double Distance(double e0, double n0, double e1, double n1) => Math.Sqrt((e0 - e1) * (e0 - e1) + (n0 - n1) * (n0 - n1));
+
+        /// <summary>The nearest building with people to a point, and how far it is, m; null — there is none. A reactor that is not on the plan
+        /// (a real ship, Acceptance) asks for <see cref="NeedsM"/> of it.</summary>
+        public (string Title, double M)? Nearest(double east, double north) =>
+            People.Select(p => ((string Title, double M)?)(p.Title, Distance(east, north, p.East, p.North))).OrderBy(p => p.Value.M).FirstOrDefault();
+
+        /// <summary>No middle of a cell with people nearer than this to the core, m: the zone and the cell's corner.</summary>
+        public static double NeedsM(ReactorZone zone) => zone.RadiusM + HalfDiagonalM;
 
         /// <summary>The reactor whose zone the cell touches (its whole cell is not out of it); null — none.</summary>
         public Core ZoneAt(GridCell c)

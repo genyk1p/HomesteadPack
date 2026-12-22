@@ -239,15 +239,17 @@ namespace Homestead.Finance
         public List<double> PaidByArticle(params string[] articles) =>
             Reports.Select(r => -r.Lines.Where(l => articles.Contains(l.Article)).Sum(l => l.Amount)).ToList();
 
-        /// <summary>The numbers of the window section «Сводка» now.</summary>
-        public Overview Summary()
+        /// <summary>The numbers of the window section «Сводка» now; <paramref name="leaves"/> — funds a month that would go off the
+        /// roster's wages and Aevumin (a crew about to settle into a node).</summary>
+        public Overview Summary(double leaves = 0)
         {
+            double wages = WagesNow(), evumin = AevuminForecast(), left = Math.Max(0, leaves - wages);   // the rest of it was Aevumin
             var i = new OverviewInput
             {
                 Now = Now(), MonthSeconds = MonthSeconds,
                 Funds = Funding.Instance?.Funds ?? 0, WolfDebt = WolfDebt, Reputation = Reputation.CurrentRep,
                 NextPaydayNumber = NextPaydayNumber,   // ДН14: the next payday's income, the end of the grace
-                Upkeep = UpkeepTotalNow(), Wages = WagesNow(), Evumin = AevuminForecast(), WolfRate = WolfRate(),
+                Upkeep = UpkeepTotalNow(), Wages = Math.Max(0, wages - leaves), Evumin = Math.Max(0, evumin - left), WolfRate = WolfRate(),
                 RepInflow = RepInflow, FeesPaid = PaidByArticle("launch_fee"), OtherPaid = PaidByArticle("bonus"),
                 Launches = Launches,
             };

@@ -135,6 +135,11 @@ namespace WindowCloseButtons
                 try { PlaceBottom(root, cross); }
                 catch (Exception e) { Once(key + "/place", $"{key}: placing the bottom left close button failed — {e}"); }
             }
+            if (frame is AlarmClockUIFrame alarm)
+            {
+                try { FoldedAlarmPane.Attach(alarm); }
+                catch (Exception e) { Once(key + "/pane", $"{key}: hiding the folded «Add alarm» panel failed — {e}"); }
+            }
             if (!top && !bottom) return;
             if (Decorated.Add(key))
                 Log.Info($"close buttons added: {key} (frame {root.rect.width:F0} x {root.rect.height:F0})");
@@ -143,7 +148,8 @@ namespace WindowCloseButtons
         /// <summary>
         /// The bottom left «×» at the bottom of what is seen of the window, on every scan (windows grow and shrink): the frame's
         /// own rectangle may end above it — the action groups' frame is 48 high, its body hangs below it — so the lowest of the
-        /// frame's direct children counts. If a control of the window (a button, a toggle; not a row of a scrolled list, those
+        /// frame's direct children counts, of those that stand in the frame's width: the alarm clock keeps the area of its «Add
+        /// alarm» panel always on, wholly left of the window and longer than it. If a control of the window (a button, a toggle; not a row of a scrolled list, those
         /// move) is in that corner — the messages' «delete all» — the «×» stands just left of the window's bottom corner instead:
         /// not under it — in the Space Center and the editor the toolbar is a row at the bottom and the windows stand on it, so
         /// under the window are its buttons; left of a window it is empty with the toolbar at the bottom and at the right.
@@ -156,6 +162,7 @@ namespace WindowCloseButtons
             {
                 if (!(root.GetChild(i) is RectTransform child) || !child.gameObject.activeSelf || child == cross || child.name == ButtonName)
                     continue;
+                if (Beside(root, child)) continue;
                 bottom = Mathf.Min(bottom, LocalRect(root, child).yMin);
             }
             var inside = new Rect(r.xMin + Margin, bottom + Margin, Size, Size);
@@ -165,7 +172,15 @@ namespace WindowCloseButtons
                 cross.anchoredPosition = pos;
         }
 
-        /// <summary>Whether a control of the window (a Selectable not in a scrolled list, not a «×» of ours) overlaps
+        /// <summary>Whether the frame's direct child <paramref name="child"/> stands wholly beside the window (an edge may touch).</summary>
+        static bool Beside(RectTransform root, RectTransform child)
+        {
+            Rect r = root.rect, c = LocalRect(root, child);
+            return Mathf.Min(c.xMax, r.xMax) - Mathf.Max(c.xMin, r.xMin) <= 1;
+        }
+
+        /// <summary>Whether a control of the window (a Selectable not in a scrolled list, not a «×» of ours, not of an area beside
+        /// the window: the alarm clock's folded «Add alarm» panel lies behind the window, cut off by its area's mask) overlaps
         /// <paramref name="area"/> (the frame's local coordinates).</summary>
         static bool CoversControl(RectTransform root, Rect area)
         {
@@ -174,6 +189,9 @@ namespace WindowCloseButtons
                 if (control.name == ButtonName || control.name == BottomButtonName) continue;
                 var list = control.GetComponentInParent<ScrollRect>();
                 if (list != null && list.transform.IsChildOf(root)) continue;
+                Transform top = control.transform;
+                while (top.parent != null && top.parent != root) top = top.parent;
+                if (top.parent == root && top != control.transform && top is RectTransform part && Beside(root, part)) continue;
                 if (LocalRect(root, (RectTransform)control.transform).Overlaps(area)) return true;
             }
             return false;

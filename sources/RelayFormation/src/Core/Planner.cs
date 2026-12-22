@@ -11,6 +11,9 @@ namespace RelayFormation.Core
     /// phasing orbit of k revolutions and the burn out of it. A relay that cannot move — no engine, no fuel, no power, or not
     /// enough Δv for its plan — is an anchor: it stays, the plane, the radius and the phases are taken from it, the others
     /// stand around it. Counted again on the orbits as they are, a relay in its place gets nothing to do.
+    /// Stage 2 (several planes, Settings.Planes): the same orbit in planes whose nodes are a spacing apart; each relay goes to the
+    /// nearest plane (or the player's), every plane has its own ring of places, the ring of a plane is a phase shift ahead of the
+    /// previous one's. One plane is the formation of stage 1 exactly.
     /// </summary>
     public static class Planner
     {
@@ -40,6 +43,8 @@ namespace RelayFormation.Core
         const double Similar = 0.02;
         const double G0 = 9.80665;
         const int MaxPermute = 7;
+        /// <summary>An anchor of another plane than the first anchor's stands on its ring if it is this close to a place of it, degrees.</summary>
+        public const double AnchorPhaseTolDeg = 1;
 
         sealed class Member
         {
@@ -65,9 +70,14 @@ namespace RelayFormation.Core
             /// (true) and by the mean anomaly (mean; anchors and relays left as they are).</summary>
             public double PhaseTrue, PhaseMean;
             public double SlotPhase;
+            /// <summary>Its plane: the index and the plane's frame (one formation of one plane — the whole formation's).</summary>
+            public int Plane;
+            public Ctx C;
             public string Name => In.Name;
         }
 
+        /// <summary>The formation: its orbit and — for a plane — the frame of that plane (<see cref="Planes"/>; X to the plane's
+        /// node). Radius, period and inclination are the same in every plane.</summary>
         sealed class Ctx
         {
             public BodyInput Body;
@@ -75,6 +85,23 @@ namespace RelayFormation.Core
             public double Mu => Body.Mu;
             public double A, Inc, Lan, T, N;
             public Vec3 X, Y, Z;
+            /// <summary>Planes: their number, the angle between neighbouring nodes and the phase shift between neighbouring rings, radians.</summary>
+            public int P = 1;
+            public double Spacing, PhaseStep;
+            public Ctx[] Planes = new Ctx[0];
+            /// <summary>Nodes of the planes, radians (set before their frames: the anchors' check, the nearest plane).</summary>
+            public double[] PlaneLans = new double[0];
+            public int Index;
+
+            /// <summary>The same formation in a plane with node <paramref name="lan"/>.</summary>
+            public Ctx Plane(int index, double lan)
+            {
+                var c = (Ctx)MemberwiseClone();
+                c.Index = index;
+                c.Lan = Kepler.Wrap(lan);
+                Frame(c.Inc, c.Lan, out c.X, out c.Y, out c.Z);
+                return c;
+            }
         }
 
         public static FormationResult Plan(BodyInput body, IList<RelayInput> relays, Settings s)
@@ -116,10 +143,11 @@ namespace RelayFormation.Core
                 }
                 members.Add(m);
             }
-            res.Members = members.Count;
 
-            var c = new Ctx { Body = body, S = s };
-            for (int pass = 0; pass <= members.Count; pass++)
+            var c = new Ctx { Body = body, S = s, P = Math.Max(1, s.Planes) };
+            // Each pass either ends the count, takes a relay far from its plane out (several planes) or makes one more relay an
+            // anchor: at most two passes a relay.
+            for (int pass = 0; pass <= 2 * relays.Count + 1; pass++)
             {
                 foreach (var m in members) Reset(m);
                 if (members.Count < 2)
@@ -128,19 +156,20 @@ namespace RelayFormation.Core
                     break;
                 }
                 if (!Target(c, members, res)) break;
+                if (c.P > 1 && DropFar(c, members, limit)) continue;
                 var movable = members.Where(x => !x.Anchor).ToList();
                 // The places are chosen on the plans as they would be alone (only the hour after the count kept).
-                foreach (var m in movable) Shape(c, m, new Busy(s.Now));
-                foreach (var m in members.Where(x => x.Anchor)) AnchorPhase(c, m);
-                Assign(c, members, res);
+                foreach (var m in movable) Shape(m.C, m, new Busy(s.Now));
+                foreach (var m in members.Where(x => x.Anchor)) AnchorPhase(m.C, m);
+                if (!Assign(c, members, res)) break;
                 // Then the times, relay by relay from the one that would burn first: a burn of one relay is not put within
                 // the switch gap of a burn of another — it waits for the next pass of its point of the orbit. Its place stays,
                 // its phase shift is counted for the time it gets.
                 var busy = new Busy(s.Now);
                 foreach (var m in movable.OrderBy(FirstTime).ToList())
                 {
-                    Shape(c, m, busy);
-                    Phase(c, m, busy);
+                    Shape(m.C, m, busy);
+                    Phase(m.C, m, busy);
                     busy.Add(m.Row.Burns);
                 }
 
@@ -161,8 +190,34 @@ namespace RelayFormation.Core
                 worst.Row.AnchorReason = Mobility.Free;
                 worst.Row.DvLacking = worst.Row.DvNeed;
             }
+            res.Members = members.Count;
             Finish(c, members, res);
             return res;
+        }
+
+        /// <summary>Several planes: the relay farthest from its plane, if farther than the limit (degrees), is left out (OffPlane, like
+        /// the inclination of one plane); true — it was, the formation is counted again without it. One at a time: the grid is a
+        /// compromise of all relays, without the worst one it may fit the rest (review 2026-12-17: two groups 90° apart and three
+        /// polar planes 60° apart lost all six at once).</summary>
+        static bool DropFar(Ctx c, List<Member> members, double limit)
+        {
+            Member far = null;
+            double worst = limit;
+            foreach (var m in members.Where(x => !x.Anchor))
+            {
+                double off = Kepler.Deg(Vec3.Angle(m.In.Orbit.Normal, m.C.Z));
+                if (off > worst)
+                {
+                    worst = off;
+                    far = m;
+                }
+            }
+            if (far == null) return false;
+            far.Row.Status = RowStatus.OffPlane;
+            far.Row.Plane = far.Plane;
+            far.Row.InclinationOffDeg = worst;
+            members.Remove(far);
+            return true;
         }
 
         static void Reset(Member m)
@@ -173,6 +228,7 @@ namespace RelayFormation.Core
             m.Row.Burns.Clear();
             m.Row.DvNeed = 0;
             m.Row.Slot = -1;
+            m.Row.Plane = -1;
             m.Row.PhaseShiftDeg = 0;
             m.Row.PhasingRevolutions = 0;
         }
@@ -185,9 +241,29 @@ namespace RelayFormation.Core
             var anchors = members.Where(m => m.Anchor).OrderBy(m => m.HardAnchor ? 0 : 1).ToList();
             res.AnchorName = null;
             res.FromFixed = false;
+            res.Planes.Clear();
+            c.Spacing = Kepler.Rad(SpacingDeg(s, c.P));
+            int full = (members.Count + c.P - 1) / c.P;
+            c.PhaseStep = Kepler.Rad(s.PlanePhaseDeg ?? 180.0 / Math.Max(1, full));
             if (anchors.Count > 0)
             {
+                // the planes go through the first anchor's plane; the other anchors must stand in them
                 var a0 = anchors[0];
+                c.A = a0.In.Orbit.A;
+                c.Inc = a0.In.Orbit.Inc;
+                c.Lan = a0.In.Orbit.Lan;
+                if (c.P > 1)
+                {
+                    // The anchor stands in the plane it has in the formation counted without anchors: the planes keep their
+                    // numbers (the player's choices stay right), and a polar grid of 180° / P does not end with a plane before the
+                    // anchor's turned by 180° — the same plane flown the other way, far from every relay meant for it (review
+                    // 2026-12-17). The player's choice for an anchor itself does not count: it does not move.
+                    c.Lan = BestLan(c, members);
+                    SetLans(c, null);
+                    Nearest(c, a0.In.Orbit.Normal, out int k);
+                    c.Lan = Kepler.Wrap(a0.In.Orbit.Lan - k * c.Spacing);
+                }
+                SetLans(c, null);
                 double t0 = a0.In.Orbit.Period(c.Mu);
                 foreach (var b in anchors.Skip(1))
                 {
@@ -200,7 +276,7 @@ namespace RelayFormation.Core
                         res.Value = drift;
                         return false;
                     }
-                    double plane = Kepler.Deg(Vec3.Angle(a0.In.Orbit.Normal, b.In.Orbit.Normal));
+                    double plane = c.P == 1 ? Kepler.Deg(Vec3.Angle(a0.In.Orbit.Normal, b.In.Orbit.Normal)) : Kepler.Deg(Nearest(c, b.In.Orbit.Normal, out _));
                     if (plane > 2 * PlaneTolDeg)
                     {
                         res.Verdict = Verdict.AnchorsPlane;
@@ -210,16 +286,14 @@ namespace RelayFormation.Core
                         return false;
                     }
                 }
-                c.A = a0.In.Orbit.A;
-                c.Inc = a0.In.Orbit.Inc;
-                c.Lan = a0.In.Orbit.Lan;
                 res.AnchorName = a0.Name;
             }
-            else if (FixedFits(s.Fixed, members))
+            else if (FixedFits(c, s.Fixed, members))
             {
                 c.A = s.Fixed.A;
                 c.Inc = s.Fixed.Inc;
                 c.Lan = s.Fixed.Lan;
+                SetLans(c, s.Fixed.Lans.Count > 1 ? s.Fixed.Lans : null);
                 res.FromFixed = true;
             }
             else
@@ -227,7 +301,10 @@ namespace RelayFormation.Core
                 c.A = s.Altitude.HasValue ? c.Body.Radius + s.Altitude.Value : members.Average(m => m.In.Orbit.A);
                 c.Inc = Kepler.Rad(s.Inclination);
                 c.Lan = BestLan(c, members);
+                SetLans(c, null);
             }
+            res.PlaneSpacingDeg = Kepler.Deg(c.Spacing);
+            res.PlanePhaseDeg = Kepler.Deg(c.PhaseStep);
             res.TargetA = c.A;
             res.TargetInc = c.Inc;
             res.TargetLan = c.Lan;
@@ -247,24 +324,98 @@ namespace RelayFormation.Core
             c.T = Kepler.TwoPi / c.N;
             res.TargetPeriod = c.T;
             Frame(c.Inc, c.Lan, out c.X, out c.Y, out c.Z);
+            // the frames of the planes after the radius and the period: a plane is a copy of the formation
+            c.Planes = c.P == 1 ? new[] { c } : c.PlaneLans.Select((lan, i) => c.Plane(i, lan)).ToArray();
+            PutInPlanes(c, members, res.FromFixed ? s.Fixed : null);
             res.Verdict = Verdict.Ok;
             return true;
         }
 
-        /// <summary>The written formation is kept when it has a place for every relay of the formation now and for no other.</summary>
-        static bool FixedFits(FixedFormation f, List<Member> members) =>
-            f != null && f.A > 0 && f.Slots.Count == members.Count && members.All(m => m.In.Id != null && f.Slots.ContainsKey(m.In.Id));
+        /// <summary>The written formation is kept when it has a place for every relay of the formation now and for no other, as
+        /// many planes as now, and each relay the player put into a plane is in that plane there.</summary>
+        static bool FixedFits(Ctx c, FixedFormation f, List<Member> members) =>
+            f != null && f.A > 0 && f.Slots.Count == members.Count && members.All(m => m.In.Id != null && f.Slots.ContainsKey(m.In.Id))
+            && f.PlaneCount == c.P
+            && (c.P == 1 || members.All(m => f.PlaneOf.TryGetValue(m.In.Id, out int fp) && fp >= 0 && fp < c.P && (!Wanted(c, m, out int w) || fp == w)));
 
-        /// <summary>Node of the formation's plane at which the relays turn least in sum (each weighted by its speed).</summary>
+        /// <summary>Angle between the nodes of neighbouring planes, degrees: the field, or 180 / P for a polar formation (its
+        /// inclination within the tolerance of 90°: polar planes 180° apart are one plane) and 360 / P for others.</summary>
+        public static double SpacingDeg(Settings s, int planes)
+        {
+            if (s.PlaneSpacingDeg.HasValue) return s.PlaneSpacingDeg.Value;
+            double limit = Math.Max(Math.Abs(s.Inclination) * s.InclinationTolerancePct / 100, 1.0);
+            return (Math.Abs(s.Inclination - 90) <= limit ? 180.0 : 360.0) / Math.Max(1, planes);
+        }
+
+        /// <summary>The nodes of the planes: the written ones, or the first plane's node and the spacing.</summary>
+        static void SetLans(Ctx c, IList<double> lans)
+        {
+            c.PlaneLans = new double[c.P];
+            for (int p = 0; p < c.P; p++)
+                c.PlaneLans[p] = lans != null && lans.Count == c.P ? lans[p] : c.Lan + p * c.Spacing;
+        }
+
+        /// <summary>The plane nearest to an orbit with this normal: the angle to it, radians, and its index.</summary>
+        static double Nearest(Ctx c, Vec3 normal, out int index)
+        {
+            index = 0;
+            double best = double.MaxValue;
+            for (int p = 0; p < c.P; p++)
+            {
+                double a = Vec3.Angle(normal, NormalOf(c.Inc, c.PlaneLans[p]));
+                if (a < best)
+                {
+                    best = a;
+                    index = p;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>The plane the player chose for a relay (several planes, one of them).</summary>
+        static bool Wanted(Ctx c, Member m, out int plane)
+        {
+            plane = 0;
+            return c.P > 1 && m.In.Id != null && c.S.PlaneOf.TryGetValue(m.In.Id, out plane) && plane >= 0 && plane < c.P;
+        }
+
+        /// <summary>Each relay into its plane: an anchor — the nearest (it does not move); the others — the written formation's,
+        /// the player's, or the nearest.</summary>
+        static void PutInPlanes(Ctx c, List<Member> members, FixedFormation kept)
+        {
+            foreach (var m in members)
+            {
+                int p = 0;
+                if (c.P == 1) p = 0;
+                else if (m.Anchor) Nearest(c, m.In.Orbit.Normal, out p);
+                else if (kept != null && kept.PlaneOf.TryGetValue(m.In.Id, out int kp) && kp >= 0 && kp < c.P) p = kp;
+                else if (!Wanted(c, m, out p)) Nearest(c, m.In.Orbit.Normal, out p);
+                m.Plane = p;
+                m.C = c.Planes[p];
+                m.Row.Plane = p;
+            }
+        }
+
+        /// <summary>Node of the formation's plane (of its first plane) at which the relays turn least in sum (each weighted by its speed).</summary>
         static double BestLan(Ctx c, List<Member> members)
         {
             if (Math.Abs(Math.Sin(c.Inc)) < 1e-6) return 0;
+            // several planes: each relay to the plane it turns to least. The player's choices are not counted here: they move a
+            // relay into a plane of this grid, by the numbers the window shows (review 2026-12-17: counted here, a choice could
+            // turn the whole grid and renumber the planes instead of moving the relay).
             double Cost(double lan)
             {
-                var z = NormalOf(c.Inc, lan);
                 double sum = 0;
                 foreach (var m in members)
-                    sum += Math.Sqrt(c.Mu / m.In.Orbit.A) * 2 * Math.Sin(Vec3.Angle(m.In.Orbit.Normal, z) / 2);
+                {
+                    double least = double.MaxValue;
+                    for (int p = 0; p < c.P; p++)
+                    {
+                        var z = NormalOf(c.Inc, lan + p * c.Spacing);
+                        least = Math.Min(least, Math.Sqrt(c.Mu / m.In.Orbit.A) * 2 * Math.Sin(Vec3.Angle(m.In.Orbit.Normal, z) / 2));
+                    }
+                    sum += least;
+                }
                 return sum;
             }
             double best = 0, bestCost = double.MaxValue;
@@ -287,7 +438,13 @@ namespace RelayFormation.Core
                     best = d;
                 }
             }
-            return Kepler.Wrap(Kepler.Rad(best));
+            double lan = Kepler.Wrap(Kepler.Rad(best));
+            // A grid round the whole circle (360° / P) is the same turned by a step: only the numbers differ. The first plane is
+            // the one with its node within the first step, so the numbers do not jump between counts and passes (review 2026-12-17).
+            double step = Math.Abs(c.Spacing);
+            if (c.P > 1 && step > 0 && Math.Abs(c.P * step - Kepler.TwoPi) < 1e-9)
+                lan %= step;
+            return lan;
         }
 
         static Vec3 NormalOf(double inc, double lan) =>
@@ -589,41 +746,37 @@ namespace RelayFormation.Core
 
         static double Tol(Member m) => m.Touched ? FinePhaseDeg : PhaseTolDeg;
 
-        /// <summary>Places: equal gaps; without anchors the whole ring is turned to where it costs least (fewest relays short
-        /// of Δv, then least Δv in sum), the order along the orbit kept; with anchors the places are spread over the arcs
-        /// between them as evenly as can be and the relays given to them at least cost.</summary>
-        static void Assign(Ctx c, List<Member> members, FormationResult res)
+        /// <summary>
+        /// Places: equal gaps in each plane. Without anchors the rings of all planes are turned together — the ring of plane p the
+        /// phase shift ahead of plane p − 1's — to where it costs least (fewest relays short of Δv, then least Δv in sum), the
+        /// order along the orbit kept. With anchors: in a plane with anchors the places are spread over the arcs between them
+        /// (<see cref="AroundAnchors"/>); the first anchor's plane sets by the shift the rings of the planes without anchors; an
+        /// anchor of another plane must stand on its ring, else there is no formation (<see cref="Verdict.AnchorsPhase"/>, false).
+        /// </summary>
+        static bool Assign(Ctx c, List<Member> members, FormationResult res)
         {
-            var movable = members.Where(m => !m.Anchor).ToList();
             var anchors = members.Where(m => m.Anchor).ToList();
-            var placed = new List<double>();
-            if (movable.Count == 0)
+            var planes = Enumerable.Range(0, c.P).Select(p => members.Where(m => m.Plane == p).ToList()).ToList();
+            double phi = c.PhaseStep;
+            if (anchors.Count == members.Count)
             {
                 foreach (var a in anchors) a.SlotPhase = a.PhaseMean;
             }
             else if (res.FromFixed)
             {
                 // the written places, moved on along the orbit to the time of the count
-                foreach (var m in movable)
+                foreach (var m in members.Where(x => !x.Anchor))
                     m.SlotPhase = Kepler.Wrap(c.S.Fixed.Slots[m.In.Id] + c.N * (c.S.Now - c.S.Fixed.Epoch));
             }
             else if (anchors.Count == 0)
             {
-                var sorted = movable.OrderBy(AssignPhase).ToList();
-                int n = sorted.Count;
-                double step = Kepler.TwoPi / n;
+                var sorted = planes.Select(l => l.OrderBy(AssignPhase).ToList()).ToList();
                 (int bad, double sum) Eval(double theta0)
                 {
                     int bad = 0;
                     double sum = 0;
-                    for (int i = 0; i < n; i++)
-                    {
-                        var m = sorted[i];
-                        double d = Kepler.WrapPi(theta0 + i * step - AssignPhase(m));
-                        double cost = m.ShapeCost + EndCost(c, m, d, out bool ok);
-                        if (!ok || cost > m.In.DvHave) bad++;
-                        sum += Math.Min(cost, 1e9) + ShiftWeight * Math.Abs(Kepler.Deg(d));
-                    }
+                    for (int p = 0; p < c.P; p++)
+                        Ring(c, sorted[p], theta0 + p * phi, ref bad, ref sum);
                     return (bad, sum);
                 }
                 double best = 0;
@@ -637,101 +790,194 @@ namespace RelayFormation.Core
                         best = th;
                     }
                 }
-                double first = AssignPhase(sorted[0]);
-                // the place of the first relay on its own phase first: a ring already in its places stays as it is
-                Try(first);
+                // the place of the first relay of a plane on its own phase first: a formation already in its places stays as it is
+                for (int p = 0; p < c.P; p++)
+                    if (sorted[p].Count > 0) Try(AssignPhase(sorted[p][0]) - p * phi);
                 for (int i = 0; i < 3600; i++) Try(Kepler.Rad(i * 0.1));
                 double centre = best;
                 for (int i = -100; i <= 100; i++) Try(centre + Kepler.Rad(i * 0.001));
-                for (int i = 0; i < n; i++) sorted[i].SlotPhase = Kepler.Wrap(best + i * step);
+                for (int p = 0; p < c.P; p++)
+                {
+                    int n = sorted[p].Count;
+                    for (int i = 0; i < n; i++) sorted[p][i].SlotPhase = Kepler.Wrap(best + p * phi + i * (Kepler.TwoPi / n));
+                }
             }
             else
             {
-                var ring = anchors.OrderBy(a => a.PhaseMean).ToList();
-                foreach (var a in ring) a.SlotPhase = a.PhaseMean;
-                int na = ring.Count;
-                var arcs = new double[na];
-                for (int i = 0; i < na; i++)
-                    arcs[i] = na == 1 ? Kepler.TwoPi : Kepler.Wrap(ring[(i + 1) % na].PhaseMean - ring[i].PhaseMean);
-                var counts = new int[na];
-                for (int k = 0; k < movable.Count; k++)
+                var a0 = anchors.OrderBy(a => a.HardAnchor ? 0 : 1).First();
+                double theta = a0.PhaseMean - a0.Plane * phi;   // where the ring of plane 0 starts
+                for (int p = 0; p < c.P; p++)
                 {
-                    int bi = 0;
-                    for (int i = 1; i < na; i++)
-                        if (arcs[i] / (counts[i] + 1) > arcs[bi] / (counts[bi] + 1)) bi = i;
-                    counts[bi]++;
-                }
-                var slots = new List<double>();
-                for (int i = 0; i < na; i++)
-                    for (int q = 1; q <= counts[i]; q++)
-                        slots.Add(Kepler.Wrap(ring[i].PhaseMean + arcs[i] * q / (counts[i] + 1)));
-                int mc = movable.Count;
-                var cost = new double[mc, mc];
-                var bad = new bool[mc, mc];
-                for (int j = 0; j < mc; j++)
-                    for (int q = 0; q < mc; q++)
+                    var ms = planes[p];
+                    if (ms.Count == 0) continue;
+                    var own = ms.Where(m => m.Anchor).ToList();
+                    if (own.Count > 0)
                     {
-                        var m = movable[j];
-                        double d = Kepler.WrapPi(slots[q] - AssignPhase(m));
-                        double v = m.ShapeCost + EndCost(c, m, d, out bool ok);
-                        cost[j, q] = Math.Min(v, 1e9) + ShiftWeight * Math.Abs(Kepler.Deg(d));
-                        bad[j, q] = !ok || v > m.In.DvHave;
+                        if (p != a0.Plane)
+                        {
+                            double step = Kepler.TwoPi / ms.Count;
+                            foreach (var b in own)
+                            {
+                                double off = Kepler.WrapPi(b.PhaseMean - (theta + p * phi));
+                                double dev = off - step * Math.Round(off / step);
+                                if (Math.Abs(Kepler.Deg(dev)) > AnchorPhaseTolDeg)
+                                {
+                                    res.Verdict = Verdict.AnchorsPhase;
+                                    res.A = a0.Name;
+                                    res.B = b.Name;
+                                    res.Value = Kepler.Deg(Kepler.Wrap(b.PhaseMean - a0.PhaseMean));
+                                    return false;
+                                }
+                            }
+                        }
+                        AroundAnchors(c, ms);
                     }
-                int[] bestPerm = null;
-                (int bad, double sum) bestVal = (int.MaxValue, double.MaxValue);
-                void Consider(int[] perm)
-                {
-                    int b = 0;
-                    double sum = 0;
-                    for (int j = 0; j < mc; j++)
+                    else
                     {
-                        if (bad[j, perm[j]]) b++;
-                        sum += cost[j, perm[j]];
-                    }
-                    if (b < bestVal.bad || b == bestVal.bad && sum < bestVal.sum)
-                    {
-                        bestVal = (b, sum);
-                        bestPerm = (int[])perm.Clone();
-                    }
-                }
-                if (mc <= MaxPermute)
-                    Permute(Enumerable.Range(0, mc).ToArray(), 0, Consider);
-                else
-                {
-                    // many: the order along the orbit kept, every turn of it tried
-                    var order = Enumerable.Range(0, mc).OrderBy(j => Kepler.Wrap(AssignPhase(movable[j]) - ring[0].PhaseMean)).ToArray();
-                    var slotOrder = Enumerable.Range(0, mc).OrderBy(q => Kepler.Wrap(slots[q] - ring[0].PhaseMean)).ToArray();
-                    for (int rot = 0; rot < mc; rot++)
-                    {
-                        var perm = new int[mc];
-                        for (int i = 0; i < mc; i++) perm[order[i]] = slotOrder[(i + rot) % mc];
-                        Consider(perm);
+                        // a plane without anchors: its ring follows the first anchor's plane by the shift; the relays are given
+                        // to its places at least cost, the order along the orbit kept (every turn of it tried)
+                        var sorted = ms.OrderBy(AssignPhase).ToList();
+                        int n = sorted.Count;
+                        double step = Kepler.TwoPi / n, start = theta + p * phi, bestStart = start;
+                        (int bad, double sum) bestVal = (int.MaxValue, double.MaxValue);
+                        for (int k = 0; k < n; k++)
+                        {
+                            int bad = 0;
+                            double sum = 0;
+                            Ring(c, sorted, start + k * step, ref bad, ref sum);
+                            if (bad < bestVal.bad || bad == bestVal.bad && sum < bestVal.sum)
+                            {
+                                bestVal = (bad, sum);
+                                bestStart = start + k * step;
+                            }
+                        }
+                        for (int i = 0; i < n; i++) sorted[i].SlotPhase = Kepler.Wrap(bestStart + i * step);
                     }
                 }
-                for (int j = 0; j < mc; j++) movable[j].SlotPhase = slots[bestPerm[j]];
             }
 
-            // Gaps and place numbers along the motion, from the first anchor (or the first relay).
-            var all = members.OrderBy(m => m.SlotPhase).ToList();
-            int startIdx = 0;
-            if (anchors.Count > 0) startIdx = all.IndexOf(anchors.OrderBy(a => a.HardAnchor ? 0 : 1).First());
-            for (int i = 0; i < all.Count; i++)
-            {
-                var m = all[(startIdx + i) % all.Count];
-                m.Row.Slot = i;
-                m.Row.SlotPhaseDeg = Kepler.Deg(m.SlotPhase);
-                placed.Add(m.SlotPhase);
-            }
-            placed.Sort();
+            // Place numbers along the motion in each plane, from its first anchor (or its first relay); the gaps.
             double min = double.MaxValue, max = 0;
-            for (int i = 0; i < placed.Count; i++)
+            for (int p = 0; p < c.P; p++)
             {
-                double gap = Kepler.Deg(i + 1 < placed.Count ? placed[i + 1] - placed[i] : Kepler.TwoPi - placed[i] + placed[0]);
-                min = Math.Min(min, gap);
-                max = Math.Max(max, gap);
+                var all = planes[p].OrderBy(m => m.SlotPhase).ToList();
+                var pr = new PlaneResult { Lan = c.Planes[p].Lan, Count = all.Count };
+                res.Planes.Add(pr);
+                if (all.Count == 0) continue;
+                var first = all.Where(m => m.Anchor).OrderBy(a => a.HardAnchor ? 0 : 1).FirstOrDefault();
+                int startIdx = first != null ? all.IndexOf(first) : 0;
+                var placed = new List<double>();
+                for (int i = 0; i < all.Count; i++)
+                {
+                    var m = all[(startIdx + i) % all.Count];
+                    m.Row.Slot = i;
+                    m.Row.SlotPhaseDeg = Kepler.Deg(m.SlotPhase);
+                    placed.Add(m.SlotPhase);
+                }
+                placed.Sort();
+                if (placed.Count < 2) continue;
+                double pmin = double.MaxValue, pmax = 0;
+                for (int i = 0; i < placed.Count; i++)
+                {
+                    double gap = Kepler.Deg(i + 1 < placed.Count ? placed[i + 1] - placed[i] : Kepler.TwoPi - placed[i] + placed[0]);
+                    pmin = Math.Min(pmin, gap);
+                    pmax = Math.Max(pmax, gap);
+                }
+                pr.MinGapDeg = pmin;
+                pr.MaxGapDeg = pmax;
+                min = Math.Min(min, pmin);
+                max = Math.Max(max, pmax);
             }
-            res.MinGapDeg = placed.Count > 1 ? min : 0;
-            res.MaxGapDeg = placed.Count > 1 ? max : 0;
+            res.MinGapDeg = min < double.MaxValue ? min : 0;
+            res.MaxGapDeg = min < double.MaxValue ? max : 0;
+            return true;
+        }
+
+        /// <summary>A ring of equal places from <paramref name="theta"/> for relays sorted by phase, the i-th to the i-th place: adds
+        /// the relays short of Δv (or with no phasing that fits) and the Δv in sum with the tie-break.</summary>
+        static void Ring(Ctx c, List<Member> sorted, double theta, ref int bad, ref double sum)
+        {
+            int n = sorted.Count;
+            if (n == 0) return;
+            double step = Kepler.TwoPi / n;
+            for (int i = 0; i < n; i++)
+            {
+                var m = sorted[i];
+                double d = Kepler.WrapPi(theta + i * step - AssignPhase(m));
+                double cost = m.ShapeCost + EndCost(c, m, d, out bool ok);
+                if (!ok || cost > m.In.DvHave) bad++;
+                sum += Math.Min(cost, 1e9) + ShiftWeight * Math.Abs(Kepler.Deg(d));
+            }
+        }
+
+        /// <summary>A plane with anchors: they keep their phases; the places of the others are spread over the arcs between them
+        /// as evenly as can be and given at least cost (every order for a few relays; for many, the order along the orbit turned).</summary>
+        static void AroundAnchors(Ctx c, List<Member> ms)
+        {
+            var movable = ms.Where(m => !m.Anchor).ToList();
+            var ring = ms.Where(m => m.Anchor).OrderBy(a => a.PhaseMean).ToList();
+            foreach (var a in ring) a.SlotPhase = a.PhaseMean;
+            int mc = movable.Count;
+            if (mc == 0) return;
+            int na = ring.Count;
+            var arcs = new double[na];
+            for (int i = 0; i < na; i++)
+                arcs[i] = na == 1 ? Kepler.TwoPi : Kepler.Wrap(ring[(i + 1) % na].PhaseMean - ring[i].PhaseMean);
+            var counts = new int[na];
+            for (int k = 0; k < mc; k++)
+            {
+                int bi = 0;
+                for (int i = 1; i < na; i++)
+                    if (arcs[i] / (counts[i] + 1) > arcs[bi] / (counts[bi] + 1)) bi = i;
+                counts[bi]++;
+            }
+            var slots = new List<double>();
+            for (int i = 0; i < na; i++)
+                for (int q = 1; q <= counts[i]; q++)
+                    slots.Add(Kepler.Wrap(ring[i].PhaseMean + arcs[i] * q / (counts[i] + 1)));
+            var cost = new double[mc, mc];
+            var bad = new bool[mc, mc];
+            for (int j = 0; j < mc; j++)
+                for (int q = 0; q < mc; q++)
+                {
+                    var m = movable[j];
+                    double d = Kepler.WrapPi(slots[q] - AssignPhase(m));
+                    double v = m.ShapeCost + EndCost(c, m, d, out bool ok);
+                    cost[j, q] = Math.Min(v, 1e9) + ShiftWeight * Math.Abs(Kepler.Deg(d));
+                    bad[j, q] = !ok || v > m.In.DvHave;
+                }
+            int[] bestPerm = null;
+            (int bad, double sum) bestVal = (int.MaxValue, double.MaxValue);
+            void Consider(int[] perm)
+            {
+                int b = 0;
+                double sum = 0;
+                for (int j = 0; j < mc; j++)
+                {
+                    if (bad[j, perm[j]]) b++;
+                    sum += cost[j, perm[j]];
+                }
+                if (b < bestVal.bad || b == bestVal.bad && sum < bestVal.sum)
+                {
+                    bestVal = (b, sum);
+                    bestPerm = (int[])perm.Clone();
+                }
+            }
+            if (mc <= MaxPermute)
+                Permute(Enumerable.Range(0, mc).ToArray(), 0, Consider);
+            else
+            {
+                // many: the order along the orbit kept, every turn of it tried
+                var order = Enumerable.Range(0, mc).OrderBy(j => Kepler.Wrap(AssignPhase(movable[j]) - ring[0].PhaseMean)).ToArray();
+                var slotOrder = Enumerable.Range(0, mc).OrderBy(q => Kepler.Wrap(slots[q] - ring[0].PhaseMean)).ToArray();
+                for (int rot = 0; rot < mc; rot++)
+                {
+                    var perm = new int[mc];
+                    for (int i = 0; i < mc; i++) perm[order[i]] = slotOrder[(i + rot) % mc];
+                    Consider(perm);
+                }
+            }
+            for (int j = 0; j < mc; j++) movable[j].SlotPhase = slots[bestPerm[j]];
         }
 
         static void Permute(int[] a, int k, Action<int[]> visit)
@@ -877,12 +1123,17 @@ namespace RelayFormation.Core
                     row.Burns.Clear();
                     row.DvNeed = 0;
                     row.Slot = -1;
+                    row.Plane = -1;
                 }
             }
             res.Anchors = members.Count(m => m.Anchor);
             res.InFormation = res.Rows.Count(r => r.Status == RowStatus.InFormation);
             res.Planned = res.Rows.Count(r => r.Status == RowStatus.Planned);
-            if (!ok) return;
+            if (!ok)
+            {
+                res.Planes.Clear();
+                return;
+            }
 
             var all = members.Where(m => !m.Anchor)
                 .SelectMany(m => m.Row.Burns.Select(b => (name: m.Name, b)))

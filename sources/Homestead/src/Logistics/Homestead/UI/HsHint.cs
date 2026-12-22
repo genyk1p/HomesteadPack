@@ -20,8 +20,7 @@ namespace Homestead.UI
         /// <summary>The hint's text in the game's language; a missing key gives the key itself (the build check says so).
         /// A number of the model in a text is not written into it but put in as <c>&lt;&lt;1&gt;&gt;</c> (<see cref="Args"/>):
         /// a new model then changes the hint too. As written: a line of an item starts with two spaces (the markup of
-        /// multiline texts, Core.TextLayout) — the IMGUI windows show it so (HsImguiHint); the new windows take
-        /// <see cref="TmpText"/>.</summary>
+        /// multiline texts, Core.TextLayout); the windows (TextMeshPro) take <see cref="TmpText"/>.</summary>
         public static string Text(string id) => Localizer.Format(Key(id), Args(id));
 
         /// <summary>The hint's text for TextMeshPro: the items' leading spaces made into indents, so a wrapped line stays under
@@ -48,6 +47,10 @@ namespace Homestead.UI
                                           Number(m => Homestead.Finance.FinanceScenario.Money(m.BaseIncomeStart)) };
                 case "Ships_Queue":   // КЛВ1: t of work a part
                     return new object[] { Number(m => m.ShipWorkPerPart.ToString("0.##")) };
+                case "Milestones":   // СВ-5: the coverage a survey milestone needs, % (the colonies window's «Вехи»)
+                    return new object[] { Number(m => UI.Core.NumberFormat.Number(m.ScanMilestoneCoverage,
+                        System.Math.Abs(m.ScanMilestoneCoverage - System.Math.Round(m.ScanMilestoneCoverage)) < 1e-9 ? 0 : 1,
+                        KSP.Localization.Localizer.CurrentLanguage != null && KSP.Localization.Localizer.CurrentLanguage.StartsWith("ru"))) };
                 default:
                     return new object[0];
             }

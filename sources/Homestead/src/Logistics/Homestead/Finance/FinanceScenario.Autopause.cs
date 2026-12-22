@@ -71,11 +71,13 @@ namespace Homestead.Finance
 
             Foresee("buildings", () =>
             {
-                // The jobs whose work is not done, in order.
+                // The jobs whose work is not done, in order. With a slab on Kerbin to cast or setting (ФН43) the queue does not end by
+                // its work alone: the first job that does is foreseen, the end of the queue only when it comes.
                 var buildLefts = Buildings.Jobs.Where(j => !j.Done).Select(j => j.Left).ToList();
-                if (Autopauses.Stops(AutopauseKind.BuildingBuilt) && buildLefts.Count > 0)
-                    Take(WorkUT(Dept.Construction, buildLefts[0]));
-                if (idle && State(Dept.Construction).Sum > 0 && buildLefts.Count > 0)
+                double first = Buildings.WorkToFirst(now);
+                if (Autopauses.Stops(AutopauseKind.BuildingBuilt) && first >= 0)
+                    Take(WorkUT(Dept.Construction, first));
+                if (idle && State(Dept.Construction).Sum > 0 && buildLefts.Count > 0 && !Buildings.SlabsAhead(now))
                     Take(WorkUT(Dept.Construction, QueueForecast.Total(buildLefts)));
             });
 

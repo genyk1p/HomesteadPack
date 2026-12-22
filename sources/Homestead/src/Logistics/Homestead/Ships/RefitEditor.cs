@@ -412,7 +412,7 @@ namespace Homestead.Ships
             lines.Add(L("RefitCompare", F(price), N(newWork, 2), points > 0 ? N((queue + newWork) / points, 1) : "?", F(scrapNow),
                 N(rules.ShipWorkPerPart, 1)));
             if (r.PayNow > price - scrapNow && r.Work > newWork) lines.Add(L("RefitWorse"));
-            if (ShipConstruction.ShipManifest?.GetAllCrew(false).Any(k => k?.KerbalInventoryModule?.storedParts?.Count > 0) == true)
+            if (EditorCrew.Now(ship)?.GetAllCrew(false).Any(k => k?.KerbalInventoryModule?.storedParts?.Count > 0) == true)
                 lines.Add(L("RefitPockets"));
             if (refusal == null && r.PayNow > 0)
             {

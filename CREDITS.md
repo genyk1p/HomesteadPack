@@ -1,9 +1,9 @@
-# Credits and licenses of the Homestead pack 0.9.4
+# Credits and licenses of the Homestead pack 0.10.0
 
 The mods installed by CKAN belong to their authors, under their own licenses; none of them is inside this archive, except the changed
 files named below. They are listed at the end of this file.
 
-## Homestead 0.9.4
+## Homestead 0.9.32
 
 (c) 2026 Geny, GPL v3 (`Licenses/Homestead/GPLV3.txt`). Based on the code of Robert Palmer, (c) 2016, GPL v3: the logistics part of his
 colonization package WOLF / MKS (https://github.com/UmbraSpaceIndustries/MKS), later kept by DoktorKrogg. Not affiliated with them. The resource maps in
@@ -27,18 +27,19 @@ of all of them, as they are built here, are in the archive of sources beside thi
 - **IdleGimbalLock** 0.1.0, MIT: https://github.com/genyk1p/IdleGimbalLock
 - **KerbinNuclearBan** 0.5.2, MIT: not released on its own
 - **LauncherRating** 0.2.0, GPL v3: https://github.com/genyk1p/LauncherRating
-- **MechJebTweaks** 0.2.1, GPL v3: https://github.com/genyk1p/MechJebTweaks
+- **MagBootsClickFix** 0.1.0, MIT: not released on its own
+- **MechJebTweaks** 0.2.2, GPL v3: https://github.com/genyk1p/MechJebTweaks
 - **MonitorFilterSave** 0.3.0, MIT: not released on its own
 - **NearbyTransfer** 0.1.2, GPL v3: not released on its own
 - **NightKSCFix** 0.1.0, MIT: not released on its own
 - **PartTitleSearch** 0.1.1, MIT: https://github.com/genyk1p/PartTitleSearch
 - **PortWeld** 0.1.2, GPL v3: not released on its own
-- **RelayFormation** 0.1.0, GPL v3: https://github.com/genyk1p/RelayFormation
+- **RelayFormation** 0.3.0, GPL v3: https://github.com/genyk1p/RelayFormation
 - **ScanChecklist** 0.1.1, GPL v3: not released on its own
 - **SurveyedLanding** 0.1.1, GPL v3: not released on its own
 - **UniAdapter** 0.7.0, MIT: https://github.com/genyk1p/UniAdapter
 - **WiderPAW** 0.1.0, MIT: https://github.com/genyk1p/WiderPAW
-- **WindowCloseButtons** 0.3.0, MIT: https://github.com/genyk1p/WindowCloseButtons
+- **WindowCloseButtons** 0.3.2, MIT: https://github.com/genyk1p/WindowCloseButtons
 
 `GameData/UniAdapter/Textures/*.dds` are from Decoupler Shroud 0.9.2 (https://forum.kerbalspaceprogram.com/topic/211571-112x-decoupler-shroud-adopted-now-with-universal-storage-2-compatibility/) by nav0t, JadeOfMaar and linuxgurugamer, MIT, text beside them.
 
@@ -63,9 +64,9 @@ Both are for non-commercial use, under the licenses named; the changes are under
 
 ## Sources
 
-`HomesteadPack-0.9.4-source.zip`, offered beside this archive, holds the sources of everything built here: `Homestead` (commit 61a68b5f39),
-`KSP-Interstellar-Extended` (the fork of KSP Interstellar Extended and Interstellar Fuel Switch, commit 1512b88d20) and our small mods
-(commit 49dc5c292c). If you pass this archive on, pass the sources on with it.
+`HomesteadPack-0.10.0-source.zip`, offered beside this archive, holds the sources of everything built here: `Homestead` (commit d384c1b198),
+`KSP-Interstellar-Extended` (the fork of KSP Interstellar Extended and Interstellar Fuel Switch, commit 477de81725) and our small mods
+(commit c5a2ce01c8). If you pass this archive on, pass the sources on with it.
 
 ## Mods installed by CKAN
 
@@ -118,10 +119,10 @@ Both are for non-commercial use, under the licenses named; the changes are under
 - KSPBurst Compiler v1.7.4.11, by Unity, unknown: https://forum.kerbalspaceprogram.com/index.php?/topic/201112-*
 - KSPBurst Plugins v1.7.4.15, by dkavolis, unknown: https://forum.kerbalspaceprogram.com/index.php?/topic/201112-*
 - Mark IV Spaceplane System 3.2.1, by Nertea (Chris Adderley), restricted: https://forum.kerbalspaceprogram.com/index.php?/topic/91713-16x-mark-iv-spaceplane-system-january-21-2019/
-- MechJeb 2 2.15.4.0, by Sarbian, lamont-granquist, Anatid, r4m0n, GPL-3.0: http://forum.kerbalspaceprogram.com/index.php?/topic/154834-*
+- MechJeb 2 2.15.4.1, by Sarbian, lamont-granquist, Anatid, r4m0n, GPL-3.0: http://forum.kerbalspaceprogram.com/index.php?/topic/154834-*
 - Modular Rocket Systems (MRS) by NecroBones 1.14.1.1, by NecroBones, linuxgurugamer, CC-BY-NC-SA: https://forum.kerbalspaceprogram.com/topic/229398-112x-modular-rocket-systems-under-construction/
 - ModularFlightIntegrator 1.2.10.0, by Sarbian, MIT: https://forum.kerbalspaceprogram.com/index.php?/topic/106369-*
-- Module Manager 4.3.0, by ialdabaoth, Sarbian, Blowfish, CC-BY-SA: https://forum.kerbalspaceprogram.com/index.php?/topic/50533-*
+- Module Manager 4.4.0, by ialdabaoth, Sarbian, Blowfish, CC-BY-SA: https://forum.kerbalspaceprogram.com/index.php?/topic/50533-*
 - Near Future IVA Props 0.7.2, by post-kerbin-automation, CC-BY-NC-SA-4.0: https://forum.kerbalspaceprogram.com/index.php?/topic/166941-*
 - Patch Manager 0.0.17.8, by linuxgurugamer, CC-BY-NC-SA-4.0: https://forum.kerbalspaceprogram.com/index.php?/topic/163072-*
 - Portrait Stats 18.1.0.2, by DMagic, linuxgurugamer, MIT: http://forum.kerbalspaceprogram.com/index.php?/topic/108704-1
@@ -137,7 +138,7 @@ Both are for non-commercial use, under the licenses named; the changes are under
 - Toolbar 1.8.1.2, by blizzy78, linuxgurugamer, BSD-2-clause: https://forum.kerbalspaceprogram.com/index.php?/topic/161857-15-toolbar-continued-common-api-for-draggableresizable-buttons-toolbar/
 - Toolbar Controller 0.1.9.15, by linuxgurugamer, GPL-3.0: https://forum.kerbalspaceprogram.com/index.php?/topic/169509-141-toolbar-controller-for-modders/
 - TweakScale - Rescale Everything! v2.4.8.9, by Biotronic, pellinor, LisiasT, GPL-2.0, restricted: https://forum.kerbalspaceprogram.com/index.php?/topic/179030-141-tweakscale-under-new-management/&
-- TweakScale Companion (the "UberPaket") 2026.3.21.1, by Lisias, restricted: https://forum.kerbalspaceprogram.com/index.php?/topic/192216-*
+- TweakScale Companion (the "UberPaket") 2026.3.21.4, by Lisias, restricted: https://forum.kerbalspaceprogram.com/index.php?/topic/192216-*
 - TweakScale Redistributable v2.4.8.9, by Biotronic, pellinor, LisiasT, WTFPL: https://forum.kerbalspaceprogram.com/index.php?/topic/179030-141-tweakscale-under-new-management/&
 - USI Tools v112.0.1, by RoverDude, restricted: https://github.com/UmbraSpaceIndustries/USITools
 - Waterfall Core 0.11.0, by Chris Adderley (Nertea), CC-BY-NC-SA-4.0: https://forum.kerbalspaceprogram.com/index.php?/topic/196309-wip-waterfall-a-framework-for-continuous-mesh-driven-engine-effects-dec-19/

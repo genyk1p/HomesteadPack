@@ -130,6 +130,8 @@ namespace Homestead.Construction.Core
         public bool Locked;
         /// <summary>All its resources, t: a part without a record goes whole with them (ТК10).</summary>
         public double ResourcesT;
+        /// <summary>7.5: how much of its recipe's module it is — a half of a solar station taken down, 0.5: its piece is of the half.</summary>
+        public double Share = 1;
         /// <summary>The stack it is in (StoredPart.quantity): each one is its own piece (ПК7).</summary>
         public int Quantity = 1;
         public readonly List<PieceItem> Items = new List<PieceItem>();
@@ -196,7 +198,10 @@ namespace Homestead.Construction.Core
             string recipe = null;
             bool noRecord = false;
             if (item.RecipeKey != null && table.TryRecipe(item.Name, item.RecipeKey, out t))
+            {
                 recipe = item.RecipeKey;
+                t *= item.Share;
+            }
             else if (table.TryPart(item.Name, out var rule, out _))
                 t = PartPiece(true, rule, item.DryT, item.LockedT, table.PanelT, item.Locked);
             else

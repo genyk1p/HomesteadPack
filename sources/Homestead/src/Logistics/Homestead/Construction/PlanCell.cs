@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Homestead.Construction
@@ -8,7 +9,7 @@ namespace Homestead.Construction
     /// ConstructionScenario: a slab and when it has set, a module set there by a brigade. A slab stays when its module goes (Р41: «плита под
     /// разобранным модулем остаётся») and a later module on it needs none. A node with no plan (bases with coordinates off) keeps its
     /// slabs without a cell (<see cref="HasCell"/> false): a later module of that node takes any free one.
-    /// In the save: CELL { id; body; biome; [x; y]; slab = t; cured = UT; module = title; ut }.
+    /// In the save: CELL { id; body; biome; [x; y]; slab = t; cured = UT; [angle]; [field = x,y …]; module = title; ut }.
     /// </summary>
     public sealed class PlanCell
     {
@@ -22,6 +23,12 @@ namespace Homestead.Construction
         public double SlabT;
         /// <summary>UT the slab has set (Р41: 3 days after its work); -1 — no slab.</summary>
         public double CuredUT = -1;
+        /// <summary>The slab's long side, degrees from the north to the east (SlabRules.Angle); 0 — along the meridian (every slab before
+        /// 0.9.9).</summary>
+        public double Angle;
+        /// <summary>The other cells the module holds (7.5: a reactor's radiators, a solar station's panels — AreaRules); none — a module of
+        /// one cell, or one set before 0.9.9.</summary>
+        public List<Core.GridCell> Field = new List<Core.GridCell>();
         /// <summary>The module standing there, as the player sees it; "" — none.</summary>
         public string Module = "";
         /// <summary>UT the module stood up; -1 — none.</summary>
@@ -46,6 +53,8 @@ namespace Homestead.Construction
             }
             n.AddValue("slab", SlabT.ToString("R", CultureInfo.InvariantCulture));
             n.AddValue("cured", CuredUT.ToString("R", CultureInfo.InvariantCulture));
+            if (Angle != 0) n.AddValue("angle", Angle.ToString("R", CultureInfo.InvariantCulture));
+            if (Field.Count > 0) n.AddValue("field", Core.AreaRules.Text(Field));
             n.AddValue("module", Module ?? "");
             n.AddValue("ut", ModuleUT.ToString("R", CultureInfo.InvariantCulture));
         }
@@ -65,6 +74,8 @@ namespace Homestead.Construction
             else if (!Number(n, "slab", out c.SlabT) || c.SlabT < 0) error = $"slab «{n.GetValue("slab")}»";
             else if (!Number(n, "cured", out c.CuredUT)) error = $"cured «{n.GetValue("cured")}»";
             else if (!Number(n, "ut", out c.ModuleUT)) error = $"ut «{n.GetValue("ut")}»";
+            else if (n.HasValue("angle") && !Number(n, "angle", out c.Angle)) error = $"angle «{n.GetValue("angle")}»";
+            else if (!Core.AreaRules.TryParse(n.GetValue("field"), out c.Field)) error = $"field «{n.GetValue("field")}»";
             else if (c.SlabT <= 0 && string.IsNullOrEmpty(c.Module)) error = "neither a slab nor a module";
             else if (!hasX && c.SlabT <= 0) error = "a module without a cell";
             c.HasCell = hasX;

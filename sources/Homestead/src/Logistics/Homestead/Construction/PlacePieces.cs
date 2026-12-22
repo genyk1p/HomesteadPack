@@ -101,7 +101,8 @@ namespace Homestead.Construction
             }
             // А2: a module of a colony weighs its recipe; any other part — its snapshot's mass, which holds what its inventory stores
             // (ModuleInventoryPart.GetModuleMass: each item's mass and resources × its stack)
-            item.DryT = option != null && option.ModuleMass > 0 ? option.ModuleMass
+            if (Halves.IsHalf(part)) item.Share = 0.5;
+            item.DryT = option != null && option.ModuleMass > 0 ? option.ModuleMass * item.Share
                 : Math.Max(0, Num(part, "mass", info?.partPrefab?.mass ?? 0) - held);
             foreach (var r in part.GetNodes("RESOURCE"))
             {

@@ -68,6 +68,25 @@ namespace Homestead.Ships
             return r;
         }
 
+        /// <summary>The work in money of every part of a flying ship by its flight id (todo/eng-tz.md Э9г): its work share × its own dry price ×
+        /// the experience at its counter now — without its tanks, its items and any material —, and the dry mass of the ship with its
+        /// items, t. Outside the editor a part's price holds no markup of experience (Homestead_PartRecord).</summary>
+        public static Dictionary<uint, double> WorkOf(ProtoVessel pv, FinanceModel m, FinanceScenario sc, out double dryT)
+        {
+            var d = new Dictionary<uint, double>();
+            dryT = 0;
+            bool experience = Finances.Enabled && sc != null;
+            foreach (var p in pv.protoPartSnapshots)
+            {
+                var s = FromSnapshot(p);
+                dryT += Math.Max(0, DryMass(s));
+                if (s.Info == null) continue;
+                double work = Exp.Work(m.LaborShare(s.Info.name), Math.Max(0, OwnDry(s, ItemSources(s))));
+                d[p.flightID] = work * (experience ? Math.Max(0, Exp.Multiplier(m, sc.Pieces(Key(s)))) : 1);
+            }
+            return d;
+        }
+
         static void Add(YardCraftCopies r, Source s, int quantity, int depth, double markup, FinanceModel m, FinanceScenario sc, bool experience,
                         bool stamp)
         {

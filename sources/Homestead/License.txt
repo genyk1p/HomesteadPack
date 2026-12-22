@@ -4,8 +4,8 @@ Based on the code of Robert Palmer, (c) 2016. Not affiliated with the original a
 
 Code and configuration files: GPL v3 (GPLV3.txt).
 
-Models and textures in GameData/Homestead/Models and the icons in GameData/Homestead/Icons: Homestead's own, GPL v3, drawn by the
-scripts in tools/ (gen_models.py, gen_containers.py, gen_construction.py).
+Models and textures in GameData/Homestead/Models and the icons in GameData/Homestead/Icons: Homestead's own, GPL v3, drawn for it:
+by the scripts in tools/ (gen_models.py, gen_construction.py) and, the buildings and the parts on ships, in the author's own Blender scripts.
 The telescope in GameData/Homestead/Parts/TB75M: its own license, in its folder.
 
 None of the models and textures of the original package are included. Its license notice:

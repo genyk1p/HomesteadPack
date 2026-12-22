@@ -43,6 +43,8 @@ namespace Homestead
                 "Habitation",
                 "Maintenance",
                 "Power",
+                "Recreation",
+                "Greenhouse",
                 // Y-0 (РВ1 Б): the yard's limit is only where its module stands — a route must not make a limit without one
                 Homestead.Yard.Shipyard.LimitResource,
                 // D-0 (ОТ14): a body has a department only where its module stands — a route must not carry one to another body

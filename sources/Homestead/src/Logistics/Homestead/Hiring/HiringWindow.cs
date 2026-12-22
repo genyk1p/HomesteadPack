@@ -4,12 +4,22 @@ using System.Linq;
 using Homestead.UI;
 using KSP.Localization;
 using KSP.UI.Screens;
+using TMPro;
 using UnityEngine;
 
 // Ported from the colony plugin of the original pack (KolonyTools.AC.CustomAstronautComplexUI,
 // (c) 2016 Robert Palmer, GPL v3; borrowed there from The Read Panda's TRP-Hire, with permission).
 namespace Homestead.Hiring
 {
+    /// <summary>
+    /// The hiring panel of the Astronaut Complex, in the place of the stock applicants' list (EditACPrefab): the kerbal's gender,
+    /// the profession (the three base ones, or all twelve with «Enable Kolonist Hiring»; the description as a tooltip), how many at
+    /// once (up to the free places, at most 10), with «Custom kerbonauts» the courage, the stupidity and «fearless», the price with
+    /// its «?» hint and «Нанять» — grey with the reason above it (the complex full or closed, no money). On the new interface since
+    /// Homestead 0.9.15 (roadmap item 36, step 7): uGUI built inside the complex's own dialog, so it moves and scales with it and
+    /// nothing is drawn over the other windows. A choice of gender or profession, «fearless» or a change of the free places rebuilds
+    /// the panel; «-» / «+» and the price and the reason only rewrite its texts (twice a second, and at once after a button).
+    /// </summary>
     class HiringWindow : MonoBehaviour
     {
         private struct Profession
@@ -37,9 +47,10 @@ namespace Homestead.Hiring
         };
 
         private const string RECRUIT_LEVEL = "RecruitementLevel";
+        /// <summary>Professions a row; the step of courage and stupidity.</summary>
+        private const int PerRow = 3, TraitStep = 10;
+        private const float SmallButton = 26;
 
-        private Rect _areaRect;
-        private float _bulk = 1;
         private int _bulkCount = 1;
         private int _crewWeCanHire = 10;
         private static float _stupidity = 50;
@@ -48,15 +59,18 @@ namespace Homestead.Hiring
         private static int _career;
         private static int _gender;
         private string[] _recruitable;
-        /// <summary>The grid's buttons for <see cref="_recruitable"/>: the profession's title in the game's language, its
-        /// description as the tooltip (Kolonists.cfg, #LOC_Homestead_Trait_*).</summary>
-        private GUIContent[] _recruitableShown;
-        private GUIContent[] _genders;
-        private Color _baseColor;
         private double _dead;
         private bool _canHire = true;
-        private bool _hasFunds = true;
         private bool _experienceEnabled;
+
+        private static HiringWindow _instance;
+        private RectTransform _root;
+        private string _signature;
+        private TextMeshProUGUI _bulkText, _courageText, _stupidityText, _cost, _reason;
+        private HsButton _hire, _less, _more;
+        private float _refreshedAt = -100;
+        /// <summary>The last refresh error, logged once a kind.</summary>
+        private string _failed;
 
         /// <summary>Flight log entries that give veteran rescued kerbals their stars (see RescueKerbalFilter).</summary>
         [KSPAddon(KSPAddon.Startup.Instantly, true)]
@@ -74,28 +88,34 @@ namespace Homestead.Hiring
 
         private void Awake()
         {
-            _areaRect = new Rect(-500f, -500f, 200f, 200f);
-            _genders = new[]
-            {
-                new GUIContent(L("Random"), L("RandomTip")),
-                new GUIContent(L("Male"), AssetBase.GetTexture("kerbalicon_recruit")),
-                new GUIContent(L("Female"), AssetBase.GetTexture("kerbalicon_recruit_female")),
-            };
-            _baseColor = GUI.color;
             _experienceEnabled = HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>()
                 .KerbalExperienceEnabled(HighLogic.CurrentGame.Mode);
-        }
-
-        public void Initialize(Rect guiRect)
-        {
-            _areaRect = new Rect(guiRect.x, guiRect.y, guiRect.width, guiRect.height);
-            enabled = true;
-
             if (!HiringOptions.CustomKerbonautsEnabled)
             {
                 _stupidity = 50;
                 _courage = 50;
+                // «fearless» left ticked from before the setting was switched off would add its 10 000 to the price unseen
+                _fearless = false;
             }
+        }
+
+        private void Start()
+        {
+            _instance = this;
+            try
+            {
+                Build();
+                Refresh(true);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[Homestead] hiring panel of the Astronaut Complex not built: {e}");
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_instance == this) _instance = null;
         }
 
         private void Hire()
@@ -213,16 +233,6 @@ namespace Homestead.Hiring
             return why;
         }
 
-        private static GUIStyle _reasonStyle;
-
-        /// <summary>The reason line: the game's label, wrapped and centred, in the colour of a warning.</summary>
-        private static GUIStyle ReasonStyle => _reasonStyle ?? (_reasonStyle = new GUIStyle(HighLogic.Skin.label)
-        {
-            wordWrap = true,
-            alignment = TextAnchor.MiddleCenter,
-            normal = { textColor = Homestead.UI.HsStyle.Ember },
-        });
-
         private static int ActiveCrewLimit()
         {
             return GameVariables.Instance.GetActiveCrewLimit(
@@ -257,102 +267,209 @@ namespace Homestead.Hiring
             }
         }
 
-        private void OnGUI()
+        // ------------------------------------------------------------------ the panel
+
+        private void Build()
         {
-            GUI.skin = HighLogic.Skin;
-            _hasFunds = HighLogic.CurrentGame.Mode == Game.Modes.CAREER;
+            // the tooltips need the Homestead canvas (it makes HsTooltip): outside career no other window may have made it yet
+            HsCanvas.Get();
+            var v = HsUi.Vertical(transform, "HomesteadHiring", HsStyle.Step, new RectOffset(HsStyle.Pad, HsStyle.Pad, HsStyle.Pad, HsStyle.Pad));
+            v.gameObject.AddComponent<CanvasRenderer>();
+            v.gameObject.AddComponent<UnityEngine.UI.Image>().color = HsStyle.Pine;
+            var le = HsUi.Layout(v, -1, -1, 1);
+            le.flexibleHeight = 1;
+            _root = (RectTransform)v.transform;
+            // stretched over the place of the stock list, whatever lays the complex's dialog out
+            _root.anchorMin = Vector2.zero;
+            _root.anchorMax = Vector2.one;
+            _root.offsetMin = _root.offsetMax = Vector2.zero;
+            _root.gameObject.SetLayerRecursive(5, 0);
+        }
 
-            GUILayout.BeginArea(_areaRect);
-            GUILayout.Label(L("Title"));
-
-            GUILayout.BeginHorizontal("box");
-            _gender = GUILayout.Toolbar(_gender, _genders);
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginVertical("box");
-            var count = HiringOptions.KolonistHiringEnabled ? Professions.Length : 3;
-            if (_recruitable == null || _recruitable.Length != count)
+        /// <summary>The panel's rows for the choice now (rebuilt when a choice changes what is shown), then the texts.</summary>
+        private void Refresh(bool force)
+        {
+            _refreshedAt = Time.realtimeSinceStartup;
+            if (_root == null) return;
+            try
             {
-                _recruitable = Professions.Take(count).Select(p => p.Name).ToArray();
-                _recruitableShown = _recruitable.Select(Shown).ToArray();
+                var count = HiringOptions.KolonistHiringEnabled ? Professions.Length : 3;
+                if (_recruitable == null || _recruitable.Length != count)
+                    _recruitable = Professions.Take(count).Select(p => p.Name).ToArray();
+                if (_career >= _recruitable.Length)
+                    _career = 0;
+                int limit = BulkLimit();
+                _bulkCount = Mathf.Clamp(_bulkCount, 1, Math.Max(1, limit));
+                string sig = $"{_gender}|{_career}|{count}|{limit > 0}|{HiringOptions.CustomKerbonautsEnabled}|{_fearless}";
+                if (force || sig != _signature)
+                {
+                    _signature = null;
+                    Rebuild(limit);
+                    _signature = sig;
+                }
+                Texts(limit);
+                _failed = null;
             }
-            if (_career >= _recruitable.Length)
-                _career = 0;
-            _career = GUILayout.SelectionGrid(_career, _recruitableShown, 4);
-
-            if (BulkLimit() < 1)
+            catch (Exception e)
             {
-                GUILayout.Label(L("BulkNone"));
+                if (_failed != e.ToString())
+                {
+                    _failed = e.ToString();
+                    Debug.LogError($"[Homestead] hiring panel not refreshed: {e}");
+                }
+                // the panel must not look working: no price seen, no hire
+                string failed = Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain");
+                _hire?.SetEnabled(false, failed);
+                if (_reason != null)
+                {
+                    HsUi.Set(_reason, failed);
+                    HsUi.Show(_reason, true);
+                }
+            }
+        }
+
+        private void Rebuild(int limit)
+        {
+            for (int i = _root.childCount - 1; i >= 0; i--)
+            {
+                var child = _root.GetChild(i).gameObject;
+                child.SetActive(false);
+                Destroy(child);
+            }
+            var t = _root.transform;
+            new HsRow(t, false).Label(L("Title"), -1, HsStyle.SizeHeader, HsStyle.Birch, true);
+
+            // gender: the choice now is the main (Wheat) button
+            var genders = new HsRow(t, false, HsStyle.ButtonHeight).FlushRight();
+            Choice(genders.T, L("Random"), _gender == 0, () => _gender = 0, L("RandomTip"));
+            Choice(genders.T, L("Male"), _gender == 1, () => _gender = 1, null);
+            Choice(genders.T, L("Female"), _gender == 2, () => _gender = 2, null);
+
+            // professions, PerRow to a row; the description of each as its tooltip
+            HsRow row = null;
+            for (int i = 0; i < _recruitable.Length; i++)
+            {
+                if (i % PerRow == 0) row = new HsRow(t, false, HsStyle.ButtonHeight).FlushRight();
+                int at = i;
+                Shown(_recruitable[i], out string title, out string tip);
+                Choice(row.T, title, _career == i, () => _career = at, tip);
+            }
+            if (row != null)
+                for (int i = _recruitable.Length % PerRow; i % PerRow != 0; i++)
+                    HsUi.Layout(HsUi.Node(row.T, "empty"), -1, HsStyle.ButtonHeight, 1);
+
+            HsUi.Gap(t, HsStyle.Step);
+            if (limit < 1)
+            {
+                _bulkText = HsUi.Text(t, L("BulkNone"), HsStyle.SizeLabel, HsStyle.Lichen);
+                _less = _more = null;
             }
             else
             {
-                GUILayout.Label(L("Bulk", _bulkCount));
-                _bulk = GUILayout.HorizontalSlider(_bulk, 1, BulkLimit());
-                _bulkCount = Convert.ToInt32(_bulk);
+                var bulk = new HsRow(t, false, HsStyle.ButtonHeight).FlushRight();
+                _bulkText = bulk.Label("", -1);
+                _less = HsButton.Create(bulk.T, "-", () => Change(ref _bulkCount, -1, 1, BulkLimit()), false, SmallButton);
+                _more = HsButton.Create(bulk.T, "+", () => Change(ref _bulkCount, 1, 1, BulkLimit()), false, SmallButton);
             }
 
-            GUI.contentColor = _baseColor;
-            GUILayout.EndVertical();
-
+            _courageText = _stupidityText = null;
             if (HiringOptions.CustomKerbonautsEnabled)
             {
-                GUILayout.BeginVertical("box");
-                GUILayout.Label(L("Courage", Math.Truncate(_courage)));
-                _courage = GUILayout.HorizontalSlider(_courage, 0, 100);
-                GUILayout.Label(L("Stupidity", Math.Truncate(_stupidity)));
-                _stupidity = GUILayout.HorizontalSlider(_stupidity, 0, 100);
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(L("FearlessQ"));
-                _fearless = GUILayout.Toggle(_fearless, L("Fearless"));
-                GUILayout.EndHorizontal();
-                GUILayout.EndVertical();
+                _courageText = Stepper(t, v => _courage = v, () => _courage);
+                _stupidityText = Stepper(t, v => _stupidity = v, () => _stupidity);
+                var fearless = new HsRow(t, false, HsStyle.ButtonHeight);
+                fearless.Label(L("FearlessQ"), -1, HsStyle.SizeLabel, HsStyle.Lichen);
+                var toggle = HsToggle.Create(fearless.T, L("Fearless"), () => _fearless, on =>
+                {
+                    _fearless = on;
+                    Refresh(false);
+                });
+                HsUi.Layout(toggle, -1, HsStyle.RowHeight, -1);
             }
 
-            if (_hasFunds)
+            HsUi.Gap(t, HsStyle.Step);
+            _cost = HsUi.Text(t, "", HsStyle.SizeTable, HsStyle.Birch);
+            HsUi.Show(_cost, HighLogic.CurrentGame.Mode == Game.Modes.CAREER);
+            _reason = HsUi.Text(t, "", HsStyle.SizeTable, HsStyle.Ember, false, TextAlignmentOptions.Center);
+            var hire = new HsRow(t, false, HsStyle.ButtonHeight);
+            hire.Label("", -1);
+            _hire = HsButton.Create(hire.T, L("Hire"), PressHire, true, 160);
+            hire.Label("", -1);
+        }
+
+        /// <summary>A button of a choice (gender, profession): the one chosen now is the main (Wheat) one; a click rebuilds.</summary>
+        private void Choice(Transform row, string label, bool chosen, Action pick, string tip)
+        {
+            var b = HsButton.Create(row, label, () =>
             {
-                GUILayout.BeginHorizontal("window");
-                GUILayout.BeginVertical();
-                if (CostMath() <= Funding.Instance.Funds)
-                {
-                    GUILayout.Label(HsImguiHint.Label(L("Cost", Finance.FinanceScenario.Money(CostMath())), "Hire_Cost"),
-                        HighLogic.Skin.textField);
-                }
-                else
-                {
-                    GUI.color = Color.red;
-                    GUILayout.Label(HsImguiHint.Label(L("CostNoFunds", Finance.FinanceScenario.Money(CostMath())), "Hire_Cost"),
-                        HighLogic.Skin.textField);
-                    GUI.color = _baseColor;
-                }
-                GUILayout.EndVertical();
-                GUILayout.EndHorizontal();
+                pick();
+                Refresh(false);
+            }, chosen, -1);
+            HsUi.Layout(b, -1, HsStyle.ButtonHeight, 1);
+            if (!string.IsNullOrEmpty(tip)) b.SetTip(tip);
+        }
+
+        /// <summary>Courage or stupidity: its line and «-» / «+» by <see cref="TraitStep"/>, 0 to 100.</summary>
+        private TextMeshProUGUI Stepper(Transform t, Action<float> set, Func<float> get)
+        {
+            var row = new HsRow(t, false, HsStyle.ButtonHeight).FlushRight();
+            var text = row.Label("", -1);
+            HsButton.Create(row.T, "-", () => { set(Mathf.Clamp(get() - TraitStep, 0, 100)); Refresh(false); }, false, SmallButton);
+            HsButton.Create(row.T, "+", () => { set(Mathf.Clamp(get() + TraitStep, 0, 100)); Refresh(false); }, false, SmallButton);
+            return text;
+        }
+
+        private void Change(ref int value, int by, int min, int max)
+        {
+            value = Mathf.Clamp(value + by, min, Math.Max(min, max));
+            Refresh(false);
+        }
+
+        private void Texts(int limit)
+        {
+            if (limit >= 1)
+            {
+                HsUi.Set(_bulkText, L("Bulk", _bulkCount));
+                _less?.SetEnabled(_bulkCount > 1, L("Bulk", _bulkCount));
+                _more?.SetEnabled(_bulkCount < limit, L("Bulk", _bulkCount));
             }
-
+            if (_courageText != null) HsUi.Set(_courageText, L("Courage", Math.Truncate(_courage)));
+            if (_stupidityText != null) HsUi.Set(_stupidityText, L("Stupidity", Math.Truncate(_stupidity)));
+            if (HighLogic.CurrentGame.Mode == Game.Modes.CAREER)
+            {
+                double cost = CostMath();
+                bool enough = cost <= Funding.Instance.Funds;
+                HsHint.Set(_cost, L(enough ? "Cost" : "CostNoFunds", Finance.FinanceScenario.Money(cost)), "Hire_Cost");
+                _cost.color = enough ? HsStyle.Birch : HsStyle.Ember;
+            }
             string why = HireRefusal();
-            if (why != null)
-                GUILayout.Label(why, ReasonStyle);
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            bool was = GUI.enabled;
-            GUI.enabled = was && _canHire;
-            if (GUILayout.Button(L("Hire"), GUILayout.Width(200f)) && _canHire)
-                Hire();
-            GUI.enabled = was;
-            GUILayout.FlexibleSpace();
-            GUILayout.EndHorizontal();
+            HsUi.Set(_reason, why ?? "");
+            HsUi.Show(_reason, why != null);
+            _hire.SetEnabled(_canHire, why);
+        }
 
-            HsImguiHint.Draw(new Rect(0f, 0f, _areaRect.width, _areaRect.height));
-            GUILayout.EndArea();
+        private void PressHire()
+        {
+            // checked again at the click: the money or the free places may have gone since the last refresh
+            _bulkCount = Mathf.Clamp(_bulkCount, 1, Math.Max(1, BulkLimit()));
+            if (HireRefusal() != null)
+            {
+                Refresh(false);
+                return;
+            }
+            Hire();
+            Refresh(false);
         }
 
         static string L(string key, params object[] args) => Localizer.Format("#LOC_Homestead_Hire_" + key, args);
 
-        /// <summary>A profession as the grid shows it: the title the game gives the trait (localized at load), the description
-        /// as the tooltip; the trait name if the game has no such trait.</summary>
-        private static GUIContent Shown(string trait)
+        /// <summary>A profession as the panel shows it: the title the game gives the trait (localized at load) and the description
+        /// for the tooltip; the trait name if the game has no such trait.</summary>
+        private static void Shown(string trait, out string title, out string tip)
         {
             var cfg = GameDatabase.Instance?.ExperienceConfigs?.GetExperienceTraitConfig(trait);
-            return cfg == null ? new GUIContent(trait) : new GUIContent(Localizer.Format(cfg.Title), Localizer.Format(cfg.Description));
+            title = cfg == null ? trait : Localizer.Format(cfg.Title);
+            tip = cfg == null ? null : Localizer.Format(cfg.Description);
         }
 
         private void Update()
@@ -360,6 +477,7 @@ namespace Homestead.Hiring
             var ac = FindObjectOfType<AstronautComplex>();
             if (ac != null && ac.ScrollListApplicants.Count > 0)
                 ac.ScrollListApplicants.Clear(true);
+            if (Time.realtimeSinceStartup - _refreshedAt >= HsStyle.RefreshSeconds) Refresh(false);
         }
 
         public static float GetExperienceNeededFor(int level)
@@ -373,6 +491,44 @@ namespace Homestead.Hiring
                 case 5: return 64;
                 default: return 0;
             }
+        }
+
+        // ------------------------------------------------------------------ MCP
+
+        /// <summary>Test (MCP): what the panel shows (the Astronaut Complex open: GameEvents.onGUIAstronautComplexSpawn).</summary>
+        public static string McpState()
+        {
+            var w = _instance;
+            if (w == null || w._root == null) return "no hiring panel (the Astronaut Complex is not open)";
+            w.Refresh(false);
+            return $"gender {_gender}; trait {w._recruitable[_career]} ({_career} of {w._recruitable.Length}); bulk {w._bulkCount} of {w.BulkLimit()}; " +
+                   $"courage {_courage}; stupidity {_stupidity}; fearless {_fearless}; cost «{w._cost?.text}»; reason «{w._reason?.text}»; hire on {w._canHire}";
+        }
+
+        /// <summary>Test (MCP): «gender» 0-2, «trait» name, «bulk» +1/-1, «courage» / «stupidity» +1/-1 (a step of 10), «fearless»,
+        /// «hire» — as the buttons do. The panel's state after it.</summary>
+        public static string McpPress(string what, string arg)
+        {
+            var w = _instance;
+            if (w == null || w._root == null) return "no hiring panel (the Astronaut Complex is not open)";
+            int.TryParse(arg, out int n);
+            switch (what)
+            {
+                case "gender": _gender = Mathf.Clamp(n, 0, 2); break;
+                case "trait":
+                    int i = Array.IndexOf(w._recruitable, arg);
+                    if (i < 0) return "no trait «" + arg + "» offered";
+                    _career = i;
+                    break;
+                case "bulk": w._bulkCount = Mathf.Clamp(w._bulkCount + n, 1, Math.Max(1, w.BulkLimit())); break;
+                case "courage": _courage = Mathf.Clamp(_courage + n * TraitStep, 0, 100); break;
+                case "stupidity": _stupidity = Mathf.Clamp(_stupidity + n * TraitStep, 0, 100); break;
+                case "fearless": _fearless = !_fearless; break;
+                case "hire": w.PressHire(); break;
+                default: return "no such word «" + what + "» (gender, trait, bulk, courage, stupidity, fearless, hire)";
+            }
+            w.Refresh(false);
+            return McpState();
         }
     }
 }

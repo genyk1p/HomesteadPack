@@ -411,9 +411,13 @@ namespace Homestead.Departments
 
         /// <summary>The packed module of a build as a snapshot of the game (D-5): see <see cref="Built"/>. Throws when the part or
         /// its recipe is gone from the game, or the snapshot has no changer to hold the recipe.</summary>
-        internal static ConfigNode PlaceNode(ModuleOrder o)
+        internal static ConfigNode PlaceNode(ModuleOrder o) => PlaceNode(o.Part, o.RecipeKey, o.Paid);
+
+        /// <summary>The same by the part (the game's name), its recipe and what was paid for it — also a module the construction
+        /// department puts up on Kerbin (HomeSites.Sites).</summary>
+        internal static ConfigNode PlaceNode(string part, string recipeKey, double paid)
         {
-            var pair = Resolve(o.Part, o.RecipeKey, out string why);
+            var pair = Resolve(part, recipeKey, out string why);
             if (pair == null) throw new InvalidOperationException(why);
             var info = pair.Info;
             var prefab = info.partPrefab;
@@ -425,7 +429,7 @@ namespace Homestead.Departments
                 var rc = modules.FirstOrDefault(m => m.GetValue("name") == nameof(Homestead_RecipeOptionController));
                 if (rc == null) throw new InvalidOperationException($"{info.name}: no recipe changer in its snapshot");
                 rc.SetValue(Homestead_RecipeOptionController.SelectedRecipeField, pair.Index.ToString(CultureInfo.InvariantCulture), true);
-                rc.SetValue(Homestead_RecipeOptionController.SelectedRecipeKeyField, o.RecipeKey, true);
+                rc.SetValue(Homestead_RecipeOptionController.SelectedRecipeKeyField, recipeKey, true);
                 rc.SetValue(nameof(Homestead_RecipeOptionController.sealedFuel), pair.Option.SealedFuel ?? "", true);
             }
             // А2: the recipe's mass and price, as the changer gives them a live part
@@ -443,7 +447,7 @@ namespace Homestead.Departments
             }
             if (rec != null)
             {
-                rec.SetValue("paid", o.Paid.ToString("R", CultureInfo.InvariantCulture), true);
+                rec.SetValue("paid", paid.ToString("R", CultureInfo.InvariantCulture), true);
                 rec.SetValue("paidRes", "0", true);
                 rec.SetValue("flown", false, true);
             }

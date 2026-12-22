@@ -49,6 +49,9 @@ namespace Homestead.Valve.Core
         public int SolarPower = -1;
         /// <summary>Its square on the base's plan (PlanCell); 0 — none.</summary>
         public int CellId;
+        /// <summary>7.5: the field of solar stations it stands in (Solar/SolarFields, the field's name) — not on the base's plan, its power by
+        /// the field's light; "" — it stands at the node.</summary>
+        public string Field = "";
         /// <summary>РД28: its berm (Radiation.Core.BermRules) — decided once, when it joined.</summary>
         public Berm Berm;
         /// <summary>РД7: the work of its berm was queued by itself once (a camp's, at its first brigade): cancelled by the player it is

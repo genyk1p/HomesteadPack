@@ -37,17 +37,30 @@ namespace Homestead.Construction
     /// Valve.Core.ModuleRecord): regolith of the place — the brigades' work, 0,1 CP·day a tonne; water (and the Dirt of an orbital
     /// node) comes of the tanks and the node's free stream first (<see cref="GotT"/>, <see cref="Flow"/>); water needs no CP: its
     /// <see cref="Done"/> is its tonnes in. Done — the building's berm is done (JobsBerm).
+    /// «service» (todo/eng-tz.md Э9г, Э9д) — the maintenance of a ship at the node (<see cref="Upkeep"/>, the ship and its nodes, their
+    /// materials and reserves): by the yard — the brigades' CP, as «yard»; by the node's workshops — their own rate while the node's
+    /// Maintenance is booked for them, no CP (JobsService). Begun at the queueing; done — the nodes are as new.
+    /// «strip» (7.5; Р79–Р82) — a solar station of the node (<see cref="ModuleId"/>) taken down by the brigades: its power is held of the
+    /// depot from the step's start (BOOKED); done — its half falls on the warehouse (JobsStrip, Halves).
+    /// «line», «line_down» (7.5; Р95, Р83) — power lines to another node of the body laid (their cable and converters are off the
+    /// warehouse from the queueing) or one of them rolled up (JobsLine, PowerLines); they hold nothing of the depot.
+    /// «field» (7.5; С33, Р96) — a solar station of the warehouse (its PLACE) put up in a field of the node (JobsField, Solar/SolarFields);
+    /// BOOKED — what the station takes a day, from the step's start.
     /// In the save:
-    ///   JOB { id; kind = unpack | pack | slab | carry | crane_up | crane_down | yard | module | berm; body; biome; work; done; started; queued; startedAt; waste;
+    ///   JOB { id; kind = unpack | pack | slab | carry | crane_up | crane_down | yard | module | berm | service | strip | line | line_down | field; body; biome; work; done; started; queued; startedAt; waste;
     ///         placeKey; terminalOk;
     ///         [pack:] part_pid; part; vessel; title; mass; [piece_t — the module's piece, П8]; into = vessel | store;
-    ///         [slab:] [x; y]; slab; tank; stream; got; flow; flowAt; for;
+    ///         [slab:] [x; y]; slab; [angle]; tank; stream; got; flow; flowAt; for;
     ///         [carry:] vessel_id; vessel; mass; for;
     ///         [crane_up, crane_down:] part_pid; part; vessel; kn; mass;
     ///         [yard:] order;
     ///         [module:] BUILD {…} (Departments.ModuleOrder);
+    ///         [strip:] module; title; recipe; mass;
+    ///         [line, line_down:] to; count; km; cable; [line];
+    ///         [field:] field; title; recipe; mass;
+    ///         [service:] SERVICE {…} (Service.ServiceOrder);
     ///         [berm:] [x; y]; module; title; material = regolith | water; tons; got; flow; flowAt;
-    ///         BOOKED { &lt;resource&gt; = &lt;steps&gt; } PLACE {…} … SQUARE { [x; y]; slab; title; [key; people]; slabJob; cell } … }
+    ///         BOOKED { &lt;resource&gt; = &lt;steps&gt; } PLACE {…} … SQUARE { [x; y]; slab; title; [key; people; field]; slabJob; cell } … }
     /// started — its step «модуль» began: BOOKED is what it holds of the depot (Р42), given back at the end, when the whole batch
     /// joins, or at a cancel (a pack holds nothing); a slab's — its concrete is all there and its work began. waste — the way of the
     /// batch's waste the player picked (WasteSites.Signature), or "".
@@ -56,7 +69,7 @@ namespace Homestead.Construction
     {
         public const string NodeName = "JOB";
         public const string Unpack = "unpack", Pack = "pack", Slab = "slab", Carry = "carry", CraneUp = "crane_up", CraneDown = "crane_down",
-            Yard = "yard", Module = "module", Berm = "berm";
+            Yard = "yard", Module = "module", Berm = "berm", Service = "service", Strip = "strip", Line = "line", LineDown = "line_down", Field = "field";
         public const string IntoVessel = "vessel", IntoStore = "store";
 
         public int Id;
@@ -96,6 +109,29 @@ namespace Homestead.Construction
         public bool IsModule => Kind == Module;
         /// <summary>The berm of a building with people (8.5).</summary>
         public bool IsBerm => Kind == Berm;
+        /// <summary>A ship's maintenance (Э9г, Э9д).</summary>
+        public bool IsService => Kind == Service;
+
+        /// <summary>A solar station taken down (7.5): the station's record (<see cref="ModuleId"/>), its title and mass (<see cref="Title"/>,
+        /// <see cref="PackT"/>), its recipe.</summary>
+        public bool IsStrip => Kind == Strip;
+
+        /// <summary>Power lines laid or one rolled up (7.5): the other node, how many, the way from centre to centre, km, the kits' cable
+        /// in them, km; a line rolled up — the pair's record (PowerLine.Id).</summary>
+        public bool IsLine => Kind == Line || Kind == LineDown;
+        public bool IsLineDown => Kind == LineDown;
+        public string LineTo = "";
+        public int LineCount, LineId;
+        public double LineKm, LineCableKm;
+
+        /// <summary>A solar station put up in a field (7.5): the field's name (BaseSite.Name); its title, recipe and mass — <see cref="Title"/>,
+        /// <see cref="RecipeKey"/>, <see cref="PackT"/>.</summary>
+        public bool IsField => Kind == Field;
+        public string FieldName = "";
+        public string RecipeKey = "";
+
+        /// <summary>A ship's maintenance: what of which ship (null for the other kinds).</summary>
+        public Homestead.Service.ServiceOrder Upkeep;
 
         /// <summary>A berm: the building's record at its node (ModuleRecord.Id; its title — <see cref="Title"/>), what it is made of,
         /// its tonnes; <see cref="GotT"/>, <see cref="Flow"/>, <see cref="FlowUT"/> — what came of the tanks and the stream
@@ -115,7 +151,7 @@ namespace Homestead.Construction
 
         /// <summary>A ship of the yard: its order's id (YardOrder.Id).</summary>
         public string OrderId = "";
-        /// <summary>A ship of the yard or a module built on the spot (not saved): the work it may have had so far — the whole × the
+        /// <summary>A ship of the yard, a module built on the spot or a ship's maintenance (not saved): the work it may have had so far — the whole × the
         /// smallest share of a material gathered (РС7, ОТ28; JobsYard, JobsModule set it every check, the CP never go over it). 0 —
         /// not looked at yet.</summary>
         public double YardCap;
@@ -141,7 +177,11 @@ namespace Homestead.Construction
             /// before 0.9.2.</summary>
             public string Key = "";
             public bool People;
+            /// <summary>7.5: the other cells the module holds (AreaRules); none — of one cell, or queued before 0.9.9.</summary>
+            public List<Core.GridCell> Field = new List<Core.GridCell>();
 
+            /// <summary>Every cell of the plan it holds.</summary>
+            public IEnumerable<Core.GridCell> Cells => HasCell ? new[] { Cell }.Concat(Field) : Enumerable.Empty<Core.GridCell>();
             public Core.GridCell Cell => new Core.GridCell(X, Y);
             public string Where => HasCell ? $"{X},{Y}" : "-";
         }
@@ -156,6 +196,8 @@ namespace Homestead.Construction
         public bool HasCell;
         public int X, Y;
         public double SlabT, TankT, StreamT, GotT;
+        /// <summary>A slab's long side, degrees from the north to the east (SlabRules.Angle); 0 — along the meridian.</summary>
+        public double Angle;
         public int Flow;
         public double FlowUT = -1;
         public int ForJob;
@@ -220,6 +262,7 @@ namespace Homestead.Construction
                     n.AddValue("y", Y);
                 }
                 n.AddValue("slab", SlabT.ToString("R", CultureInfo.InvariantCulture));
+                if (Angle != 0) n.AddValue("angle", Angle.ToString("R", CultureInfo.InvariantCulture));
                 n.AddValue("tank", TankT.ToString("R", CultureInfo.InvariantCulture));
                 n.AddValue("stream", StreamT.ToString("R", CultureInfo.InvariantCulture));
                 n.AddValue("got", GotT.ToString("R", CultureInfo.InvariantCulture));
@@ -239,6 +282,8 @@ namespace Homestead.Construction
                 n.AddValue("order", OrderId ?? "");
             if (IsModule)
                 Build?.Save(n);
+            if (IsService)
+                Upkeep?.Save(n);
             if (IsBerm)
             {
                 if (HasCell)
@@ -253,6 +298,28 @@ namespace Homestead.Construction
                 n.AddValue("got", GotT.ToString("R", CultureInfo.InvariantCulture));
                 n.AddValue("flow", Flow);
                 n.AddValue("flowAt", FlowUT.ToString("R", CultureInfo.InvariantCulture));
+            }
+            if (IsLine)
+            {
+                n.AddValue("to", LineTo ?? "");
+                n.AddValue("count", LineCount);
+                n.AddValue("km", LineKm.ToString("R", CultureInfo.InvariantCulture));
+                n.AddValue("cable", LineCableKm.ToString("R", CultureInfo.InvariantCulture));
+                if (IsLineDown) n.AddValue("line", LineId);
+            }
+            if (IsField)
+            {
+                n.AddValue("field", FieldName ?? "");
+                n.AddValue("title", Title ?? "");
+                n.AddValue("recipe", RecipeKey ?? "");
+                n.AddValue("mass", PackT.ToString("R", CultureInfo.InvariantCulture));
+            }
+            if (IsStrip)
+            {
+                n.AddValue("module", ModuleId);
+                n.AddValue("title", Title ?? "");
+                n.AddValue("recipe", RecipeKey ?? "");
+                n.AddValue("mass", PackT.ToString("R", CultureInfo.InvariantCulture));
             }
             if (IsCarry)
             {
@@ -278,6 +345,7 @@ namespace Homestead.Construction
                 sq.AddValue("title", q.Title ?? "");
                 if (!string.IsNullOrEmpty(q.Key)) sq.AddValue("key", q.Key);
                 if (q.People) sq.AddValue("people", true);
+                if (q.Field.Count > 0) sq.AddValue("field", Core.AreaRules.Text(q.Field));
                 sq.AddValue("slabJob", q.SlabJob);
                 sq.AddValue("cell", q.CellId);
             }
@@ -296,7 +364,7 @@ namespace Homestead.Construction
             n.TryGetValue("terminalOk", ref r.TerminalOk);
             if (!n.TryGetValue("id", ref r.Id) || r.Id <= 0) error = "no id";
             else if (string.IsNullOrEmpty(r.Body) || string.IsNullOrEmpty(r.Biome)) error = "no body or biome";
-            else if (r.Kind != Unpack && r.Kind != Pack && r.Kind != Slab && r.Kind != Carry && !r.IsCrane && !r.IsYard && !r.IsModule && !r.IsBerm) error = $"kind «{r.Kind}» unknown";
+            else if (r.Kind != Unpack && r.Kind != Pack && r.Kind != Slab && r.Kind != Carry && !r.IsCrane && !r.IsYard && !r.IsModule && !r.IsBerm && !r.IsService && !r.IsStrip && !r.IsLine && !r.IsField) error = $"kind «{r.Kind}» unknown";
             else if (!Number(n, "work", out r.Work) || !(r.Work > 0)) error = $"work «{n.GetValue("work")}»";
             else if (!Number(n, "done", out r.Done) || r.Done < 0) error = $"done «{n.GetValue("done")}»";
             else if (!n.TryGetValue("started", ref r.Started)) error = $"started «{n.GetValue("started")}»";
@@ -361,6 +429,7 @@ namespace Homestead.Construction
                                        || !int.TryParse(n.GetValue("y"), NumberStyles.Integer, CultureInfo.InvariantCulture, out r.Y)))
                     error = $"cell «{n.GetValue("x")},{n.GetValue("y")}»";
                 else if (!Number(n, "slab", out r.SlabT) || !(r.SlabT > 0)) error = $"slab «{n.GetValue("slab")}»";
+                else if (n.HasValue("angle") && !Number(n, "angle", out r.Angle)) error = $"angle «{n.GetValue("angle")}»";
                 else if (!Number(n, "tank", out r.TankT) || r.TankT < 0) error = $"tank «{n.GetValue("tank")}»";
                 else if (!Number(n, "stream", out r.StreamT) || r.StreamT < 0) error = $"stream «{n.GetValue("stream")}»";
                 else if (Math.Abs(r.TankT + r.StreamT - r.SlabT) > 1e-3) error = $"tank {r.TankT} + stream {r.StreamT} is not the slab's {r.SlabT}";
@@ -414,6 +483,46 @@ namespace Homestead.Construction
                     r.Build.JobId = r.Id;
                 }
             }
+            else if (r.IsService)
+            {
+                r.Upkeep = Homestead.Service.ServiceOrder.Load(n.GetNode(Homestead.Service.ServiceOrder.NodeName), out string why);
+                if (r.Upkeep == null) error = "a ship's maintenance: " + why;
+                else if (!r.Started) error = "a ship's maintenance not begun";
+                else if (r.Places.Count > 0 || r.Booked.Count > 0) error = "a ship's maintenance with places or a booking";
+                else
+                {
+                    r.Upkeep.Body = r.Body;
+                    r.Upkeep.Biome = r.Biome;
+                    r.Upkeep.JobId = r.Id;
+                }
+            }
+            else if (r.IsLine)
+            {
+                r.LineTo = n.GetValue("to");
+                if (string.IsNullOrEmpty(r.LineTo) || r.LineTo == r.Biome) error = $"to «{r.LineTo}»";
+                else if (!n.TryGetValue("count", ref r.LineCount) || r.LineCount <= 0) error = $"count «{n.GetValue("count")}»";
+                else if (!Number(n, "km", out r.LineKm) || !(r.LineKm > 0)) error = $"km «{n.GetValue("km")}»";
+                else if (!Number(n, "cable", out r.LineCableKm) || !(r.LineCableKm > 0)) error = $"cable «{n.GetValue("cable")}»";
+                else if (r.IsLineDown && (!n.TryGetValue("line", ref r.LineId) || r.LineId <= 0)) error = $"line «{n.GetValue("line")}»";
+                else if (r.Places.Count > 0 || r.Booked.Count > 0) error = "a power line with places or a booking";
+            }
+            else if (r.IsField)
+            {
+                r.Title = n.GetValue("title") ?? "";
+                r.RecipeKey = n.GetValue("recipe") ?? "";
+                r.FieldName = n.GetValue("field");
+                if (string.IsNullOrEmpty(r.FieldName)) error = "no field";
+                else if (!Number(n, "mass", out r.PackT) || !(r.PackT > 0)) error = $"mass «{n.GetValue("mass")}»";
+                else if (r.Places.Count != 1) error = $"a station for a field with {r.Places.Count} places";
+            }
+            else if (r.IsStrip)
+            {
+                r.Title = n.GetValue("title") ?? "";
+                r.RecipeKey = n.GetValue("recipe") ?? "";
+                if (!n.TryGetValue("module", ref r.ModuleId) || r.ModuleId <= 0) error = $"module «{n.GetValue("module")}»";
+                else if (!Number(n, "mass", out r.PackT) || !(r.PackT > 0)) error = $"mass «{n.GetValue("mass")}»";
+                else if (r.Places.Count > 0) error = "a station taken down with places";
+            }
             else if (r.IsBerm)
             {
                 r.Title = n.GetValue("title") ?? "";
@@ -431,7 +540,7 @@ namespace Homestead.Construction
                 else if (r.Places.Count > 0 || r.Booked.Count > 0) error = "a berm with places or a booking";
             }
             else if (r.Places.Count == 0) error = "no PLACE";
-            if (error == null && !r.IsSlab && !r.IsCarry && !r.IsCrane && !r.IsYard && !r.IsModule && !r.IsBerm)
+            if (error == null && !r.IsSlab && !r.IsCarry && !r.IsCrane && !r.IsYard && !r.IsModule && !r.IsBerm && !r.IsService && !r.IsStrip && !r.IsLine && !r.IsField)
                 foreach (var sn in n.GetNodes("SQUARE"))
                 {
                     var q = new Square { HasCell = sn.HasValue("x"), Title = sn.GetValue("title") ?? "", Key = sn.GetValue("key") ?? "" };
@@ -440,9 +549,10 @@ namespace Homestead.Construction
                         || q.HasCell && (!int.TryParse(sn.GetValue("x"), NumberStyles.Integer, CultureInfo.InvariantCulture, out q.X)
                                          || !int.TryParse(sn.GetValue("y"), NumberStyles.Integer, CultureInfo.InvariantCulture, out q.Y))
                         || !sn.TryGetValue("slab", ref q.NeedsSlab) || !sn.TryGetValue("slabJob", ref q.SlabJob) || q.SlabJob < 0
-                        || !sn.TryGetValue("cell", ref q.CellId) || q.CellId < 0)
+                        || !sn.TryGetValue("cell", ref q.CellId) || q.CellId < 0
+                        || !Core.AreaRules.TryParse(sn.GetValue("field"), out q.Field))
                     {
-                        error = $"a SQUARE «{sn.GetValue("x")},{sn.GetValue("y")}» slab «{sn.GetValue("slab")}» slabJob «{sn.GetValue("slabJob")}» cell «{sn.GetValue("cell")}»";
+                        error = $"a SQUARE «{sn.GetValue("x")},{sn.GetValue("y")}» slab «{sn.GetValue("slab")}» field «{sn.GetValue("field")}» slabJob «{sn.GetValue("slabJob")}» cell «{sn.GetValue("cell")}»";
                         break;
                     }
                     r.Squares.Add(q);

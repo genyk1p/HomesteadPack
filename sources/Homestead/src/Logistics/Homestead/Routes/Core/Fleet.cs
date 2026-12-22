@@ -27,8 +27,11 @@ namespace Homestead.Routes.Core
         public bool Removed;
         /// <summary>Depot A: the sample started and ended here; the ship is serviced here (spares, quartermaster).</summary>
         public string HomeBody, HomeBiome;
-        /// <summary>Depot B: the far end; it pays the fuel of the way back (по плечам, 8.6).</summary>
+        /// <summary>Depot B: the far end; it pays the fuel of the way back, unless <see cref="HomePaysAll"/>.</summary>
         public string AwayBody, AwayBiome;
+        /// <summary>The route's type (8.6, Q3 B), chosen when the sample is scored and kept: true — «всё с отправителя», depot A pays the fuel of
+        /// both legs (the sample was not refuelled on the way); false — «по плечам», each depot its own leg.</summary>
+        public bool HomePaysAll;
         public ShipClass Class;
         /// <summary>Dry mass at A without the containers (a box weighs its cargo, the model counts it apart as C), t.</summary>
         public double DryT;
@@ -91,6 +94,8 @@ namespace Homestead.Routes.Core
             set("removed", Removed.ToString());
             set("home", HomeBody + "|" + HomeBiome);
             set("away", AwayBody + "|" + AwayBiome);
+            if (HomePaysAll)
+                set("homePaysAll", "True");
             set("class", Class.ToString());
             set("dryT", N(DryT));
             set("containersKg", N(ContainersKg));
@@ -143,6 +148,7 @@ namespace Homestead.Routes.Core
                 Error("home");
             if (!Pair(get("away"), out AwayBody, out AwayBiome))
                 Error("away");
+            HomePaysAll = get("homePaysAll") == "True";   // optional: a ship scored before 0.9.13 has none — by legs
             if (!Enum.TryParse(get("class") ?? "", out Class) || !Enum.IsDefined(typeof(ShipClass), Class))
                 Error("class");
             DryT = Number(get, "dryT");
@@ -359,7 +365,7 @@ namespace Homestead.Routes.Core
     /// <summary>
     /// The numbers of a fleet (8.5, 8.8; econ.py route_intensity_out): flights a day, the capacity each way and what the
     /// depots reserve for it — for ever, like any input (аксиома WOLF): the fuel of each leg at the depot that fuels it
-    /// (по плечам), MaterialKits and the quartermaster at the ship's home. A depot sums what all fleets need of a resource and
+    /// (по плечам; or both at the ship's home, FleetShip.HomePaysAll), MaterialKits and the quartermaster at the ship's home. A depot sums what all fleets need of a resource and
     /// rounds up once to whole steps (the model: «депо суммирует и округляет вверх»); the quartermaster: ⌈Σ flights a day ×
     /// service⌉ points, twice that for ships without crew (the dispatchers, r4-Q11 A); the crew's life support (Б6, r4-Q5 A) — one
     /// LifeSupport a kerbal at the ship's home (as a kerbal of a depot eats one), whatever the share: the kerbals live while the
@@ -473,7 +479,7 @@ namespace Homestead.Routes.Core
                     foreach (var p in s.FuelKg[0])
                         Add(kg, s.Home, p.Key, n * p.Value);
                     foreach (var p in s.FuelKg[1])
-                        Add(kg, s.Away, p.Key, n * p.Value);
+                        Add(kg, s.HomePaysAll ? s.Home : s.Away, p.Key, n * p.Value);
                     Add(kg, s.Home, Spares, n * s.SparesKg);
                     if (!qm.TryGetValue(s.Home, out var q))
                         qm[s.Home] = q = new double[2];

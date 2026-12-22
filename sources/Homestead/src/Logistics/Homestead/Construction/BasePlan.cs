@@ -17,6 +17,10 @@ namespace Homestead.Construction
         public GridCell Cell;
         public bool NeedsSlab;
         public double SlabT;
+        /// <summary>The new slab's long side, degrees (SlabRules.Angle).</summary>
+        public double Angle;
+        /// <summary>7.5: the other cells the module holds (AreaRules.Field).</summary>
+        public List<GridCell> Field = new List<GridCell>();
         public int CellId;
         public string Title = "";
         /// <summary>8.5: the module's recipe, and what it is to the reactors' zones (BaseZones); null — not told.</summary>
@@ -105,42 +109,79 @@ namespace Homestead.Construction
             if (ground.TryGetValue(cell, out double t)) return t;
             var (me, mn) = PlanGrid.Middle(cell);
             t = Ground(body, n, (e, no) => PlanGrid.At(site.Latitude, site.Longitude, me + e, mn + no, body.Radius),
-                () => $"{body.name}:{site.Name} cell {cell}");
+                () => $"{body.name}:{site.Name} cell {cell}", out double angle);
             ground[cell] = t;   // NaN too: a ground that did not read is not read again twice a second
+            if (angle != 0) AnglesOf(body, site)[cell] = angle;
             return t;
         }
+
+        /// <summary>A new slab of a cell counted: its concrete and how it lies.</summary>
+        static void CountSlab(PickedSquare sq, CelestialBody body, BaseSite site)
+        {
+            sq.SlabT = SlabTonnes(body, site, sq.Cell);
+            sq.Angle = AnglesOf(body, site).TryGetValue(sq.Cell, out double a) ? a : 0;
+        }
+
+        static string GroundKey(CelestialBody body, BaseSite site) => $"{body.name}|{site.Name}|{site.Latitude:R}|{site.Longitude:R}";
+
+        static Dictionary<GridCell, double> AnglesOf(CelestialBody body, BaseSite site)
+        {
+            string key = GroundKey(body, site);
+            if (!Angles.TryGetValue(key, out var d)) Angles[key] = d = new Dictionary<GridCell, double>();
+            return d;
+        }
+
+        /// <summary>How the slabs of the counted cells lie (SlabRules.Angle), by the base and the cell; a cell not there — along the
+        /// meridian. Kept for the session, as the ground.</summary>
+        static readonly Dictionary<string, Dictionary<GridCell, double>> Angles = new Dictionary<string, Dictionary<GridCell, double>>(StringComparer.Ordinal);
+        static readonly Dictionary<string, double> PointAngles = new Dictionary<string, double>(StringComparer.Ordinal);
 
         /// <summary>The kept ground of a base's cells: tonnes by the cell, NaN — did not read; a cell not there is not counted yet (the
         /// plan's window counts a few a frame).</summary>
         public static Dictionary<GridCell, double> GroundOf(CelestialBody body, BaseSite site)
         {
-            string key = $"{body.name}|{site.Name}|{site.Latitude:R}|{site.Longitude:R}";
+            string key = GroundKey(body, site);
             if (!Grounds.TryGetValue(key, out var d)) Grounds[key] = d = new Dictionary<GridCell, double>();
             return d;
         }
 
         /// <summary>Р90: the slab under a point (a node with no plan: the ground under the vessel that queues), t; NaN — not read.</summary>
-        public static double SlabTonnesAt(CelestialBody body, double lat, double lon)
+        public static double SlabTonnesAt(CelestialBody body, double lat, double lon) => SlabTonnesAt(body, lat, lon, out _);
+
+        /// <summary>The same, and how the slab lies (<paramref name="angle"/>, SlabRules.Angle).</summary>
+        public static double SlabTonnesAt(CelestialBody body, double lat, double lon, out double angle)
         {
+            angle = 0;
             var n = Numbers;
             if (n == null || body == null) return double.NaN;
             string key = $"{body.name}|{lat:R}|{lon:R}";
-            if (PointTonnes.TryGetValue(key, out double t)) return t;
-            t = Ground(body, n, (e, no) => PlanGrid.At(lat, lon, e, no, body.Radius), () => key);
+            if (PointTonnes.TryGetValue(key, out double t))
+            {
+                angle = PointAngles.TryGetValue(key, out double a) ? a : 0;
+                return t;
+            }
+            t = Ground(body, n, (e, no) => PlanGrid.At(lat, lon, e, no, body.Radius), () => key, out angle);
             PointTonnes[key] = t;
+            PointAngles[key] = angle;
             return t;
         }
 
-        static double Ground(CelestialBody body, SlabNumbers n, Func<double, double, (double Lat, double Lon)> at, Func<string> where)
+        /// <summary>The slab over the ground at a place: how it lies by the slope there, then its concrete by the 25 points under the foot
+        /// so turned (Р90; Д-build-8 — the player's answer). NaN — the ground did not read (said once).</summary>
+        static double Ground(CelestialBody body, SlabNumbers n, Func<double, double, (double Lat, double Lon)> at, Func<string> where, out double angle)
         {
+            angle = 0;
             try
             {
-                var heights = new List<double>(SlabRules.Side * SlabRules.Side);
-                foreach (var (e, no) in SlabRules.Points(n))
+                double Height((double East, double North) p)
                 {
-                    var (lat, lon) = at(e, no);
-                    heights.Add(body.TerrainAltitude(lat, lon, true));
+                    var (lat, lon) = at(p.East, p.North);
+                    return body.TerrainAltitude(lat, lon, true);
                 }
+                var slope = SlabRules.SlopePoints();
+                double lies = SlabRules.Angle(slope, slope.Select(Height).ToList());
+                var heights = SlabRules.Points(n, double.IsNaN(lies) ? 0 : lies).Select(Height).ToList();
+                if (!double.IsNaN(lies)) angle = lies;
                 double t = SlabRules.Tonnes(n, heights);
                 if (double.IsNaN(t))
                 {
@@ -180,6 +221,28 @@ namespace Homestead.Construction
             var t = new Taken();
             if (site == null) return t;
             t.Zones = BaseZones.MapOf(site, b);
+            Hold(t, body, biome, site, b);
+            if (b != null)
+                foreach (var v in VesselsOn(b, site, except))
+                    foreach (var c in v.Cells)
+                        if (!t.Vessels.ContainsKey(c)) t.Vessels[c] = v.Name;
+            return t;
+        }
+
+        /// <summary>The cells something of the base's own holds — modules with their fields, slabs, works, the pad —, without the depot's
+        /// square: a power line goes over none of them (SiteLines).</summary>
+        internal static HashSet<GridCell> BuiltCells(string body, string biome, BaseSite site, CelestialBody b)
+        {
+            var t = new Taken();
+            Hold(t, body, biome, site, b);
+            t.Held.UnionWith(t.EmptySlabs.Keys);
+            t.Held.RemoveWhere(PlanGrid.DepotZone);
+            return t.Held;
+        }
+
+        /// <summary>What is the base's own put in <paramref name="t"/>: all but the vessels and the zones.</summary>
+        static void Hold(Taken t, string body, string biome, BaseSite site, CelestialBody b)
+        {
             for (int y = -PlanGrid.DepotZoneCells; y <= PlanGrid.DepotZoneCells; y++)
                 for (int x = -PlanGrid.DepotZoneCells; x <= PlanGrid.DepotZoneCells; x++)
                     if (PlanGrid.DepotZone(new GridCell(x, y))) t.Held.Add(new GridCell(x, y));
@@ -189,12 +252,14 @@ namespace Homestead.Construction
                 if (j.IsSlab && j.HasCell) t.Held.Add(j.Cell);
                 foreach (var q in j.Squares)
                 {
-                    if (q.HasCell) t.Held.Add(q.Cell);
+                    foreach (var c in q.Cells) t.Held.Add(c);
                     if (q.CellId > 0) heldSlabs.Add(q.CellId);
                 }
             }
             foreach (var c in ConstructionScenario.CellsOf(body, biome).Where(c => c.HasCell))
             {
+                if (c.HasModule)
+                    foreach (var f in c.Field) t.Held.Add(f);
                 if (c.HasModule || heldSlabs.Contains(c.Id)) t.Held.Add(c.Cell);
                 else if (c.HasSlab && !t.Held.Contains(c.Cell)) t.EmptySlabs[c.Cell] = c;
             }
@@ -210,11 +275,6 @@ namespace Homestead.Construction
                         if (Math.Abs(mx - pe) < half + PlanGrid.CellM / 2 && Math.Abs(my - pn) < half + PlanGrid.CellM / 2) t.Held.Add(c);
                     }
             }
-            if (b != null)
-                foreach (var v in VesselsOn(b, site, except))
-                    foreach (var c in v.Cells)
-                        if (!t.Vessels.ContainsKey(c)) t.Vessels[c] = v.Name;
-            return t;
         }
 
         /// <summary>A vessel on the ground of a base (VesselsOn): its id and name, the cells it holds; whether kerbals are aboard, it
@@ -373,11 +433,28 @@ namespace Homestead.Construction
             foreach (var j in ConstructionScenario.JobsOf(body, biome))
             {
                 if (j.IsSlab && j.HasCell) cells.Add(j.Cell);
-                foreach (var q in j.Squares)
-                    if (q.HasCell) cells.Add(q.Cell);
+                foreach (var q in j.Squares) cells.UnionWith(q.Cells);
             }
             return cells;
         }
+
+        /// <summary>
+        /// 7.5 (Р88; the economy's answer to Д-build-7): how many cells besides its own a module of this recipe holds at the base — a reactor's
+        /// radiators by its power, a solar station's panels by the body; at a pole (AreaRules.PoleLatitude) a station is a mast, one cell.
+        /// 0 — a module of one cell.
+        /// </summary>
+        public static int FieldCells(BaseSite site, string recipeKey)
+        {
+            var rules = CampSites.Rules;
+            if (site == null || rules == null || string.IsNullOrEmpty(recipeKey)) return 0;
+            if (rules.Zones.TryGetValue(recipeKey, out var zone)) return zone.FieldCells;
+            if (!Solar.SolarSites.IsStation(recipeKey, out bool tracking) || Math.Abs(site.Latitude) >= AreaRules.PoleLatitude) return 0;
+            var cells = rules.StationOn(site.Body);
+            return Math.Max(0, (tracking ? cells.Tracking : cells.Fixed) - 1);
+        }
+
+        /// <summary>Why a module found no room for its field.</summary>
+        static string NoField(BaseSite site, string title, int cells) => Localizer.Format("#LOC_Homestead_Plan_NoField", title, cells, site.Name);
 
         // ------------------------------------------------------------------ «Отнести» (Р92)
 
@@ -559,7 +636,7 @@ namespace Homestead.Construction
                                 refusal = Localizer.Format("#LOC_Homestead_Slab_NoGroundHere", title);
                                 return null;
                             }
-                            sq.SlabT = SlabTonnesAt(b, vessel.latitude, vessel.longitude);
+                            sq.SlabT = SlabTonnesAt(b, vessel.latitude, vessel.longitude, out sq.Angle);
                             if (double.IsNaN(sq.SlabT))
                             {
                                 refusal = Localizer.Format("#LOC_Homestead_Slab_GroundUnread", title);
@@ -591,8 +668,9 @@ namespace Homestead.Construction
                    ?? PickInOrder(site, b, takenNow(), modules, rest.Concat(cores), false, out refusal);
         }
 
+        /// <paramref name="fields"/> false — without the modules' fields (7.5): they stand all the same, their cells alone on the plan.
         static List<PickedSquare> PickInOrder(BaseSite site, CelestialBody b, Taken taken, IList<SquareWant> modules, IEnumerable<int> order,
-                                              bool coresAtEdge, out string refusal)
+                                              bool coresAtEdge, out string refusal, bool fields = true)
         {
             refusal = null;
             var picked = new PickedSquare[modules.Count];
@@ -606,29 +684,42 @@ namespace Homestead.Construction
                 bool slab = want.Slab;
                 var sq = new PickedSquare { Title = title, NeedsSlab = slab, HasCell = true, Key = want.Key, Kind = want.Kind };
                 bool Allowed(GridCell c) => zones == null || zones.Allows(c, want.Kind, site.Radius);
+                // 7.5: the cells of its field round the cell, of the free ones
+                int cells = fields ? FieldCells(site, want.Key) : 0;
+                bool noField = false;
+                bool Room(GridCell c)
+                {
+                    sq.Field = AreaRules.Field(c, cells, f => PlanGrid.Inside(f, site.Radius) && taken.Free(f));
+                    if (sq.Field.Count == cells) return true;
+                    noField = true;
+                    return false;
+                }
                 void Take(GridCell c)
                 {
                     taken.Held.Add(c);
+                    taken.Held.UnionWith(sq.Field);
                     zones?.Add(c, want.Kind, title);
                     picked[at] = sq;
                 }
                 // a reactor at the edge: the buildings with people of the batch still to place; -1 — another module
                 int left = coresAtEdge && zones != null && want.Kind?.Zone != null
                     ? modules.Where((m, i) => picked[i] == null && m.Kind?.People == true).Count() : -1;
-                var empty = slab ? taken.EmptySlabs.Where(kv => Allowed(kv.Key) && (left < 0 || zones.LeavesRoom(ring, taken.Free, kv.Key, want.Kind, left))).ToList() : null;
+                var empty = slab ? taken.EmptySlabs.Where(kv => Allowed(kv.Key) && (left < 0 || zones.LeavesRoom(ring, taken.Free, kv.Key, want.Kind, left))
+                                                                && Room(kv.Key)).ToList() : null;
                 if (left >= 0 && (empty == null || empty.Count == 0))
                 {
                     var edge = zones.AtEdge(ring, taken.Free, want.Kind, site.Radius, left);
                     // on a slab — the flattest of them (Р90)
                     if (slab)
                         edge = edge.Select(c => (C: c, T: SlabTonnes(b, site, c))).Where(x => !double.IsNaN(x.T)).OrderBy(x => x.T).Select(x => x.C).ToList();
-                    if (edge.Count == 0)
+                    int fits = edge.FindIndex(Room);
+                    if (fits < 0)
                     {
-                        refusal = BaseZones.Refusal(site, title, want.Kind, people);
+                        refusal = noField ? NoField(site, title, cells) : BaseZones.Refusal(site, title, want.Kind, people);
                         return null;
                     }
-                    sq.Cell = edge[0];
-                    if (slab) sq.SlabT = SlabTonnes(b, site, sq.Cell);
+                    sq.Cell = edge[fits];
+                    if (slab) CountSlab(sq, b, site);
                     Take(sq.Cell);
                     continue;
                 }
@@ -638,6 +729,7 @@ namespace Homestead.Construction
                     var best = empty.OrderBy(kv => ((long)kv.Key.X * kv.Key.X + (long)kv.Key.Y * kv.Key.Y) * (left >= 0 ? -1 : 1)).First();
                     sq.Cell = best.Key;
                     sq.CellId = best.Value.Id;
+                    Room(best.Key);
                     taken.EmptySlabs.Remove(best.Key);
                     Take(best.Key);
                     continue;
@@ -652,6 +744,7 @@ namespace Homestead.Construction
                             barred = true;
                             continue;
                         }
+                        if (!Room(c)) continue;
                         sq.Cell = c;
                         found = true;
                         break;
@@ -673,7 +766,7 @@ namespace Homestead.Construction
                         bool last = ++seen >= Candidates;
                         double t = SlabTonnes(b, site, c);
                         if (double.IsNaN(t)) unread = true;
-                        else if (t < bestT - 1e-9)
+                        else if (t < bestT - 1e-9 && Room(c))
                         {
                             bestT = t;
                             sq.Cell = c;
@@ -686,11 +779,15 @@ namespace Homestead.Construction
                         refusal = Localizer.Format("#LOC_Homestead_Slab_GroundUnread", title);
                         return null;
                     }
-                    sq.SlabT = bestT;
+                    if (found)
+                    {
+                        Room(sq.Cell);   // the last cell looked at may be another
+                        CountSlab(sq, b, site);
+                    }
                 }
                 if (!found)
                 {
-                    refusal = barred ? BaseZones.Refusal(site, title, want.Kind, people) : Localizer.Format("#LOC_Homestead_Slab_NoRoom", title, site.Name);
+                    refusal = noField ? NoField(site, title, cells) : barred ? BaseZones.Refusal(site, title, want.Kind, people) : Localizer.Format("#LOC_Homestead_Slab_NoRoom", title, site.Name);
                     return null;
                 }
                 Take(sq.Cell);
@@ -724,7 +821,9 @@ namespace Homestead.Construction
             }
             var taken = TakenOf(body, biome, site, b);
             var rest = (others ?? Enumerable.Empty<PickedSquare>()).Where(q => q.HasCell).ToList();
-            var also = new HashSet<GridCell>(rest.Select(q => q.Cell));
+            var also = new HashSet<GridCell>(rest.SelectMany(q => new[] { q.Cell }.Concat(q.Field)));
+            int cells = FieldCells(site, module.Key);
+            bool noField = false;
             foreach (var q in rest) taken.Zones?.Add(q.Cell, q.Kind, q.Title);
             bool unread = false, barred = false;
             foreach (var c in PlanGrid.Around(want, NearRings))
@@ -736,6 +835,12 @@ namespace Homestead.Construction
                     continue;
                 }
                 var sq = new PickedSquare { HasCell = true, Cell = c, NeedsSlab = slab, Title = title ?? "", Key = module.Key, Kind = module.Kind };
+                sq.Field = AreaRules.Field(c, cells, f => PlanGrid.Inside(f, site.Radius) && taken.Free(f) && !also.Contains(f));
+                if (sq.Field.Count < cells)
+                {
+                    noField = true;
+                    continue;
+                }
                 if (taken.EmptySlabs.TryGetValue(c, out var empty))
                 {
                     if (!slab) continue;
@@ -744,7 +849,7 @@ namespace Homestead.Construction
                 }
                 if (slab)
                 {
-                    sq.SlabT = SlabTonnes(b, site, c);
+                    CountSlab(sq, b, site);
                     if (double.IsNaN(sq.SlabT))
                     {
                         unread = true;
@@ -754,6 +859,7 @@ namespace Homestead.Construction
                 return sq;
             }
             why = unread ? Localizer.Format("#LOC_Homestead_Slab_GroundUnread", title)
+                : noField ? NoField(site, title, cells)
                 : barred ? BaseZones.Refusal(site, title, module.Kind, (taken.Zones?.People.Count ?? 0) + (module.Kind?.People == true ? 1 : 0))
                 : Localizer.Format("#LOC_Homestead_Slab_NoRoom", title, site.Name);
             return null;
@@ -795,9 +901,25 @@ namespace Homestead.Construction
                 }
                 else if (sq.NeedsSlab)
                 {
-                    sq.SlabT = SlabTonnes(b, site, sq.Cell);
+                    CountSlab(sq, b, site);
                     if (double.IsNaN(sq.SlabT)) return Localizer.Format("#LOC_Homestead_Slab_GroundUnread", sq.Title);
                 }
+            }
+            // 7.5: their fields — one that still holds stays as it is (the player set the others round it), the rest are counted anew round
+            // all the batch's own squares, the small ones first
+            bool Open(GridCell f) => PlanGrid.Inside(f, site.Radius) && taken.Free(f) && !seen.Contains(f);
+            var anew = new List<(PickedSquare Sq, int Cells)>();
+            foreach (var sq in squares)
+            {
+                int cells = FieldCells(site, sq.Key);
+                if (sq.Field.Count == cells && sq.Field.All(Open)) seen.UnionWith(sq.Field);
+                else anew.Add((sq, cells));
+            }
+            foreach (var (sq, cells) in anew.OrderBy(x => x.Cells))
+            {
+                sq.Field = AreaRules.Field(sq.Cell, cells, Open);
+                if (sq.Field.Count < cells) return NoField(site, sq.Title, cells);
+                seen.UnionWith(sq.Field);
             }
             return null;
         }
@@ -823,10 +945,10 @@ namespace Homestead.Construction
                 {
                     // in the depot all the same: squares by what is free alone (a queue's batch of a save before 7.2 was not asked)
                     Debug.LogError($"[Homestead] plan: no squares at {body}:{biome} for {string.Join(", ", modules.Select(m => m.Title).ToArray())} " +
-                                   $"by the reactors' zones ({why}) — the nearest free ones");
+                                   $"by the reactors' zones and their fields ({why}) — the nearest free ones, without the fields");
                     var free = TakenOf(body, biome, site, b, vanishing);
                     free.Zones = null;
-                    squares = PickInOrder(site, b, free, modules, Enumerable.Range(0, modules.Count), false, out why);
+                    squares = PickInOrder(site, b, free, modules, Enumerable.Range(0, modules.Count), false, out why, false);
                 }
                 if (squares == null)
                 {
@@ -838,7 +960,7 @@ namespace Homestead.Construction
                 {
                     var cell = new PlanCell
                     {
-                        Body = body, Biome = biome, HasCell = true, X = sq.Cell.X, Y = sq.Cell.Y, Module = sq.Title ?? "",
+                        Body = body, Biome = biome, HasCell = true, X = sq.Cell.X, Y = sq.Cell.Y, Field = sq.Field, Module = sq.Title ?? "",
                         ModuleUT = Planetarium.GetUniversalTime(),
                     };
                     if (ConstructionScenario.AddCell(cell)) Valve.DebtValve.Stood(body, biome, sq.Title, cell.Id);
@@ -926,6 +1048,7 @@ namespace Homestead.Construction
         public static double TakeTanks(string body, string biome, double t, string resource)
         {
             double left = Math.Max(0, t);
+            Acceptance.AcceptanceRun.Touched(FlightGlobals.ActiveVessel);   // a ship under measurement holds levels that are not its own
             foreach (var (r, can) in TankParts(body, biome, resource).ToList())
             {
                 if (left <= SlabRules.Eps) break;
@@ -968,12 +1091,12 @@ namespace Homestead.Construction
             var b = FlightGlobals.GetBodyByName(body);
             var lines = new List<string> { $"{body}:{biome}: slabs bind {Slabs(body, biome)}, plan {(site == null ? "none" : site.ToString())}" };
             foreach (var c in ConstructionScenario.CellsOf(body, biome))
-                lines.Add($"cell {c.Id} at {c.Where}: slab {c.SlabT:0.###} t set at {c.CuredUT:0} module «{c.Module}» since {c.ModuleUT:0}");
+                lines.Add($"cell {c.Id} at {c.Where}: slab {c.SlabT:0.###} t angle {c.Angle:0.#} set at {c.CuredUT:0} module «{c.Module}» field {c.Field.Count} since {c.ModuleUT:0}");
             foreach (var j in ConstructionScenario.JobsOf(body, biome))
             {
                 if (j.IsSlab) lines.Add($"work {j.Id} slab at {j.Where} for {j.ForJob}");
                 foreach (var q in j.Squares)
-                    lines.Add($"work {j.Id} square {q.Where} slab={q.NeedsSlab} slabJob={q.SlabJob} cell={q.CellId} «{q.Title}»");
+                    lines.Add($"work {j.Id} square {q.Where} field {q.Field.Count} slab={q.NeedsSlab} slabJob={q.SlabJob} cell={q.CellId} «{q.Title}»");
             }
             if (site == null || b == null) return string.Join("\n", lines);
             var zones = BaseZones.MapOf(site, b);
@@ -1005,13 +1128,14 @@ namespace Homestead.Construction
             if (site == null || b == null || n == null) return $"no plan at {body}:{biome} (or the slab's numbers not read)";
             var c = new GridCell(x, y);
             var (me, mn) = PlanGrid.Middle(c);
-            var hs = SlabRules.Points(n).Select(p =>
+            double t = SlabTonnes(b, site, c), angle = AnglesOf(b, site).TryGetValue(c, out double a) ? a : 0;
+            var hs = SlabRules.Points(n, angle).Select(p =>
             {
                 var (lat, lon) = PlanGrid.At(site.Latitude, site.Longitude, me + p.East, mn + p.North, b.Radius);
                 return b.TerrainAltitude(lat, lon, true);
             }).ToList();
             var (la, lo) = PlanGrid.At(site.Latitude, site.Longitude, me, mn, b.Radius);
-            return $"cell {c} at {la:0.######}, {lo:0.######}: slab {SlabTonnes(b, site, c):0.###} t; heights " +
+            return $"cell {c} at {la:0.######}, {lo:0.######}: slab {t:0.###} t, angle {angle:0.#}; heights " +
                    string.Join(" ", hs.Select(h => h.ToString("0.###")).ToArray()) + $"; max-min {hs.Max() - hs.Min():0.###} m";
         }
     }

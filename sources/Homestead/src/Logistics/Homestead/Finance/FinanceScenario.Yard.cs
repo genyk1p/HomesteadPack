@@ -14,6 +14,13 @@ namespace Homestead.Finance
         /// costs when it is placed, what its cancel gives back. The same rules of the money as the yard's.</summary>
         public const string ModuleArticle = "module";
 
+        /// <summary>The journal's article of a ship's maintenance by a node's yard (todo/eng-tz.md Э9г). The same rules of the money.</summary>
+        public const string ServiceArticle = "node_service";
+
+        /// <summary>The journal's article of a real ship taken into a node (todo/accept-tz.md, Д8-2, ПМ15): the modules' price over the
+        /// ship's own. The same rules of the money, paid at once.</summary>
+        public const string AcceptArticle = "acceptance";
+
         /// <summary>
         /// Why an order of <paramref name="price"/> cannot be paid now (РС5: the price may not take the account with the colonies'
         /// debt below zero — the same rule as the VAB's queue, ФН16), or null.

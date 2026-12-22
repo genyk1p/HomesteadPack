@@ -127,7 +127,8 @@ namespace Homestead.Departments
             var reg = Routes.Fleets.Registry;
             if (reg == null || !reg.TryGetDepot(b, bi, out var depot) || depot == null) return L("NoDepot", ModuleBuilds.BodyTitle(b));
             // ОТ22: on Kerbin's surface the construction department puts modules up
-            if (Colonies.Places.IsHomeSurfaceDepot(b, bi)) return Localizer.Format("#LOC_Homestead_Dept_HomeSurface");
+            if (Colonies.Places.IsHomeSurfaceDepot(b, bi))
+                return HomeSites.SitesWindow.Here ? HomeSites.SitesWindow.Show(b + ":" + bi) : Localizer.Format("#LOC_Homestead_Dept_HomeSurface");
             if (HsCanvas.Get() == null)
             {
                 Debug.LogError($"[Homestead] module build window: {b}:{bi} — the UI canvas is not up");
@@ -634,7 +635,7 @@ namespace Homestead.Departments
         }
 
         /// <summary>The account after the price and the next payday's forecast (as the VAB's question, ShipDoors.Confirm).</summary>
-        static List<string> PaydayLines(double price)
+        internal static List<string> PaydayLines(double price)
         {
             var lines = new List<string>();
             var s = FinanceScenario.Instance;

@@ -66,6 +66,13 @@ namespace Homestead
         [KSPField(isPersistant = true)]
         public string sealedFuel = string.Empty;
 
+        /// <summary>7.5: half of a solar station taken down by a brigade (Construction/Halves): half the mass and price of its recipe; it
+        /// joins no depot till two of them on one warehouse become a whole one.</summary>
+        [KSPField(isPersistant = true)]
+        public bool half;
+
+        double Share => half ? 0.5 : 1;
+
         /// <summary>The saved fields' names, for a part stored as a snapshot.</summary>
         internal const string SelectedRecipeField = nameof(selectedRecipeIndex);
         internal const string SelectedRecipeKeyField = nameof(selectedRecipeKey);
@@ -96,6 +103,7 @@ namespace Homestead
                 Messenger.DisplayMessage(Localizer.Format("#LOC_Homestead_RECIPE_EDITOR_ONLY_MESSAGE"));
                 return;
             }
+            if (half) return;   // half of that very station: no other recipe (its button is off)
             var previousRecipeName = selectedRecipeName;
             selectedRecipeIndex = _nextRecipeIndex;
             MoveNext();
@@ -172,7 +180,7 @@ namespace Homestead
         public float GetModuleMass(float defaultMass, ModifierStagingSituation sit)
         {
             var o = SelectedOption;
-            return o != null && o.ModuleMass > 0 ? (float)(o.ModuleMass - defaultMass) : 0f;
+            return o != null && o.ModuleMass > 0 ? (float)(o.ModuleMass * Share - defaultMass) : 0f;
         }
 
         public ModifierChangeWhen GetModuleMassChangeWhen() => ModifierChangeWhen.FIXED;
@@ -184,7 +192,7 @@ namespace Homestead
         {
             var o = SelectedOption;
             var config = part != null && part.partInfo != null ? part.partInfo.cost : float.NaN;
-            return o != null && o.ModuleCost > 0 && !float.IsNaN(config) ? (float)(o.ModuleCost - config) : 0f;
+            return o != null && o.ModuleCost > 0 && !float.IsNaN(config) ? (float)(o.ModuleCost * Share - config) : 0f;
         }
 
         public ModifierChangeWhen GetModuleCostChangeWhen() => ModifierChangeWhen.FIXED;
@@ -289,7 +297,8 @@ namespace Homestead
             var nextRecipeName = _recipeOptions[_nextRecipeIndex].DisplayName;
             Events["SwapRecipe"].guiName = selectedRecipeName + " => " + nextRecipeName;
             // nothing else open: no swap to offer
-            Events["SwapRecipe"].active = _nextRecipeIndex != selectedRecipeIndex;
+            Events["SwapRecipe"].active = _nextRecipeIndex != selectedRecipeIndex && !half;
+            if (half) selectedRecipeName = Localizer.Format("#LOC_Homestead_Half_Title", selectedRecipeName);
             var piece = Homestead.PartInfo.PieceInfo.Selected(part, _recipeOptions[selectedRecipeIndex].RecipeKey);
             pieceText = piece ?? string.Empty;
             Fields[nameof(pieceText)].guiActiveEditor = piece != null;

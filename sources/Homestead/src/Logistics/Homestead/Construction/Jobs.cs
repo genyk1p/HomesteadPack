@@ -24,7 +24,8 @@ namespace Homestead.Construction
     /// of ConstructionScenario; the CP come from Brigades (<see cref="Credit"/>). «Упаковать» (Р25, portion 7-1г-2) — a work of
     /// the same queue: JobsPack.cs. The squares of the base's plan and the slabs under the modules (7.2) — JobsSlab.cs; «Отнести» a
     /// vessel out of a square (Р92, 7-2в) — JobsCarry.cs; a ship of the colony's yard (7-6в-3) — JobsYard.cs; the berms of the
-    /// buildings with people (8.5) — JobsBerm.cs.
+    /// buildings with people (8.5) — JobsBerm.cs; the maintenance of a ship (Э9г, Э9д) — JobsService.cs; a solar station taken
+    /// down (7.5) — JobsStrip.cs.
     /// </summary>
     internal static partial class Jobs
     {
@@ -48,6 +49,7 @@ namespace Homestead.Construction
         {
             _spare.Clear();
             _modulesChecked.Clear();
+            _upkeepChecked.Clear();
             // a save's works have its own ids: a failure of a work of this save is said again, not hidden by one of the last
             _said.Clear();
             _pieceTried.Clear();   // a pack of this save before 0.8.127 is counted again
@@ -81,8 +83,8 @@ namespace Homestead.Construction
             }
         }
 
-        /// <summary>The CP a work may take now (Give): a ship of the yard or a module's build — up to its cap (РС7, ОТ28).</summary>
-        static double WorkFor(JobRecord j) => j.IsYard || j.IsModule ? Math.Min(j.Work, Math.Max(0, j.YardCap)) : j.Work;
+        /// <summary>The CP a work may take now (Give): a ship of the yard, a module's build, a ship's maintenance — up to its cap (РС7, ОТ28).</summary>
+        static double WorkFor(JobRecord j) => j.IsYard || j.IsModule || j.IsService ? Math.Min(j.Work, Math.Max(0, j.YardCap)) : j.Work;
 
         static double Give(List<JobRecord> queue, double cpDays)
         {
@@ -150,6 +152,10 @@ namespace Homestead.Construction
                     else if (j.IsYard) FinishYard(j);
                     else if (j.IsModule) FinishModule(j, depot);
                     else if (j.IsBerm) FinishBerm(j, depot as Depot);
+                    else if (j.IsService) FinishService(j, depot);
+                    else if (j.IsStrip) FinishStrip(j, depot as Depot);
+                    else if (j.IsLine) FinishLine(j);
+                    else if (j.IsField) FinishField(j, depot as Depot);
                     else Finish(j, depot);
                 }
                 catch (Exception e)
@@ -200,6 +206,14 @@ namespace Homestead.Construction
                 return LookAtCrane(j, brigade, cp, going);
             if (j.IsBerm)
                 return LookAtBerm(j, depot, brigade, cp, going);
+            if (j.IsService)
+                return LookAtService(j, depot, brigade, cp, going);
+            if (j.IsStrip)
+                return LookAtStrip(j, depot, brigade, cp, going);
+            if (j.IsLine)
+                return LookAtLine(j, brigade, cp, going);
+            if (j.IsField)
+                return LookAtField(j, depot, brigade, cp, going);
             if (j.IsPack && !PackModuleHere(j))
                 return going;   // gone (the work went with it) or away: said there
             // 7.2: its slabs still to cast or setting, a vessel in a square (Р41, Р92)
@@ -343,6 +357,33 @@ namespace Homestead.Construction
                 j.HeaviestTitle = j.Titles;
                 return;
             }
+            if (j.IsService)
+            {
+                j.Titles = Localizer.Format("#LOC_Homestead_Upkeep_JobTitle", j.Upkeep?.Vessel ?? "?");
+                j.MassT = j.Work;
+                j.HeaviestT = 0;
+                j.HeaviestTitle = j.Titles;
+                return;
+            }
+            if (j.IsLine)
+            {
+                DescribeLine(j);
+                return;
+            }
+            if (j.IsField)
+            {
+                DescribeField(j);
+                return;
+            }
+            if (j.IsStrip)
+            {
+                // taken apart where it stands: nothing to lift, its half falls on the warehouse
+                j.Titles = H("JobTitle", j.Title);
+                j.MassT = j.PackT;
+                j.HeaviestT = 0;
+                j.HeaviestTitle = j.Titles;
+                return;
+            }
             if (j.IsCrane)
             {
                 // the crane raises itself: no weight to lift (JobsCrane)
@@ -418,7 +459,7 @@ namespace Homestead.Construction
         }
 
         /// <summary>Why a checked batch may not join now: its refusal, a light to count, a waste route no longer there.</summary>
-        static string Blocked(DeployPlan plan) =>
+        internal static string Blocked(DeployPlan plan) =>
             plan.Refusal
             ?? (plan.LightFor != null ? Localizer.Format("#LOC_Homestead_Job_WaitsLight", plan.LightFor)
                 : plan.AskRoutes != null ? Localizer.Format("#LOC_Homestead_Job_WaitsRoute")
@@ -693,6 +734,18 @@ namespace Homestead.Construction
             }
             if (j.IsBerm)
                 return CancelBerm(j);
+            if (j.IsStrip)
+                return CancelStrip(j);
+            if (j.IsLine)
+                return CancelLine(j);
+            if (j.IsField)
+                return CancelField(j);
+            if (j.IsService)
+            {
+                string said = DropService(j, null);
+                _next = 0;
+                return said;
+            }
             if (j.IsCrane)
             {
                 // the crane stays as it was: nothing to give back
@@ -774,7 +827,7 @@ namespace Homestead.Construction
                     why = plan.Refusal;
                     return null;
                 }
-                var left = ConstructionScenario.PlacesOf(body, biome).Where(p => batch.All(b => b.PlaceId != p.Id) && CampDeploy.IsModule(p.Part)).ToList();
+                var left = ConstructionScenario.PlacesOf(body, biome).Where(p => batch.All(b => b.PlaceId != p.Id) && CampDeploy.IsModule(p.Part) && !Halves.IsHalf(p.Part)).ToList();
                 var offers = left.Select(p => gives.TryGetValue(p.Id, out var g) ? g : gives[p.Id] = Gives(p, body, biome)).ToList();
                 int best = JobRules.BestCover(plan.Missing, offers);
                 if (best < 0)
@@ -829,6 +882,10 @@ namespace Homestead.Construction
                 return Localizer.Format("#LOC_Homestead_Job_PackLine", number, j.Title, IntoText(j.Into), Tonnes(j.Done), Tonnes(j.Work));
             if (j.IsCarry)
                 return Localizer.Format("#LOC_Homestead_Carry_Line", number, j.Vessel, Tonnes(j.Done), Tonnes(j.Work));
+            if (j.IsLine)
+                return P("JobLine", number, j.Titles, UI.Core.NumberFormat.Number(Math.Floor(j.Work > 0 ? Math.Min(1, j.Done / j.Work) * 100 : 0), 0, Ru));
+            if (j.IsStrip)
+                return H("Line", number, j.Titles, Tonnes(j.Done), Tonnes(j.Work));
             if (j.IsCrane)
                 return Localizer.Format("#LOC_Homestead_Crane_Line", number, j.Titles, Tonnes(j.Done), Tonnes(j.Work));
             if (j.IsYard)
@@ -837,6 +894,10 @@ namespace Homestead.Construction
             if (j.IsModule)
                 return Localizer.Format("#LOC_Homestead_Dept_Line", number, j.Titles, Tonnes(j.Done), Tonnes(j.Work),
                     UI.Core.NumberFormat.Number(Math.Floor(ModuleShare(j) * 100), 0, Ru));
+            if (j.IsService)
+                return Localizer.Format("#LOC_Homestead_Upkeep_Line", number, j.Titles, Service.FlightService.Number(j.Done * 1000), Service.FlightService.Number(j.Work * 1000),
+                    UI.Core.NumberFormat.Number(Math.Floor(UpkeepShare(j) * 100), 0, Ru),
+                    Localizer.Format(j.Upkeep?.IsShop == true ? "#LOC_Homestead_Upkeep_ByShop" : "#LOC_Homestead_Upkeep_ByYard"));
             if (j.IsBerm)
                 return B("Line", number, j.Titles, Tonnes(j.Work > 0 ? j.BermT * Math.Min(1, j.Done / j.Work) : 0), Tonnes(j.BermT));
             if (j.IsSlab)
@@ -866,7 +927,7 @@ namespace Homestead.Construction
                           $"places=[{string.Join(", ", j.Places.Select(p => $"{p.Id} {p.PartName} ×{p.Quantity}").ToArray())}] " +
                           $"mass={j.MassT:0.###} t heaviest={j.HeaviestT:0.###} t «{j.HeaviestTitle}»" +
                           (j.IsPack ? $" part={j.PartId} {j.PartName} vessel=«{j.Vessel}» into={j.Into}" : "") +
-                          (j.IsSlab ? $" slab={j.SlabT:0.###} t at {j.Where} tank={j.TankT:0.###} stream={j.StreamT:0.###} got={j.GotT:0.######} " +
+                          (j.IsSlab ? $" slab={j.SlabT:0.###} t at {j.Where} angle={j.Angle:0.#} tank={j.TankT:0.###} stream={j.StreamT:0.###} got={j.GotT:0.######} " +
                                       $"flow={j.Flow}@{j.FlowUT:0} for={j.ForJob}" : "") +
                           (j.IsBerm ? $" module={j.ModuleId} {Radiation.Core.BermRules.Key(j.Material)} {j.BermT:0.###} t got={j.GotT:0.######} " +
                                       $"flow={j.Flow}@{j.FlowUT:0} in={j.BermIn}" : "") +
@@ -875,9 +936,12 @@ namespace Homestead.Construction
                           (j.IsYard ? $" order={j.OrderId} cap={j.YardCap:0.######} materials={YardShare(j):0.######}" : "") +
                           (j.IsModule ? $" build=«{j.Build?.Part} {j.Build?.RecipeKey}» paid={j.Build?.Paid:F2} cap={j.YardCap:0.######} " +
                                         $"materials={ModuleShare(j):0.######}" : "") +
+                          (j.IsService && j.Upkeep != null ? $" by={j.Upkeep.Place} vessel=«{j.Upkeep.Vessel}» nodes=[{string.Join(", ", j.Upkeep.Nodes.Select(x => x.Part + "/" + x.Type).ToArray())}] " +
+                                        $"paid={j.Upkeep.Paid:F2} kits={j.Upkeep.Kits} maint={j.Upkeep.Maint} rate={j.Upkeep.Rate:0.###} cap={j.YardCap:0.######} stocks=[" +
+                                        string.Join("; ", j.Upkeep.Stocks.Values.Select(s => $"{s.Name} {s.Got:0.######}/{s.Need:0.######} flow {s.Flow}").ToArray()) + "]" : "") +
                           (j.Blocker != null ? $" blocker=«{j.Blocker.Name}» {j.Blocker.Id:N} crewed={j.Blocker.Crewed} active={j.Blocker.Active}" : "") +
                           (j.Squares.Count > 0 ? " squares=[" + string.Join("; ", j.Squares.Select(q =>
-                              $"{q.Where} slab={q.NeedsSlab} slabJob={q.SlabJob} cell={q.CellId}").ToArray()) + "]" : "") +
+                              $"{q.Where}{(q.Field.Count > 0 ? "+" + q.Field.Count : "")} slab={q.NeedsSlab} slabJob={q.SlabJob} cell={q.CellId}").ToArray()) + "]" : "") +
                           $" | {j.Titles} | {j.State ?? "-"}");
             }
             return string.Join("\n", lines);

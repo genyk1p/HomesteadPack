@@ -1,4 +1,4 @@
-Window Close Buttons 0.3.0
+Window Close Buttons 0.3.2
 
 A close button «×» in the windows that close only by the second press of their toolbar button:
 - every stock toolbar app (messages, resources, alarm clock, action groups, contracts, engineer's

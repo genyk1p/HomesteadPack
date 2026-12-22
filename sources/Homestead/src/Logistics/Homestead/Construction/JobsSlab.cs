@@ -138,7 +138,7 @@ namespace Homestead.Construction
             var rules = CampSites.Rules;
             foreach (var q in sp.Squares)
                 job.Squares.Add(new JobRecord.Square { HasCell = q.HasCell, X = q.Cell.X, Y = q.Cell.Y, NeedsSlab = q.NeedsSlab, Title = q.Title, CellId = q.CellId,
-                    Key = q.Key ?? "", People = q.Kind?.People == true });
+                    Key = q.Key ?? "", People = q.Kind?.People == true, Field = q.Field });
             if (sp.NewSlabs.Count == 0) return messages;
             // РД6: the berm of living quarters stays before them
             var before = ConstructionScenario.JobsOf(job.Body, job.Biome).FirstOrDefault(w => !w.IsSlab && !w.Started && !IsHabitatBerm(w));
@@ -148,11 +148,11 @@ namespace Homestead.Construction
             {
                 var q = job.Squares[sp.NewSlabs[k]];
                 var (tank, stream) = sp.Split.Slabs[k];
-                double t = sp.Squares[sp.NewSlabs[k]].SlabT;
+                double t = sp.Squares[sp.NewSlabs[k]].SlabT, angle = sp.Squares[sp.NewSlabs[k]].Angle;
                 var slab = new JobRecord
                 {
                     Kind = JobRecord.Slab, Body = job.Body, Biome = job.Biome, QueuedUT = Now, HasCell = q.HasCell, X = q.X, Y = q.Y,
-                    SlabT = t, TankT = tank, StreamT = stream, Work = SlabRules.Work(rules.Slab, t), ForJob = job.Id,
+                    SlabT = t, Angle = angle, TankT = tank, StreamT = stream, Work = SlabRules.Work(rules.Slab, t), ForJob = job.Id,
                 };
                 if (!ConstructionScenario.InsertJob(slab, before))
                     throw new InvalidOperationException($"the slab at {q.Where} of work {job.Id} was not queued (the scenario not loaded)");
@@ -308,7 +308,7 @@ namespace Homestead.Construction
             double cure = (rules?.Slab?.CureDays ?? 0) * DaySeconds;
             var cell = new PlanCell
             {
-                Body = j.Body, Biome = j.Biome, HasCell = j.HasCell, X = j.X, Y = j.Y, SlabT = j.SlabT, CuredUT = Now + cure,
+                Body = j.Body, Biome = j.Biome, HasCell = j.HasCell, X = j.X, Y = j.Y, SlabT = j.SlabT, Angle = j.Angle, CuredUT = Now + cure,
             };
             if (!ConstructionScenario.AddCell(cell))
             {
@@ -359,7 +359,7 @@ namespace Homestead.Construction
                 if (toCast > 0) return Localizer.Format("#LOC_Homestead_Slab_StateWaitsSlabs", toCast);
                 if (setting > 0) return Localizer.Format("#LOC_Homestead_Slab_StateSetting", Days(DaySeconds > 0 ? setting / DaySeconds : 0));
             }
-            var vessel = BasePlan.VesselIn(j.Body, j.Biome, j.Squares.Where(q => q.HasCell).Select(q => q.Cell));
+            var vessel = BasePlan.VesselIn(j.Body, j.Biome, j.Squares.SelectMany(q => q.Cells));
             return vessel != null ? Blocked(j, vessel) : null;
         }
 
@@ -383,10 +383,11 @@ namespace Homestead.Construction
                 {
                     cell.Module = q.Title;
                     cell.ModuleUT = now;
+                    cell.Field = q.Field;
                 }
                 else if (q.HasCell)
                 {
-                    cell = new PlanCell { Body = j.Body, Biome = j.Biome, HasCell = true, X = q.X, Y = q.Y, Module = q.Title, ModuleUT = now };
+                    cell = new PlanCell { Body = j.Body, Biome = j.Biome, HasCell = true, X = q.X, Y = q.Y, Field = q.Field, Module = q.Title, ModuleUT = now };
                     if (!ConstructionScenario.AddCell(cell)) cell = null;
                 }
                 if (cell != null) Valve.DebtValve.Stood(j.Body, j.Biome, q.Title, cell.Id);
@@ -435,7 +436,7 @@ namespace Homestead.Construction
             if (sp == null) return $"no squares ({(plan.Refusal ?? "slabs do not bind here")})";
             var lines = new List<string> { $"source {Source}; tanks {sp.TanksT:0.###} t, free stream {sp.StreamTPerDay:0.###} t/day; refusal: {sp.Refusal ?? "-"}" };
             foreach (var q in sp.Squares)
-                lines.Add($"square {q.Where} slab={q.NeedsSlab} new {q.SlabT:0.###} t reuse cell {q.CellId} «{q.Title}»");
+                lines.Add($"square {q.Where} field [{AreaRules.Text(q.Field)}] slab={q.NeedsSlab} new {q.SlabT:0.###} t angle {q.Angle:0.#} reuse cell {q.CellId} «{q.Title}»");
             if (sp.Split != null)
                 lines.Add($"concrete {sp.Split.NeedT:0.###} t: tanks {sp.Split.TankT:0.###}, stream {sp.Split.StreamT:0.###} ({sp.Split.StreamDays:0.###} days)");
             lines.Add("note: " + (sp.Note ?? "-"));

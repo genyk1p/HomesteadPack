@@ -285,7 +285,7 @@ namespace Homestead.Solar
             var body = founder?.mainBody ?? FlightGlobals.GetBodyByName(site?.Body);
             if (site == null || body == null)
                 return;
-            Enqueue(new Job { Body = body, Biome = site.Name, Name = site.Name, Site = site, Lat = site.Latitude, Lon = site.Longitude,
+            Enqueue(new Job { Body = body, Biome = site.Name, Name = SolarFields.TitleOf(site.Body, site.Name), Site = site, Lat = site.Latitude, Lon = site.Longitude,
                               Ground = Ground(body, site.Latitude, site.Longitude), Announce = true });
         }
 
@@ -293,13 +293,21 @@ namespace Homestead.Solar
         /// light is counted at that vessel (Д3: «точка наблюдения — грунт под базой»).</summary>
         public static void StartAtVessel(Depot depot, Vessel vessel)
         {
-            if (depot == null || vessel == null || Pending(depot.Body, depot.Biome) != null)
-                return;
-            var body = vessel.mainBody;
-            Enqueue(new Job { Body = body, Biome = depot.Biome, Name = depot.Body + ":" + depot.Biome, Depot = depot,
-                              Lat = vessel.latitude, Lon = vessel.longitude, Ground = Ground(body, vessel.latitude, vessel.longitude),
-                              Announce = true });
+            if (vessel != null)
+                StartAt(depot, vessel.mainBody, vessel.latitude, vessel.longitude);
         }
+
+        /// <summary>The same at a point: no vessel there (ФН46: the construction department on Kerbin).</summary>
+        public static void StartAt(Depot depot, CelestialBody body, double lat, double lon)
+        {
+            if (depot == null || body == null || Pending(depot.Body, depot.Biome) != null)
+                return;
+            Enqueue(new Job { Body = body, Biome = depot.Biome, Name = depot.Body + ":" + depot.Biome, Depot = depot,
+                              Lat = lat, Lon = lon, Ground = Ground(body, lat, lon), Announce = true });
+        }
+
+        /// <summary>A field given up (7.5): its light is not counted any more — the next field of the node may get its name.</summary>
+        internal static void Drop(BaseSite site) => _jobs.RemoveAll(j => ReferenceEquals(j.Site, site));
 
         static double Ground(CelestialBody body, double lat, double lon)
         {
@@ -364,6 +372,17 @@ namespace Homestead.Solar
 
         static double Fixed(SiteSolar l, SolarSettings s) => SolarStation.Power(false, l, s, out _);
         static double Tracking(SiteSolar l, SolarSettings s) => SolarStation.Power(true, l, s, out _);
+
+        /// <summary>What one station of either kind gives at the light, whole kW; false — no light or no numbers.</summary>
+        internal static bool Both(SiteSolar l, out int fixedKw, out int trackingKw)
+        {
+            fixedKw = trackingKw = 0;
+            var s = Settings(out _);
+            if (l == null || s == null) return false;
+            fixedKw = SolarStation.Units(Fixed(l, s));
+            trackingKw = SolarStation.Units(Tracking(l, s));
+            return true;
+        }
 
         static bool Comma => Localizer.CurrentLanguage != null && Localizer.CurrentLanguage.StartsWith("ru");
 
@@ -670,6 +689,12 @@ namespace Homestead.Solar
             if (FlightGlobals.Bodies == null || FlightGlobals.Bodies.Count == 0 || s == null)
                 return;
             int queued = 0, nodes = 0, failed = 0, dropped = 0, marked = 0, waiting = 0;
+            // 7.5: a field whose light was not counted to its end before the game was left (its light has always been of this version)
+            foreach (var field in BasesScenario.Catalog.Fields.Where(f => f.Solar == null))
+            {
+                OnFounded(field, null);
+                queued++;
+            }
             foreach (var site in BasesScenario.Catalog.Bases)
             {
                 var body = FlightGlobals.GetBodyByName(site.Body);
@@ -962,7 +987,7 @@ namespace Homestead.Solar
             if (s == null)
                 return "no settings: " + why;
             var sb = new StringBuilder();
-            foreach (var site in BasesScenario.Catalog.Bases)
+            foreach (var site in BasesScenario.Catalog.Bases.Concat(BasesScenario.Catalog.Fields))
                 sb.AppendLine(site.Body + ":" + site.Name + " — " + (site.Solar == null ? "none" :
                     site.Solar + string.Format(Inv, "; fixed {0:F1}, tracking {1:F1} kW", Fixed(site.Solar, s), Tracking(site.Solar, s))));
             var reg = UnityEngine.Object.FindObjectOfType<Homestead_ScenarioModule>()?.Registry;

@@ -35,7 +35,25 @@ namespace Homestead
             double longitude,
             HarvestTypes[] harvestTypes,
             Configuration config,
-            bool forHomeworld = false)
+            bool forHomeworld = false) =>
+            GetResourceAbundance(bodyIndex, altitude, latitude, longitude, harvestTypes, config, forHomeworld, null, true);
+
+        /// <summary>
+        /// The veins a survey measures at a point. <paramref name="names"/> — the map's resource names of a harvest type (null —
+        /// ResourceMap.FetchAllResourceNames, which walks the whole resource cache every call: the prospecting count of a body,
+        /// Prospect/VeinMaps, asks 64 800 points and keeps them); <paramref name="bodyVeins"/> — with the veins of the whole body
+        /// (<see cref="BodyVeins"/>; the prospecting tab shows them apart).
+        /// </summary>
+        internal static Dictionary<string, int> GetResourceAbundance(
+            int bodyIndex,
+            double altitude,
+            double latitude,
+            double longitude,
+            HarvestTypes[] harvestTypes,
+            Configuration config,
+            bool forHomeworld,
+            Func<HarvestTypes, IList<string>> names,
+            bool bodyVeins)
         {
             if (config == null)
             {
@@ -72,9 +90,14 @@ namespace Homestead
             {
                 abundanceRequest.ResourceType = harvestType;
 
-                var harvestableResources = ResourceMap.Instance.FetchAllResourceNames(harvestType);
+                var harvestableResources = names != null ? names(harvestType) : ResourceMap.Instance.FetchAllResourceNames(harvestType);
                 foreach (var resource in harvestableResources)
                 {
+                    // a resource the depot would not take is not asked of the map (the map's call is the dear part; the result
+                    // is the same — the test stood after the call before). Y-16 б: some veins are not taken from the map's air
+                    // (Nitrogen: the ground only, Ammonia: ground and oceans) — the air of a body is its ATMOSPHERE vein
+                    if (!allowedResources.Contains(resource) || !Colonies.Units.Table.VeinTakenFrom(resource, harvestType.ToString()))
+                        continue;
                     abundanceRequest.ResourceName = resource;
 
                     var baseAbundance = ResourceMap.Instance.GetAbundance(abundanceRequest);
@@ -97,49 +120,53 @@ namespace Homestead
                         abundance = 5 * (int)Math.Round(abundance / 5d, MidpointRounding.AwayFromZero);
                     }
 
-                    // Y-16 б: some veins are not taken from the map's air (Nitrogen: the ground only, Ammonia: ground and oceans) —
-                    // the air of a body is its ATMOSPHERE vein below
-                    if (allowedResources.Contains(resource) && Colonies.Units.Table.VeinTakenFrom(resource, harvestType.ToString()))
+                    // Homestead (А3, 7т): the points above are upstream's (up to 1 000, a multiple of 5); a point is
+                    // 0.1 t a day (xenon 0.0001 of it, 7к) — the depot gets the vein in steps of the resource a day
+                    // (Economy/Units.cfg, VEIN), rounded down. A resource without a vein entry is not taken.
+                    var steps = Colonies.Units.Table.VeinSteps(resource, abundance);
+                    if (steps < 0)
                     {
-                        // Homestead (А3, 7т): the points above are upstream's (up to 1 000, a multiple of 5); a point is
-                        // 0.1 t a day (xenon 0.0001 of it, 7к) — the depot gets the vein in steps of the resource a day
-                        // (Economy/Units.cfg, VEIN), rounded down. A resource without a vein entry is not taken.
-                        var steps = Colonies.Units.Table.VeinSteps(resource, abundance);
-                        if (steps < 0)
-                        {
-                            if (WarnedNoVein.Add(resource))
-                                UnityEngine.Debug.LogWarning($"[Homestead] map vein {resource}: no VEIN or no RESOURCE step in Economy/Units.cfg — the survey does not take it");
-                            continue;
-                        }
-                        abundance = steps;
-                        var homesteadResourceName = resource + Homestead_DepotModule.HARVESTABLE_RESOURCE_SUFFIX;
-                        if (resourceList.ContainsKey(homesteadResourceName))
-                        {
-                            resourceList[homesteadResourceName] += abundance;
-                        }
-                        else
-                        {
-                            resourceList.Add(homesteadResourceName, abundance);
-                        }
+                        if (WarnedNoVein.Add(resource))
+                            UnityEngine.Debug.LogWarning($"[Homestead] map vein {resource}: no VEIN or no RESOURCE step in Economy/Units.cfg — the survey does not take it");
+                        continue;
                     }
+                    var homesteadResourceName = resource + Homestead_DepotModule.HARVESTABLE_RESOURCE_SUFFIX;
+                    resourceList.TryGetValue(homesteadResourceName, out var had);
+                    resourceList[homesteadResourceName] = (int)Math.Min(int.MaxValue, (long)had + steps);
                 }
             }
 
-            // Veins of the whole body (Economy/Units.cfg): the air (ATMOSPHERE, Y-16 а; whatever the pressure, assumption А7) and
-            // He-3 of the regolith (REGOLITH, ВЭ2) — the same vein at every surface depot of the body, which looks at the air and
-            // the ground; not in orbit (Exospheric only there)
+            if (bodyVeins)
+                AddBodyVeins(resourceList, FlightGlobals.Bodies[bodyIndex].name, harvestTypes);
+            return resourceList;
+        }
+
+        /// <summary>The veins of the whole body a survey looking at <paramref name="harvestTypes"/> finds (by vein name, «AirVein»...);
+        /// empty — none.</summary>
+        internal static Dictionary<string, int> BodyVeins(string body, HarvestTypes[] harvestTypes)
+        {
+            var veins = new Dictionary<string, int>();
+            AddBodyVeins(veins, body, harvestTypes);
+            return veins;
+        }
+
+        /// <summary>
+        /// Veins of the whole body (Economy/Units.cfg): the air (ATMOSPHERE, Y-16 а; whatever the pressure, assumption А7) and He-3
+        /// of the regolith (REGOLITH, ВЭ2) — the same vein at every surface depot of the body, which looks at the air and the
+        /// ground; not in orbit (Exospheric only there).
+        /// </summary>
+        static void AddBodyVeins(Dictionary<string, int> resourceList, string body, HarvestTypes[] harvestTypes)
+        {
             CheckBodyVeinBodies();
             foreach (var harvestType in harvestTypes.Distinct())
             {
-                foreach (var v in Colonies.Units.Table.VeinsOfBody(FlightGlobals.Bodies[bodyIndex].name, harvestType.ToString()))
+                foreach (var v in Colonies.Units.Table.VeinsOfBody(body, harvestType.ToString()))
                 {
                     var name = v.Resource + Homestead_DepotModule.HARVESTABLE_RESOURCE_SUFFIX;
                     resourceList.TryGetValue(name, out var have);
                     resourceList[name] = (int)Math.Min(int.MaxValue, (long)have + v.Steps);
                 }
             }
-
-            return resourceList;
         }
     }
 }

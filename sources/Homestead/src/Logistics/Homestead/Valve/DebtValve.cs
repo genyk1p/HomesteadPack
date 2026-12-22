@@ -110,7 +110,7 @@ namespace Homestead.Valve
         /// its record remembers it.</summary>
         internal static void Stood(string body, string biome, string title, int cellId)
         {
-            var free = DepotOf(body, biome)?.Modules.Where(m => m.CellId == 0).ToList() ?? new List<ModuleRecord>();
+            var free = DepotOf(body, biome)?.Modules.Where(m => m.CellId == 0 && m.Field.Length == 0).ToList() ?? new List<ModuleRecord>();
             // by its title; a work queued before the part or its recipe got another name (or the language changed) keeps the old
             // title in its square — then the last that joined just now
             var r = free.LastOrDefault(m => m.Title == title) ?? free.LastOrDefault(m => Planetarium.GetUniversalTime() - m.Ut < 1);
@@ -233,19 +233,23 @@ namespace Homestead.Valve
             {
                 if (resource == "Habitation" || resource == "LifeSupport")
                 {
-                    Add("Residents", at.Residents?.Count ?? 0);
+                    Add("Residents", at.Residents?.Count(r => resource == "Habitation" || !r.NoLifeSupport) ?? 0);
                     Add("Guests", Guests.At(body, biome).Count + Trips.All.Where(t => t.HeldBody == body && t.HeldBiome == biome).Sum(t => t.Kerbals.Count));
                     Add("Tickets", Tickets.HeldAt(body, biome));
                 }
+                Add("Settlement", at.Needs.TryGetValue(resource, out int needs) ? needs : 0);
                 Add("Modules", at.Modules.Where(m => !set.Contains(m)).Sum(m => Taken(m, true)));
                 Add("Routes", reg.GetRoutes().Where(x => x.OriginBody == body && x.OriginBiome == biome).Sum(x => Of(x.GetResources())) - set.Sum(Cargo));
                 Add("Hoppers", reg.GetHoppers().Where(h => ReferenceEquals(h.Depot, at)).Sum(h => Of(h.Recipe?.InputIngredients)));
+                if (resource == Solar.SolarSites.PowerResource) Add("Lines", PowerLines.GivenBy(body, biome));
                 int works = ConstructionScenario.JobsOf(body, biome).Sum(j => Of(j.Booked) + (j.Build != null ? Of(j.Build.Reserved()) : 0)
+                    + (j.Upkeep != null ? Of(j.Upkeep.Reserved()) : 0)
                     + (resource == Jobs.FlowResource(j) ? j.Flow : 0));
                 if (YardScenario.Instance != null)
                     works += YardScenario.Instance.At(body, biome).Sum(o => Of(o.Reserved()) + Of(o.RefuelReserved()));
                 Add("Works", works);
                 Add("Brigades", ConstructionScenario.AllBrigades.Where(b => b.Body == body && b.Biome == biome).Sum(b => Of(b.Booked)));
+                Add("Acceptance", Acceptance.AcceptanceRun.HeldAt(body, biome, resource));
                 Add("Other", outgoing - known - set.Sum(m => Taken(m, here) + Cargo(m)));
             }
             catch (Exception e)
@@ -298,12 +302,13 @@ namespace Homestead.Valve
             if (yard != null && outs.TryGetValue(Shipyard.LimitResource, out int limit))
             {
                 int now = Shipyard.LimitT(depot), after = Math.Max(0, now - limit);
-                foreach (var j in ConstructionScenario.JobsOf(depot.Body, depot.Biome).Where(j => j.IsYard))
+                foreach (var j in ConstructionScenario.JobsOf(depot.Body, depot.Biome).Where(j => j.IsYard || j.IsService && j.Upkeep?.IsShop == false))
                 {
-                    var o = yard.Find(j.OrderId);
-                    if (o == null || o.Built || !YardRules.Fits(o.DryT, now, YardCraft.PerModuleT, out _, out _)
-                        || YardRules.Fits(o.DryT, after, YardCraft.PerModuleT, out _, out _)) continue;
-                    lines.Add(L("StopYard", o.Name, NumberFormat.Number(o.DryT, 1, Ru), after));
+                    var o = j.IsYard ? yard.Find(j.OrderId) : null;
+                    if (j.IsYard && (o == null || o.Built)) continue;
+                    double dry = o?.DryT ?? j.Upkeep.DryT;
+                    if (!YardRules.Fits(dry, now, YardCraft.PerModuleT, out _, out _) || YardRules.Fits(dry, after, YardCraft.PerModuleT, out _, out _)) continue;
+                    lines.Add(L("StopYard", o?.Name ?? j.Upkeep.Vessel, NumberFormat.Number(dry, 1, Ru), after));
                 }
             }
             return lines;
@@ -371,6 +376,14 @@ namespace Homestead.Valve
             Jobs.Poke();
             string done = set.Count == 1 ? L("Done", set[0].Title, Node(body, biome)) : L("DoneSet", Node(body, biome), names);
             return stops.Count == 0 ? done : done + "\n" + StopsText(stops);
+        }
+
+        /// <summary>7.5: a solar station taken down by the node's brigades (Construction/JobsStrip): it leaves the node with all it took and
+        /// gave, as by the valve; the caller held its power.</summary>
+        internal static void TakeDown(Depot depot, ModuleRecord r)
+        {
+            depot.RemoveModule(r);
+            TakeOff(depot, r, depot.Body, depot.Biome, Routes.Fleets.Registry);
         }
 
         /// <summary>All the module <paramref name="r"/> took and gave (its record gone already): its streams here and where its waste

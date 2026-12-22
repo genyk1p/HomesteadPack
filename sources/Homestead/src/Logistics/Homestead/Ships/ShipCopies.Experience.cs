@@ -269,15 +269,49 @@ namespace Homestead.Ships
         #endregion
 
         #region Price in the editor
+        /// <summary>ФН42: the VAB's price of one copy of the part with the recipe <paramref name="recipe"/>, as its list places it now — the
+        /// dry price, the markup of its work by its counter (as <see cref="EditorCost"/>) and its resources. No series of a launcher. The
+        /// construction department pays it for what it puts up on Kerbin.</summary>
+        public static double VabPrice(AvailablePart info, int recipe, out double pieces, out double mult)
+        {
+            pieces = 0;
+            mult = 1;
+            var m = Finances.Model;
+            var sc = FinanceScenario.Instance;
+            if (info?.partPrefab == null || m == null || sc == null) return double.NaN;
+            double dry = RecipeSourceDry(info, recipe);
+            if (double.IsNaN(dry)) dry = SourceDry(info);
+            pieces = sc.Pieces(ModuleKey(info, recipe));
+            mult = Exp.Multiplier(m, pieces);
+            double price = dry + Exp.ModuleCost(m.LaborShare(info.name), dry, mult);
+            foreach (PartResource r in info.partPrefab.Resources)
+                if (r?.info != null) price += r.amount * r.info.unitCost;
+            return price;
+        }
+
         static bool inEditorCost;
+
+        /// <summary>Д-fin-12, Ф-17: one kind of the items stored in a container (by its counter), for the container's label in the
+        /// editor: how many pieces of it lie there (nested items included, a stack by its quantity), its counter and multiplier
+        /// now, the markup of those pieces.</summary>
+        public sealed class ItemLine
+        {
+            public string Title;
+            public int Quantity;
+            public double Pieces, Mult, Markup;
+        }
+
+        public static double EditorCost(Part p, out double pieces, out double mult, out double itemsMarkup) =>
+            EditorCost(p, out pieces, out mult, out itemsMarkup, null);
 
         /// <summary>
         /// What <see cref="Homestead_PartRecord"/> adds to a part's price in the editor (Ф-16, Ф-16а б): the markup of its work
         /// at the counter of now (+ lifting a dry price below zero to zero), and the markup of the items stored in its
         /// containers, each at its own counter. 0 while the finance module is off. <paramref name="pieces"/> and
-        /// <paramref name="mult"/> are the part's own counter and multiplier, for its label.
+        /// <paramref name="mult"/> are the part's own counter and multiplier, for its label; <paramref name="lines"/>, when
+        /// given, gets the items by kind (Д-fin-12).
         /// </summary>
-        public static double EditorCost(Part p, out double pieces, out double mult, out double itemsMarkup)
+        public static double EditorCost(Part p, out double pieces, out double mult, out double itemsMarkup, Dictionary<string, ItemLine> lines)
         {
             pieces = 0;
             mult = 1;
@@ -299,7 +333,7 @@ namespace Homestead.Ships
                     if (inv.storedParts != null)
                         foreach (StoredPart sp in inv.storedParts.Values)
                             if (sp?.snapshot != null)
-                                itemsMarkup += StoredMarkup(m, sc, FromSnapshot(sp.snapshot), Math.Min(Math.Max(1, sp.quantity), MaxQuantity), 1);
+                                itemsMarkup += StoredMarkup(m, sc, FromSnapshot(sp.snapshot), Math.Min(Math.Max(1, sp.quantity), MaxQuantity), 1, lines);
                 return cost + itemsMarkup;
             }
             finally
@@ -308,15 +342,30 @@ namespace Homestead.Ships
             }
         }
 
-        /// <summary>The markup of a stored item (a stack by its quantity) and of the items stored in it (Ф-16а б).</summary>
-        static double StoredMarkup(FinanceModel m, FinanceScenario sc, Source s, int quantity, int depth)
+        /// <summary>The markup of a stored item (a stack by its quantity) and of the items stored in it (Ф-16а б); each of them
+        /// into <paramref name="lines"/> by its kind, when given.</summary>
+        static double StoredMarkup(FinanceModel m, FinanceScenario sc, Source s, int quantity, int depth, Dictionary<string, ItemLine> lines = null)
         {
             if (s.Info == null) return 0;
             var items = depth < MaxDepth ? ItemSources(s) : new List<KeyValuePair<int, Source>>();
             double r = quantity * ItemMarkup(m, sc, s, items);
+            if (lines != null) AddItemLine(lines, m, sc, s, quantity, r);
             foreach (var it in items)
-                r += StoredMarkup(m, sc, it.Value, (int)Math.Min((long)quantity * it.Key, MaxQuantity), depth + 1);
+                r += StoredMarkup(m, sc, it.Value, (int)Math.Min((long)quantity * it.Key, MaxQuantity), depth + 1, lines);
             return r;
+        }
+
+        static void AddItemLine(Dictionary<string, ItemLine> lines, FinanceModel m, FinanceScenario sc, Source s, int quantity, double markup)
+        {
+            string key = Key(s);
+            if (key == null) return;
+            if (!lines.TryGetValue(key, out var l))
+            {
+                double n = sc.Pieces(key);
+                lines[key] = l = new ItemLine { Title = s.Info.title, Pieces = n, Mult = Exp.Multiplier(m, n) };
+            }
+            l.Quantity = (int)Math.Min((long)l.Quantity + quantity, MaxQuantity);
+            l.Markup += markup;
         }
 
         /// <summary>

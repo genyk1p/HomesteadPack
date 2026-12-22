@@ -5,7 +5,7 @@
     <LangVersion>8.0</LangVersion>
     <AssemblyName>RelayFormation</AssemblyName>
     <RootNamespace>RelayFormation</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.3.0</Version>
     <Product>Relay Formation</Product>
     <Description>Spreads relay satellites of one body over one orbit: one period, equal phase gaps, one plane; maneuver nodes and alarms for each.</Description>
     <Copyright>Copyright (c) 2026 Geny, GPL-3.0</Copyright>

@@ -9,19 +9,18 @@ using UnityEngine;
 namespace Homestead.Passengers
 {
     /// <summary>
-    /// One node's passengers in an IMGUI window (ECONOMY.md Б20, passenger_proposals_r4.txt 1.13 RB-14; порция 5-5б): its terminal
+    /// One node's passengers (ECONOMY.md Б20, passenger_proposals_r4.txt 1.13 RB-14; порция 5-5б): its terminal
     /// (F, in flight of Q), its beds and life support (all, residents, guests, the flights' bookings), its guests (since when, the
     /// health kept and when it resets, «Выйти в корабль» in flight), the crew of the active vessel standing at it («Оставить
     /// гостем»), the passenger routes from it (whether a flight can leave; picked — who waits, by name, and «Пуск») and the flights
     /// on the way to and from it, and the tickets to another node (порция 5-6б, П46–П50): those waiting here with «Отменить», the
     /// notes of broken ones with «Новый путь» and «Убрать», «Купить билет» — who, where to, the paths found and «Купить». The
-    /// «Пассажиры» tab of the Homestead window shows any node with it, the space center's flights window — the Space Center (no
-    /// beds and guests there: its kerbals wait in the Astronaut Complex).
+    /// «Пассажиры» tab of the colonies window shows any node with it, the space center's flights window — the Space Center (no
+    /// beds and guests there: its kerbals wait in the Astronaut Complex). Drawn by uGUI (NodeViewUi.cs).
     /// Everything shown is worked out in <see cref="Tick"/> at most twice a second; a button only queues its action, and the next
-    /// <see cref="Tick"/> runs it — IMGUI draws a frame in several passes that must all see the same controls, and an action
-    /// would change them in the middle.
+    /// <see cref="Tick"/> runs it (kept from the IMGUI drawing, which needed it: the lists change between passes, not inside one).
     /// </summary>
-    public sealed class NodeView
+    public sealed partial class NodeView
     {
         const float Every = 0.5f;
 
@@ -97,8 +96,6 @@ namespace Homestead.Passengers
 
         /// <summary>How long the refusal of the last action stays at the top of the view, s (it is on the screen too).</summary>
         const float MessageSeconds = 15f;
-
-        GUIStyle _text, _note;
 
         /// <summary>Show this node (a new one drops the pick and the last message).</summary>
         public void Show(string body, string biome)
@@ -271,7 +268,7 @@ namespace Homestead.Passengers
             // ticket — of every transfer and end not reached yet (П47)
             int booked = Trips.All.Where(t => t.HeldBody == Body && t.HeldBiome == Biome).Sum(t => t.Kerbals.Count) + Tickets.HeldAt(Body, Biome);
             _beds = ShareLine("#LOC_Homestead_PAX_VIEW_BEDS", streams, "Habitation", residents, guests, booked);
-            _lifeSupport = ShareLine("#LOC_Homestead_PAX_VIEW_LS", streams, "LifeSupport", residents, guests, booked);
+            _lifeSupport = ShareLine("#LOC_Homestead_PAX_VIEW_LS", streams, "LifeSupport", depot.Residents?.Count(r => !r.NoLifeSupport) ?? 0, guests, booked);
         }
 
         static string ShareLine(string key, List<IResourceStream> streams, string resource, int residents, int guests, int booked)
@@ -538,250 +535,6 @@ namespace Homestead.Passengers
             }
         }
 
-        // ------------------------------------------------------------ drawing (reads only what Refresh worked out)
-
-        void Styles()
-        {
-            if (_text != null)
-                return;
-            _text = new GUIStyle(UIHelper.whiteLabelStyle) { wordWrap = true, richText = true, stretchWidth = true };
-            _note = new GUIStyle(UIHelper.labelStyle) { wordWrap = true, richText = true, stretchWidth = true };
-        }
-
-        /// <summary>Draws the view as <see cref="Tick"/> worked it out.</summary>
-        public void Draw()
-        {
-            _drawn = this;
-            Styles();
-            if (_message != null)
-                GUILayout.Label(Warn(_message), _text);
-            if (_state != null)
-            {
-                GUILayout.Label(_state, _text);
-                return;
-            }
-            GUILayout.Label(Broken("terminal") ?? _terminal, _text);
-            if (!AtSpaceCenter)
-            {
-                Header(Loc.T("#LOC_Homestead_PAX_VIEW_SHARES"), "Pax_Beds");
-                GUILayout.Label(Broken("beds") ?? _beds, _text);
-                if (_lifeSupport != null && !_broken.Contains("beds"))
-                    GUILayout.Label(_lifeSupport, _text);
-                DrawGuests();
-            }
-            DrawAboard();
-            DrawDepartures();
-            DrawTickets();
-            DrawEnroute();
-        }
-
-        string Broken(string section) => _broken.Contains(section) ? Loc.T("#LOC_Homestead_UI_ActionFailedPlain") : null;
-
-        void DrawGuests()
-        {
-            Header(Loc.T("#LOC_Homestead_PAX_VIEW_GUESTS", _guests.Count), "Pax_Guests");
-            if (Broken("guests") is string failed)
-            {
-                GUILayout.Label(failed, _text);
-                return;
-            }
-            if (_guests.Count == 0)
-            {
-                GUILayout.Label(Loc.T("#LOC_Homestead_PAX_VIEW_NO_GUESTS"), _text);
-                return;
-            }
-            foreach (var g in _guests)
-            {
-                GUILayout.BeginHorizontal();
-                try
-                {
-                    GUILayout.Label(g.Line, _text);
-                    if (_inFlight)
-                    {
-                        GUI.enabled = g.ExitRefusal == null;
-                        if (GUILayout.Button(new GUIContent(Loc.T("#LOC_Homestead_PAX_VIEW_EXIT"), g.ExitRefusal ?? ""), UIHelper.buttonStyle, GUILayout.Width(150f)))
-                            PressExit(g);
-                    }
-                }
-                finally
-                {
-                    GUI.enabled = true;
-                    GUILayout.EndHorizontal();
-                }
-                GUILayout.Label("   " + g.Health, _note);
-                if (g.Ticket != null)
-                    GUILayout.Label("   " + g.Ticket, _note);
-                if (_inFlight && g.ExitRefusal != null)
-                    GUILayout.Label("   " + g.ExitRefusal, _note);
-            }
-        }
-
-        void DrawAboard()
-        {
-            if (Broken("aboard") is string failed)
-            {
-                GUILayout.Label(failed, _text);
-                return;
-            }
-            if (_vesselName == null)
-                return;
-            Header(Loc.T("#LOC_Homestead_PAX_VIEW_ABOARD", _vesselName), "Pax_Aboard");
-            if (_aboardCommon != null)
-                GUILayout.Label(_aboardCommon, _note);
-            foreach (var a in _aboard)
-            {
-                GUILayout.BeginHorizontal();
-                try
-                {
-                    GUILayout.Label(a.Line, _text);
-                    GUI.enabled = a.Refusal == null && _aboardCommon == null;
-                    if (GUILayout.Button(new GUIContent(Loc.T("#LOC_Homestead_PAX_VIEW_ENTER"), a.Refusal ?? _aboardCommon ?? ""), UIHelper.buttonStyle, GUILayout.Width(150f)))
-                        PressEnter(a);
-                }
-                finally
-                {
-                    GUI.enabled = true;
-                    GUILayout.EndHorizontal();
-                }
-                if (a.Refusal != null)
-                    GUILayout.Label("   " + a.Refusal, _note);
-            }
-        }
-
-        void DrawDepartures()
-        {
-            Header(Loc.T("#LOC_Homestead_PAX_VIEW_DEPARTURES"), "Pax_Departures");
-            if (Broken("departures") is string failed)
-            {
-                GUILayout.Label(failed, _text);
-                return;
-            }
-            if (_departures.Count == 0)
-            {
-                GUILayout.Label(Loc.T("#LOC_Homestead_PAX_VIEW_NO_DEPARTURES"), _text);
-                return;
-            }
-            foreach (var d in _departures)
-            {
-                bool selected = _route == d.Key;
-                if (GUILayout.Toggle(selected, d.Line) != selected)
-                    PressRoute(d);
-                GUILayout.Label("   " + d.State, _note);
-                if (!selected || !d.Ready)
-                    continue;
-                if (d.Waiting.Count == 0)
-                {
-                    GUILayout.Label("   " + Loc.T(AtSpaceCenter ? "#LOC_Homestead_KscWindow_NoFreeKerbals" : "#LOC_Homestead_PAX_VIEW_NO_WAITING"), _note);
-                    continue;
-                }
-                foreach (var k in d.Waiting)
-                {
-                    bool picked = _picked.Contains(k.name);
-                    if (GUILayout.Toggle(picked, $"   {k.displayName}, {Trait(k)}") != picked)
-                        PressPick(k.name);
-                }
-                int count = _picked.Count;
-                GUILayout.BeginHorizontal();
-                try
-                {
-                    GUILayout.Label(Loc.T("#LOC_Homestead_PAX_VIEW_SELECTED", count, d.Max), _text);
-                    GUI.enabled = count > 0 && count <= d.Max;
-                    string why = count == 0 ? Loc.T("#LOC_Homestead_PAX_VIEW_PICK_NONE")
-                        : count > d.Max ? Loc.T("#LOC_Homestead_PAX_VIEW_PICK_TOO_MANY", d.Max) : "";
-                    if (GUILayout.Button(new GUIContent(Loc.T("#LOC_Homestead_PAX_VIEW_LAUNCH"), why), UIHelper.buttonStyle, GUILayout.Width(120f)))
-                        PressLaunch(d);
-                }
-                finally
-                {
-                    GUI.enabled = true;
-                    GUILayout.EndHorizontal();
-                }
-            }
-        }
-
-        void DrawTickets()
-        {
-            Header(Loc.T("#LOC_Homestead_PAX_VIEW_TICKETS"), "Pax_Tickets");
-            if (Broken("tickets") is string failed)
-                GUILayout.Label(failed, _text);
-            else if (_tickets.Count == 0 && _notes.Count == 0)
-                GUILayout.Label(Loc.T("#LOC_Homestead_PAX_VIEW_TICKET_NONE"), _note);
-            foreach (var row in _tickets)
-            {
-                GUILayout.BeginHorizontal();
-                try
-                {
-                    GUILayout.Label(row.Line, _text);
-                    if (GUILayout.Button(Loc.T("#LOC_Homestead_PAX_VIEW_TICKET_CANCEL"), UIHelper.buttonStyle, GUILayout.Width(120f)))
-                        PressCancel(row.Name);
-                }
-                finally
-                {
-                    GUILayout.EndHorizontal();
-                }
-            }
-            foreach (var note in _notes)
-            {
-                GUILayout.Label(Warn(note.Line), _text);
-                GUILayout.BeginHorizontal();
-                try
-                {
-                    GUILayout.FlexibleSpace();
-                    if (GUILayout.Button(Loc.T("#LOC_Homestead_PAX_VIEW_TICKET_NEW"), UIHelper.buttonStyle, GUILayout.Width(140f)))
-                        PressNewPath(note);
-                    if (GUILayout.Button(Loc.T("#LOC_Homestead_PAX_VIEW_TICKET_DISMISS"), UIHelper.buttonStyle, GUILayout.Width(120f)))
-                        PressDismiss(note.Name);
-                }
-                finally
-                {
-                    GUILayout.EndHorizontal();
-                }
-            }
-            if (GUILayout.Toggle(_buyOpen, Loc.T("#LOC_Homestead_PAX_VIEW_TICKET_BUY_OPEN")) != _buyOpen)
-                PressBuyOpen();
-            if (!_buyOpen)
-                return;
-            if (Broken("buy") is string buyFailed)
-            {
-                GUILayout.Label("   " + buyFailed, _note);
-                return;
-            }
-            GUILayout.Label("   " + Loc.T("#LOC_Homestead_PAX_VIEW_TICKET_WHO"), _text);
-            if (_buyWaiting.Count == 0)
-                GUILayout.Label("   " + Loc.T(AtSpaceCenter ? "#LOC_Homestead_KscWindow_NoFreeKerbals" : "#LOC_Homestead_PAX_VIEW_TICKET_NO_WAITING"), _note);
-            foreach (var k in _buyWaiting)
-            {
-                bool picked = _buyWho.Contains(k.name);
-                if (GUILayout.Toggle(picked, $"   {k.displayName}, {Trait(k)}") != picked)
-                    PressBuyPick(k.name);
-            }
-            GUILayout.Label("   " + Loc.T("#LOC_Homestead_PAX_VIEW_TICKET_WHERE"), _text);
-            if (_destinations.Count == 0)
-                GUILayout.Label("   " + Loc.T("#LOC_Homestead_PAX_VIEW_TICKET_NO_DEST"), _note);
-            foreach (var d in _destinations)
-            {
-                bool chosen = _buyGoal == d;
-                if (GUILayout.Toggle(chosen, "   " + d) != chosen)
-                    PressBuyGoal(d);
-            }
-            if (_buyNote != null)
-                GUILayout.Label("   " + _buyNote, _note);
-            foreach (var o in _offers)
-            {
-                GUILayout.BeginHorizontal();
-                try
-                {
-                    GUILayout.Label("   " + o.Line, _text);
-                    if (GUILayout.Button(Loc.T("#LOC_Homestead_PAX_VIEW_TICKET_BUY"), UIHelper.buttonStyle, GUILayout.Width(120f)))
-                        PressBuy(o);
-                }
-                finally
-                {
-                    GUILayout.EndHorizontal();
-                }
-            }
-        }
-
         // ------------------------------------------------------------ the buttons (a click, or McpPress: the same way)
 
         void PressExit(GuestRow g)
@@ -880,43 +633,14 @@ namespace Homestead.Passengers
             }
         }
 
-        void DrawEnroute()
-        {
-            Header(Loc.T("#LOC_Homestead_PAX_VIEW_ENROUTE"));
-            if (Broken("enroute") is string failed)
-            {
-                GUILayout.Label(failed, _text);
-                return;
-            }
-            if (_enroute.Count == 0)
-            {
-                GUILayout.Label(Loc.T("#LOC_Homestead_PAX_VIEW_NO_ENROUTE"), _text);
-                return;
-            }
-            foreach (var line in _enroute)
-                GUILayout.Label(line, _text);
-        }
-
-        /// <summary>A section's caption; with <paramref name="hint"/> — a «?» and the hint over it (HsImguiHint: the host window
-        /// draws the hints last).</summary>
-        void Header(string text, string hint = null)
-        {
-            GUILayout.Space(8f);
-            var caption = $"<b><color=#E3B04B>{text}</color></b>";
-            if (hint == null)
-                GUILayout.Label(caption, _text);
-            else
-                GUILayout.Label(UI.HsImguiHint.Label(caption, hint), _text);
-        }
-
         // ------------------------------------------------------------ tests (MCP)
 
         /// <summary>The view drawn last (the tab's or the space center window's).</summary>
         static NodeView _drawn;
 
         /// <summary>
-        /// Tests: presses a button of the view drawn last as a click does — the same method, queued, run by the next Tick (the
-        /// bridge cannot click an IMGUI window). <paramref name="what"/>: exit (a guest's name), enter (a kerbal aboard), route (a
+        /// Tests: presses a button of the view drawn last as a click does — the same method, queued, run by the next Tick (as a click,
+        /// without the window's buttons). <paramref name="what"/>: exit (a guest's name), enter (a kerbal aboard), route (a
         /// departure's key «A|B»), pick (a waiting kerbal's name), launch; the tickets: cancel (a kerbal's name), dismiss and newpath
         /// (a note's kerbal), buy-open, buy-pick (a kerbal), buy-goal (a node «Body:Biome»), buy (an offer's number). «ok» or why
         /// not (a grey button says its reason).

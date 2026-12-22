@@ -42,8 +42,8 @@ namespace Homestead
 
         public static readonly List<string> DefaultLifeSupportResources = new List<string>
         {
-            "CarbonDioxide", "ColonySupplies", "Food", "Habitation", "Lab", "LifeSupport",
-            "Oxygen", "Power", "WasteWater", "Water"
+            "CarbonDioxide", "ColonySupplies", "Food", "Greenhouse", "Habitation", "Lab", "LifeSupport",
+            "Oxygen", "Power", "Recreation", "WasteWater", "Water"
         };
 
         private List<string> _allowedHarvestableResources;

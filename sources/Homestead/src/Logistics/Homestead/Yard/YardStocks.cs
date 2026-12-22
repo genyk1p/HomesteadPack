@@ -425,7 +425,7 @@ namespace Homestead.Yard
             string what = ResTitle(s.Name);
             string got = Amount(o, s, s.Got), need = Amount(o, s, s.Need);
             return s.Flow > 0
-                ? L("StateLag", what, got, need, Jobs.Days(YardStockRules.DaysLeft(s)))
+                ? L(o is Service.ServiceOrder ? "StateLagService" : "StateLag", what, got, need, Jobs.Days(YardStockRules.DaysLeft(s)))
                 : L("StateNoFlow", what, got, need);
         }
 

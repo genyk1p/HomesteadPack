@@ -64,9 +64,6 @@ namespace Homestead
             // Setup dependency injection for Homestead services
             var services = new ServiceCollection();
             services.AddSingletonService<IRegistryCollection, ScenarioPersister>();
-            services.AddSingletonService<Homestead_GuiFilters>();
-            services.AddService<Homestead_PlanningMonitor>();
-            services.AddService<Homestead_RouteMonitor>();
 
             ServiceManager = new ServiceManager(services);
         }

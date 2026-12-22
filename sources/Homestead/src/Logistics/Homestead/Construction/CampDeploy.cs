@@ -525,6 +525,11 @@ namespace Homestead.Construction
                 why = Localizer.Format("#LOC_Homestead_Store_DeployNotModule", title);
                 return null;
             }
+            if (m.Half)
+            {
+                why = Localizer.Format("#LOC_Homestead_Half_NotWhole", title);
+                return null;
+            }
             if (Copies.Contains(CopyKey(s, snapshot.GetValue("name"))))
             {
                 why = Localizer.Format("#LOC_Homestead_Store_DeployIsCopy", title);

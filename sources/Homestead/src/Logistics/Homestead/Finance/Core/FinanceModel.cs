@@ -122,6 +122,9 @@ namespace Homestead.Finance.Core
         /// <summary>Reputation for a crew kerbal settling into a node outside the home world, once per name (Ф-18; А6, ФН52,
         /// КРБ-7; balance.toml rep_rewards). Read by the colonies' code (Colonies/Residents.cs), not by the finance module.</summary>
         public double SettleRepPerName;
+        /// <summary>КРБ-6, ФН54 (balance.toml finance_crew): a kerbal settles into a node with at least this share of his service term left; once
+        /// Aevumin works — with more than this many years of Kerbin.</summary>
+        public double SettleMinTermShare, SettleMinYears;
         /// <summary>Rewards of depots (А6, ФН44, КРБ-3; balance.toml rep_rewards rows «первое депо биома вне Кербина», «второе и
         /// следующие депо биома», «депо на поверхности Кербина», «депо на орбите Кербина»). Read by Colonies/DepotRewards.cs.</summary>
         public DepotRewardRow DepotFirst, DepotRepeat, DepotHomeSurface, DepotHomeOrbit;
@@ -219,6 +222,8 @@ namespace Homestead.Finance.Core
                 SerialResetPerShare = D(n, "serial_reset_per_share"),
                 SerialFpTol = D(n, "serial_fp_tol"),
                 SettleRepPerName = D(n, "settle_rep_per_name"),
+                SettleMinTermShare = D(n, "settle_min_term_share"),
+                SettleMinYears = D(n, "settle_min_years"),
             };
             // a whole number of paydays (ДН14): «1.5» or «-1» refused, as a missing key
             double paydays = D(n, "base_income_start_paydays");
@@ -309,6 +314,8 @@ namespace Homestead.Finance.Core
                 if (m.DefaultLaborShare < 0 || m.DefaultLaborShare > 1) missing.Add("default_labor_share in [0, 1]");
                 if (m.MaxPieceShare <= 0) missing.Add("max_piece_share > 0");
                 if (m.SettleRepPerName < 0) missing.Add("settle_rep_per_name >= 0");
+                if (m.SettleMinTermShare < 0 || m.SettleMinTermShare > 1) missing.Add("settle_min_term_share in [0, 1]");
+                if (m.SettleMinYears < 0) missing.Add("settle_min_years >= 0");
                 if (m.BaseIncomeStart < 0) missing.Add("base_income_start >= 0");
                 if (m.ShipWorkPerPart < 0) missing.Add("ship_work_per_part >= 0");
                 if (m.SerialFloor <= 0 || m.SerialFloor > 1) missing.Add("serial_floor in (0, 1]");

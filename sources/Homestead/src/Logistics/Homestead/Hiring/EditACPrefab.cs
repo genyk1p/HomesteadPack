@@ -55,7 +55,7 @@ namespace Homestead.Hiring
                 // AstronautComplex needs something in here, but it won't render anything now.
                 panel.SetParent(testVL);
 
-                // The size of the replacement is known only once the UI spawns: the spawner reads it then.
+                // The hiring panel is built inside the dialog when the complex's UI spawns (HiringWindow, uGUI).
                 testVL.gameObject.AddComponent<HiringWindowSpawner>();
             }
             catch (Exception e)
@@ -82,34 +82,12 @@ namespace Homestead.Hiring
         }
     }
 
+    /// <summary>On the complex's list area of each spawned dialog: puts the hiring panel there (it builds its rows inside it).</summary>
     class HiringWindowSpawner : MonoBehaviour
     {
         private void Start()
         {
-            var vectors = new Vector3[4];
-            var uiCam = UIMasterController.Instance.GetComponentInChildren<UIMainCamera>();
-            if (uiCam == null)
-            {
-                Debug.LogError("[Homestead] UIMainCamera not found");
-                return;
-            }
-
-            var camera = uiCam.GetComponent<Camera>();
-            if (camera == null)
-            {
-                Debug.LogError("[Homestead] Camera attached to UIMainCamera not found");
-                return;
-            }
-
-            GetComponent<RectTransform>().GetWorldCorners(vectors);
-            for (int i = 0; i < 4; ++i)
-                vectors[i] = camera.WorldToScreenPoint(vectors[i]);
-
-            // Screen space.
-            var rect = new Rect(vectors[1].x, Screen.height - vectors[1].y, vectors[2].x - vectors[1].x,
-                vectors[2].y - vectors[3].y);
-
-            gameObject.AddComponent<HiringWindow>().Initialize(rect);
+            gameObject.AddComponent<HiringWindow>();
             Destroy(this);
         }
     }

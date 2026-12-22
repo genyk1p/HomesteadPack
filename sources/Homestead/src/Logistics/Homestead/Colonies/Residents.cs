@@ -19,16 +19,20 @@ namespace Homestead.Colonies
     /// </summary>
     public static class Residents
     {
-        /// <summary>Everyone aboard as residents: the stock roster node, Kerbalism's data, the finance module's service term.
+        /// <summary>Everyone aboard as residents (<see cref="Of"/>).</summary>
+        public static List<Resident> Capture(Vessel vessel, out string error) => Of(vessel.GetVesselCrew(), out error);
+
+        /// <summary>These kerbals as residents: the stock roster node, Kerbalism's data, the finance module's service term.
         /// Null — with the reason in <paramref name="error"/> (shown to the player) and in KSP.log — when the roster node of
         /// someone cannot be taken: the settling must not go on and erase a kerbal it cannot keep. Kerbalism's data that cannot
-        /// be copied only costs an error in KSP.log (the kerbal settles without it).</summary>
-        public static List<Resident> Capture(Vessel vessel, out string error)
+        /// be copied only costs an error in KSP.log (the kerbal settles without it). <paramref name="keep"/> false — only to ask
+        /// whether they may settle: without the two nodes.</summary>
+        public static List<Resident> Of(IEnumerable<ProtoCrewMember> crew, out string error, bool keep = true)
         {
             error = null;
             var list = new List<Resident>();
             double now = Planetarium.GetUniversalTime();
-            foreach (var k in vessel.GetVesselCrew())
+            foreach (var k in crew)
             {
                 if (k == null) continue;
                 var r = new Resident
@@ -39,19 +43,22 @@ namespace Homestead.Colonies
                     Crew = k.type == ProtoCrewMember.KerbalType.Crew,
                     SettledAt = now,
                 };
-                try
+                if (keep)
                 {
-                    var kn = new ConfigNode(Resident.KerbalNode);
-                    k.Save(kn);
-                    r.Kerbal = kn;
+                    try
+                    {
+                        var kn = new ConfigNode(Resident.KerbalNode);
+                        k.Save(kn);
+                        r.Kerbal = kn;
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogError($"[Homestead] colonies: the roster node of {k.name} not saved — no settling: {e}");
+                        error = Localizer.Format("#LOC_Homestead_Residents_CaptureFailed", k.displayName);
+                        return null;
+                    }
+                    r.Kerbalism = KerbalismCopy(k.name);
                 }
-                catch (Exception e)
-                {
-                    Debug.LogError($"[Homestead] colonies: the roster node of {k.name} not saved — no settling: {e}");
-                    error = Localizer.Format("#LOC_Homestead_Residents_CaptureFailed", k.displayName);
-                    return null;
-                }
-                r.Kerbalism = KerbalismCopy(k.name);
                 var record = FinanceScenario.Instance?.Crew.Get(k.name);
                 if (record != null)
                 {
@@ -118,6 +125,7 @@ namespace Homestead.Colonies
                           $"reputation +{r.Rep:0.###}{(noRep != null ? " (" + noRep + ")" : "")}, roster node kept, Kerbalism data " +
                           $"{(r.Kerbalism != null ? "kept" : "none")}, term {(double.IsNaN(r.RetireAt) ? "unknown" : "kept")}");
             }
+            Settlements.Book(depot as Depot);   // А8: the needs of the settlement with them
             if (given > 0)
                 Messenger.DisplayMessage(Localizer.Format("#LOC_Homestead_Residents_Rep", given.ToString("0.##")));
         }

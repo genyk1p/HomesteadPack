@@ -184,7 +184,9 @@ Homestead.ModuleFrame.375	Module Cargo Frame (3.75m)	Грузовая рама �
 Homestead.ModuleFrame.625	Module Cargo Frame (6.25m)	Грузовая рама модулей (6,25 м)
 Homestead.PadKit	Landing Pad Kit	Комплект посадочной площадки
 Homestead.PassengerTerminal	Passenger Terminal	Пассажирский терминал
+Homestead.PowerLineKit	Power Line Kit	Комплект ЛЭП
 Homestead.PowerModule375	Power Module	Энергомодуль
+Homestead.Recreation375	Recreation Module	Досуговый модуль
 Homestead.RefineryModule375	Refinery Module	Перерабатывающий модуль
 Homestead.Repository375	Waste Repository	Могильник
 Homestead.Reprocessing375	Spent Fuel Reprocessing	Переработка ОЯТ

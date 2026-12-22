@@ -1,5 +1,8 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 using KSP.Localization;
 using UnityEngine;
 
@@ -146,9 +149,10 @@ namespace Homestead.Ships
                 return 0;
             }
             double cost, pieces, mult, items;
+            var lines = part.Modules.GetModule<ModuleInventoryPart>() != null ? new Dictionary<string, ShipCopies.ItemLine>() : null;
             try
             {
-                cost = ShipCopies.EditorCost(part, out pieces, out mult, out items);
+                cost = ShipCopies.EditorCost(part, out pieces, out mult, out items, lines);
             }
             catch (Exception e)
             {
@@ -162,21 +166,23 @@ namespace Homestead.Ships
             markup = ((float)cost).ToString("R", System.Globalization.CultureInfo.InvariantCulture);   // the float the game sums
             try
             {
-                ShowLabel(pieces, mult, cost - items, items);
+                ShowLabel(pieces, mult, cost - items, items, lines);
             }
             catch (Exception e)
             {
+                // Not the text of a former recalculation next to today's price: say the label failed.
+                experience = itemsExperience = Localizer.Format("#LOC_Homestead_Exp_LabelError");
                 if (warnedCost.Add("label " + part.partInfo.name))
-                    Debug.LogWarning($"[Homestead] experience: the label of {part.partInfo.name} not shown (its price is right): {e.Message}");
+                    Debug.LogWarning($"[Homestead] experience: the label of {part.partInfo.name} not shown (its price is right): {e}");
             }
             return (float)cost;
         }
 
         public ModifierChangeWhen GetModuleCostChangeWhen() => ModifierChangeWhen.FIXED;
 
-        void ShowLabel(double pieces, double mult, double own, double items)
+        void ShowLabel(double pieces, double mult, double own, double items, Dictionary<string, ShipCopies.ItemLine> lines)
         {
-            var hasInventory = part.Modules.GetModule<ModuleInventoryPart>() != null;
+            var hasInventory = lines != null;
             Fields[nameof(itemsExperience)].guiActiveEditor = hasInventory;
             if (!Finance.Finances.Enabled)
             {
@@ -185,11 +191,41 @@ namespace Homestead.Ships
                 return;
             }
             bool ru = Localizer.CurrentLanguage != null && Localizer.CurrentLanguage.StartsWith("ru");
-            string n = UI.Core.NumberFormat.Number(pieces, pieces < 10 ? 2 : 1, ru) ?? "0";
-            string m = UI.Core.NumberFormat.Number(mult, 2, ru) ?? "1";
-            experience = Localizer.Format("#LOC_Homestead_Exp_Value", n, m, Finance.FinanceScenario.Money(own));
-            itemsExperience = hasInventory ? Localizer.Format("#LOC_Homestead_Exp_ItemsValue", Finance.FinanceScenario.Money(items)) : "";
+            experience = Localizer.Format("#LOC_Homestead_Exp_Value", Pieces(pieces, ru), Mult(mult, ru), Finance.FinanceScenario.Money(own));
+            itemsExperience = hasInventory ? ItemsLabel(items, lines, ru) : "";
         }
+
+        /// <summary>At most this many kinds of items get a line of their own in a container's label; the rest — one line.</summary>
+        const int ItemLinesMax = 6;
+
+        /// <summary>Д-fin-12: the markup of a container's items, then a line per kind of them — the most expensive first —:
+        /// how many lie there, its counter, multiplier and markup, as the label of a part has them (Ф-17).</summary>
+        static string ItemsLabel(double items, Dictionary<string, ShipCopies.ItemLine> lines, bool ru)
+        {
+            var sb = new StringBuilder(Localizer.Format("#LOC_Homestead_Exp_ItemsValue", Finance.FinanceScenario.Money(items)));
+            int shown = 0, rest = 0;
+            double restMarkup = 0;
+            foreach (var l in lines.Values.OrderByDescending(l => l.Markup).ThenBy(l => l.Title, StringComparer.Ordinal))
+            {
+                if (shown == ItemLinesMax)
+                {
+                    rest++;
+                    restMarkup += l.Markup;
+                    continue;
+                }
+                shown++;
+                string title = l.Quantity > 1 ? Localizer.Format("#LOC_Homestead_Exp_ItemStack", l.Title, l.Quantity) : l.Title;
+                sb.Append('\n').Append(Localizer.Format("#LOC_Homestead_Exp_ItemLine", title, Pieces(l.Pieces, ru), Mult(l.Mult, ru),
+                    Finance.FinanceScenario.Money(l.Markup)));
+            }
+            if (rest > 0)
+                sb.Append('\n').Append(Localizer.Format("#LOC_Homestead_Exp_ItemsMore", rest, Finance.FinanceScenario.Money(restMarkup)));
+            return sb.ToString();
+        }
+
+        static string Pieces(double pieces, bool ru) => UI.Core.NumberFormat.Number(pieces, pieces < 10 ? 2 : 1, ru) ?? "0";
+
+        static string Mult(double mult, bool ru) => UI.Core.NumberFormat.Number(mult, 2, ru) ?? "1";
 
         /// <summary>The maintenance of the whole ship in flight (todo/eng-tz.md Э9е): its window, for a kerbal outside. Here, on the
         /// module every part has already, rather than on one of its own: the ships in flight get the button without a change of the
@@ -197,6 +233,20 @@ namespace Homestead.Ships
         [KSPEvent(guiActive = false, guiActiveUnfocused = true, externalToEVAOnly = true, unfocusedRange = 3.5f, active = false,
             guiName = "#LOC_Homestead_Service_Button")]
         public void ServiceShip() => Service.ServiceWindow.Open(part);
+
+        /// <summary>The maintenance at the node the ship stands at: by its yard, by its workshops (Э9г, Э9д). On a pod, a probe core or the
+        /// root of a loaded ship, shown while there is such a place (Service/NodeUpkeepWatch); the ship need not be the active one.</summary>
+        [KSPEvent(guiActive = true, guiActiveUnfocused = true, externalToEVAOnly = false, unfocusedRange = 2500, active = false, guiName = "#LOC_Homestead_Upkeep_YardButton")]
+        public void ServiceByYard() => Service.ServiceWindow.OpenNode(part, true);
+
+        [KSPEvent(guiActive = true, guiActiveUnfocused = true, externalToEVAOnly = false, unfocusedRange = 2500, active = false, guiName = "#LOC_Homestead_Upkeep_ShopButton")]
+        public void ServiceByShop() => Service.ServiceWindow.OpenNode(part, false);
+
+        internal void NodeButtons(bool yard, bool shop)
+        {
+            if (Events[nameof(ServiceByYard)].active != yard) Events[nameof(ServiceByYard)].active = yard;
+            if (Events[nameof(ServiceByShop)].active != shop) Events[nameof(ServiceByShop)].active = shop;
+        }
 
         /// <summary>The materials of that maintenance in the editor (Э9е): what the ship needs, «Fill» of its containers. On a supply
         /// container, a pod, a probe core.</summary>

@@ -49,6 +49,11 @@ namespace Homestead.Service.Core
         public double LeastShare { get; private set; }
         /// <summary>Units of a material in a litre of its tank (1).</summary>
         public double UnitsPerLitre { get; private set; }
+        /// <summary>A workshop (ДП21, Э9д): tonnes of work a day with all its output free; the Maintenance a module gives; its power on
+        /// board a ship, kW.</summary>
+        public double WorkshopTPerDay { get; private set; }
+        public double WorkshopOutput { get; private set; }
+        public double WorkshopKW { get; private set; }
         /// <summary>ДВ8 Б: litres of each material in a litre of the mixed tank; 1 in all.</summary>
         public readonly Dictionary<string, double> Mix = new Dictionary<string, double>(StringComparer.Ordinal);
         readonly Dictionary<int, ServiceStep> steps = new Dictionary<int, ServiceStep>();
@@ -78,6 +83,12 @@ namespace Homestead.Service.Core
             var t = new ServiceTable { LeastShare = Num(n, "share"), UnitsPerLitre = Num(n, "unitsPerLitre") };
             if (!(t.LeastShare > 0) || t.LeastShare > 1) throw new FormatException(NodeName + ": «share» is not a share above 0 up to 1");
             if (!(t.UnitsPerLitre > 0)) throw new FormatException(NodeName + ": «unitsPerLitre» is not above 0");
+            var shop = n.All("WORKSHOP").ToList();
+            if (shop.Count != 1) throw new FormatException(NodeName + ": not one WORKSHOP");
+            t.WorkshopTPerDay = Num(shop[0], "tPerDay");
+            t.WorkshopOutput = Num(shop[0], "output");
+            t.WorkshopKW = Num(shop[0], "kW");
+            if (!(t.WorkshopTPerDay > 0) || !(t.WorkshopOutput > 0) || !(t.WorkshopKW >= 0)) throw new FormatException(NodeName + ": bad WORKSHOP");
             foreach (var s in n.All("STEP"))
             {
                 int no = Whole(s, "n"), kits = Whole(s, "kits");

@@ -54,5 +54,41 @@ namespace Homestead.Bases.Core
                 return covered(baseLatitude, baseLongitude) ? 1d : 0d;
             return total > 0 ? done / total : 0d;
         }
+
+        /// <summary>
+        /// The covered share of every biome of the grid at once, 0..1, weighted as <see cref="Share"/> (one pass over the grid, one
+        /// call of <paramref name="covered"/> a cell — the prospecting tab shows all the biomes of a body). Only biomes with a cell.
+        /// </summary>
+        public static System.Collections.Generic.Dictionary<string, double> Shares(string[,] biomes, Func<double, double, bool> covered)
+        {
+            const double toRad = Math.PI / 180d;
+            var total = new System.Collections.Generic.Dictionary<string, double>(StringComparer.Ordinal);
+            var done = new System.Collections.Generic.Dictionary<string, double>(StringComparer.Ordinal);
+            for (var x = 0; x < LON_CELLS; x++)
+            {
+                for (var y = 0; y < LAT_CELLS; y++)
+                {
+                    var biome = biomes[x, y];
+                    if (string.IsNullOrEmpty(biome))
+                        continue;
+                    var lat = CellLatitude(y);
+                    var weight = Math.Cos(lat * toRad);
+                    total.TryGetValue(biome, out var t);
+                    total[biome] = t + weight;
+                    if (covered(lat, CellLongitude(x)))
+                    {
+                        done.TryGetValue(biome, out var d);
+                        done[biome] = d + weight;
+                    }
+                }
+            }
+            var shares = new System.Collections.Generic.Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var kv in total)
+            {
+                done.TryGetValue(kv.Key, out var d);
+                shares[kv.Key] = kv.Value > 0 ? d / kv.Value : 0d;
+            }
+            return shares;
+        }
     }
 }

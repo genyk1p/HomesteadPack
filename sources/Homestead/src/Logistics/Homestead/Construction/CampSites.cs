@@ -101,6 +101,20 @@ namespace Homestead.Construction
                             throw new Exception($"reactorZone «{line}»");
                         r.Zones[f[0].Trim()] = new ReactorZone { RadiusM = m, FieldCells = cells };
                     }
+                    // 7.5: the ground of a solar station — «body, fixed, tracking», cells; the first line is every other body's
+                    foreach (var line in n.GetValues("stationCells"))
+                    {
+                        var f = line.Split(',');
+                        if (f.Length != 3 || string.IsNullOrEmpty(f[0].Trim())
+                            || !int.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int still) || still < 1
+                            || !int.TryParse(f[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int tracking) || tracking < 1
+                            || r.Stations.ContainsKey(f[0].Trim()))
+                            throw new Exception($"stationCells «{line}»");
+                        var cells = new StationCells { Fixed = still, Tracking = tracking };
+                        if (r.Stations.Count == 0) r.OtherStation = cells;
+                        r.Stations[f[0].Trim()] = cells;
+                    }
+                    if (r.Stations.Count == 0) throw new Exception("no stationCells");
                     _rules = r;
                 }
                 catch (Exception e)

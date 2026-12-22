@@ -29,15 +29,26 @@ namespace Homestead.Finance
         public double AevuminForecast()
         {
             double one = AevuminPerKerbal();
-            return one > 0 ? one * AevuminRules.Payers().Count() : 0;
+            return one > 0 ? one * (AevuminRules.Payers().Count() + WithoutLifeSupport()) : 0;
         }
+
+        /// <summary>A resident left a node whose life support fed him: those days of this month are not the Space Center's.</summary>
+        public void FedByNode(string name, double since, double now)
+        {
+            double month = NextPayday >= 0 ? NextPayday - MonthSeconds : since;
+            Bookings.Set(name, Bookings.Of(name) + Math.Max(0, now - Math.Max(since, month)));
+        }
+
+        /// <summary>ФН49: the residents of Kerbin's nodes without life support there eat their dose at the Space Center's cost.</summary>
+        static int WithoutLifeSupport() => AllResidents().Count(r => r.NoLifeSupport);
 
         /// <summary>What the month owes by the bookings held (the payday).</summary>
         double AevuminOfMonth()
         {
             if (!AevuminRules.Active) return 0;
             double price = AevuminRules.DosePrice;
-            return Math.Round(AevuminRules.Payers().Sum(k => AevuminMath.Surcharge(price, Model.MonthDays, MonthSeconds, Bookings.Of(k.name))));
+            return Math.Round(AevuminRules.Payers().Sum(k => AevuminMath.Surcharge(price, Model.MonthDays, MonthSeconds, Bookings.Of(k.name)))
+                + WithoutLifeSupport() * AevuminMath.Surcharge(price, Model.MonthDays, MonthSeconds, 0));
         }
 
         /// <summary>The bookings held until <paramref name="ut"/>: every frame (a guest may come and go between two looks; a frame

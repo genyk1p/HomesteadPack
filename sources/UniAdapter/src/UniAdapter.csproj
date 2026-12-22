@@ -20,7 +20,9 @@
   <PropertyGroup>
     <KSPDIR Condition="'$(KSPDIR)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program</KSPDIR>
     <KSPManaged>$(KSPDIR)\KSP_x64_Data\Managed</KSPManaged>
-    <!-- Python for the model check; override with /p:PythonExe=... Missing Python skips the check. -->
+    <!-- Python for the model check; override with /p:PythonExe=... Missing Python skips the check. The check itself is not published:
+         in a copy of the published sources there is nothing to run and nothing to warn about. -->
+    <ModelCheck>$(MSBuildProjectDirectory)\..\tools\gen_config.py</ModelCheck>
     <PythonExe Condition="'$(PythonExe)' == ''">$(LOCALAPPDATA)\Programs\Python\Python313\python.exe</PythonExe>
   </PropertyGroup>
 
@@ -51,12 +53,12 @@
     Every build compares the part config with the economy model (todo/economy-pipeline.md, "Проверка реализации", п. 1).
     A difference is a build warning, not an error: fix it in the same piece of work (run tools/gen_config.py).
   -->
-  <Target Name="CheckModel" BeforeTargets="Build" Condition="Exists('$(PythonExe)')">
-    <Exec Command="&quot;$(PythonExe)&quot; &quot;$(MSBuildProjectDirectory)\..\tools\gen_config.py&quot; --strict" ContinueOnError="true" />
+  <Target Name="CheckModel" BeforeTargets="Build" Condition="Exists('$(PythonExe)') And Exists('$(ModelCheck)')">
+    <Exec Command="&quot;$(PythonExe)&quot; &quot;$(ModelCheck)&quot; --strict" ContinueOnError="true" />
     <!-- and the part in the game's final config (ModuleManager.ConfigCache) with the mod's config: ТЗ А7 п. 3–4 -->
     <Exec Command="&quot;$(PythonExe)&quot; &quot;$(MSBuildProjectDirectory)\..\tools\check_cache.py&quot; --strict --gamedata &quot;$(KSPDIR)\GameData&quot;" ContinueOnError="true" />
   </Target>
-  <Target Name="NoPythonWarning" BeforeTargets="Build" Condition="!Exists('$(PythonExe)')">
+  <Target Name="NoPythonWarning" BeforeTargets="Build" Condition="!Exists('$(PythonExe)') And Exists('$(ModelCheck)')">
     <Warning Text="UniAdapter: Python not found at $(PythonExe), the model check (tools/gen_config.py --strict) and the cache check (tools/check_cache.py) were skipped" />
   </Target>
 

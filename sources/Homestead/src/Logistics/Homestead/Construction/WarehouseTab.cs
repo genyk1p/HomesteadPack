@@ -23,13 +23,12 @@ namespace Homestead.Construction
     /// (7.2) — the concrete's source of the slabs (Р60: the tanks at the base, the node's stream, both) with what there is of each,
     /// and under «Распаковать» the slabs the batch needs. A grey button says why in its tooltip and in a
     /// line under it. A place has «Отправить» when a cargo fleet leaves the node, the node «Посылки» when parcels are on their
-    /// way from or to it — both open ParcelWindow (todo/pieces-tz.md П7). Drawn by IMGUI as the other tabs of this window; the
-    /// rows are worked out twice a second at the layout pass, a click is done at the next layout pass (the lists then change
-    /// between frames, not inside one).
+    /// way from or to it — both open ParcelWindow (todo/pieces-tz.md П7). The rows are worked out twice a second (Refresh) and
+    /// drawn by uGUI in the colonies window (WarehouseTabUi.cs, ColonyUI.StoreTab; the IMGUI drawing went with the old window in
+    /// Homestead 0.9.18).
     /// </summary>
-    public class WarehouseTab
+    public partial class WarehouseTab
     {
-        const float Every = 0.5f;
         const float Button = 120f, WideButton = 170f;
 
         sealed class SlotRow
@@ -104,7 +103,17 @@ namespace Homestead.Construction
             public string Line;
         }
 
-        Vector2 _scroll = Vector2.zero;
+        /// <summary>7.5: a solar station of the node that may be taken down; <see cref="Refusal"/> — why not now.</summary>
+        sealed class StationRow
+        {
+            public int ModuleId;
+            public string Line, Refusal;
+        }
+
+        List<StationRow> _stations = new List<StationRow>();
+        /// <summary>7.5: the node's power lines in a line; null — it has none and nowhere to lay one.</summary>
+        string _linesLine;
+
         List<string> _nodes = new List<string>();
         string[] _labels = new string[0];
         string _chosen, _vesselNode;
@@ -118,7 +127,6 @@ namespace Homestead.Construction
         /// <summary>The container place being filled («Вложить вещь»): the vessel's slots show «Вложить»; 0 — none.</summary>
         int _putInto;
         string _putTitle;
-        Action _pending;
         /// <summary>Р7, Н7: the batch «Развернуть партию» of the shown node (cleared when another node is shown), its line, why not
         /// and a note.</summary>
         readonly List<DeploySource> _batch = new List<DeploySource>();
@@ -149,43 +157,9 @@ namespace Homestead.Construction
         /// <summary>The node shown (Work).</summary>
         string _body, _biome;
         readonly HashSet<string> _deployFailed = new HashSet<string>();
-        float _at = -1f;
-        string _tickFailed, _drawFailed, _notLoadedSaid;
+        string _notLoadedSaid;
         readonly HashSet<int> _placeFailed = new HashSet<int>();
         readonly HashSet<uint> _wholeFailed = new HashSet<uint>();
-        GUIStyle _text, _note, _head;
-
-        void Styles()
-        {
-            if (_text != null) return;
-            _text = new GUIStyle(UIHelper.whiteLabelStyle) { wordWrap = true, richText = true, stretchWidth = true };
-            _note = new GUIStyle(UIHelper.labelStyle) { wordWrap = true, richText = true, stretchWidth = true };
-            _head = new GUIStyle(UIHelper.whiteLabelStyle) { wordWrap = true, richText = true, stretchWidth = true, fontStyle = FontStyle.Bold };
-        }
-
-        void Tick()
-        {
-            if (_pending != null)
-            {
-                var act = _pending;
-                _pending = null;
-                _at = -1f;
-                try
-                {
-                    act();
-                }
-                catch (Exception e)
-                {
-                    Debug.LogError($"[Homestead] warehouse: a button of the «Склад» tab failed: {e}");
-                    Messenger.DisplayMessage(Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain"));
-                }
-            }
-            if (_at >= 0f && Time.realtimeSinceStartup - _at < Every) return;
-            _at = Time.realtimeSinceStartup;
-            Refresh();
-            // a failure is said again only after a pass that worked (the idle passes between do not count)
-            _tickFailed = null;
-        }
 
         /// <summary>The rows worked out anew (twice a second, or at once after a click).</summary>
         void Refresh()
@@ -211,7 +185,11 @@ namespace Homestead.Construction
                 // П7: a node whose warehouse waits for a parcel (or sent its last place away) is listed for its parcels
                 .Concat(ConstructionScenario.AllParcels.SelectMany(p => new[] { p.From, p.To }))
                 // 8.5: a node whose buildings wait for a berm and have no work for it (cancelled)
-                .Concat(Radiation.BermSites.BareNodes()), StringComparer.Ordinal);
+                .Concat(Radiation.BermSites.BareNodes())
+                // 7.5: a node with solar stations — they are taken down here
+                .Concat(Jobs.StationNodes())
+                .Concat(ConstructionScenario.AllLines.SelectMany(l => new[] { l.A, l.B }
+                    .Where(end => Solar.SolarFields.Get(l.Body, end) == null).Select(end => Node(l.Body, end)))), StringComparer.Ordinal);
             _nodes = set.Where(n => n != here).ToList();
             if (here != null) _nodes.Insert(0, here);
             _labels = _nodes.ToArray();
@@ -291,7 +269,7 @@ namespace Homestead.Construction
                             Measure(s.Facts, site)),
                         Refusal = s.Verdict == PlaceVerdict.Ok ? null : Unloading.Reason(s, plan),
                         PutRefusal = putInto != null ? PutRefusal(putInto, s, plan) : null,
-                        Deploy = CampDeploy.IsModule(s.Snapshot)
+                        Deploy = CampDeploy.IsModule(s.Snapshot) && !Halves.IsHalf(s.Snapshot)
                             ? DeploySource.OfSlot(s.PartRef, s.SlotIndex, s.Snapshot.GetValue("name"), s.Quantity) : null,
                     });
                 foreach (var p in WholeParts.Candidates(vessel))
@@ -356,9 +334,17 @@ namespace Homestead.Construction
             JobRows(body, biome);
             ConcreteRow(body, biome);
             BermRows(body, biome);
+            _linesLine = PowerLines.TabLine(body, biome);
+            _stations = Jobs.Stations(body, biome).Select(m => new StationRow
+            {
+                ModuleId = m.Id, Refusal = Jobs.StripRefusal(body, biome, m),
+                Line = Localizer.Format("#LOC_Homestead_Half_Row", m.Title, HomesteadUnits.Format(m.Out.TryGetValue(Solar.SolarSites.PowerResource, out int kw) ? kw : 0))
+                    + (m.Field.Length > 0 ? ", " + Solar.SolarFields.TitleOf(body, m.Field) : ""),
+            }).ToList();
             _planHere = BasePlan.SiteOf(body, biome) != null;
             _placeHere = _planHere && BasePlan.Slabs(body, biome);
-            _buildHere = !Colonies.Places.IsHomeSurfaceDepot(body, biome);
+            // on Kerbin's surface the construction department puts modules up (ФН42): its window, in the Space Center only
+            _buildHere = !Colonies.Places.IsHomeSurfaceDepot(body, biome) || HomeSites.SitesWindow.Here;
             _sendHere = Parcels.Destinations(body, biome).Count > 0;
             int onWay = Parcels.Of(body, biome).Count;
             _parcelsLine = onWay > 0 ? Localizer.Format("#LOC_Homestead_Store_Parcels", onWay) : null;
@@ -613,7 +599,7 @@ namespace Homestead.Construction
                     LoadRefusal = _here ? WarehouseActions.Target(vessel, p, site).Refusal : NotHere,
                     Container = ContainerPlaces.IsContainer(p),
                     ContainerRefusal = ContainerPlaces.StackRefusal(p),
-                    Deploy = CampDeploy.IsModule(p.Part) ? DeploySource.OfPlace(p) : null,
+                    Deploy = CampDeploy.IsModule(p.Part) && !Halves.IsHalf(p.Part) ? DeploySource.OfPlace(p) : null,   // 7.5: a half waits for its other
                 };
                 if (row.Container)
                     foreach (var i in ContainerPlaces.Items(p))
@@ -661,342 +647,6 @@ namespace Homestead.Construction
             return names.Count == 0 ? null : string.Join(", ", names);
         }
 
-        public void Draw()
-        {
-            Styles();
-            if (Event.current.type == EventType.Layout)
-            {
-                try
-                {
-                    Tick();
-                }
-                catch (Exception e)
-                {
-                    _state = Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain");
-                    _nodes = new List<string>();
-                    _labels = new string[0];
-                    _putInto = 0;
-                    if (_tickFailed != e.Message)
-                    {
-                        _tickFailed = e.Message;
-                        Debug.LogError($"[Homestead] warehouse: the «Склад» tab not worked out: {e}");
-                    }
-                }
-            }
-            _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Width(680), GUILayout.Height(760));
-            GUILayout.BeginVertical();
-            try
-            {
-                if (_state != null || _labels.Length == 0)
-                {
-                    GUILayout.Label(_state ?? Localizer.Format("#LOC_Homestead_Store_NoNodes"), _text);
-                    return;
-                }
-                int shown = Array.IndexOf(_labels, _chosen);
-                int picked = GUILayout.SelectionGrid(shown, _labels, 3, UIHelper.buttonStyle);
-                if (picked != shown && picked >= 0 && picked < _labels.Length)
-                {
-                    _chosen = _labels[picked];
-                    // _putInto is left to Work at the next layout pass: changed here, this event would draw other rows than
-                    // its layout pass laid out (GUILayout: Mismatched LayoutGroup)
-                    _at = -1f;   // worked out at the next layout pass
-                }
-                GUILayout.Space(6f);
-                GUILayout.Label(_header, _head);
-                if (_planHere && Row("", null, Localizer.Format("#LOC_Homestead_Plan_Open"), WideButton))
-                {
-                    string body = _body, biome = _biome;
-                    _pending = () => Said(BasePlanWindow.Show(body, biome));
-                }
-                if (_buildHere && Row("", null, Localizer.Format("#LOC_Homestead_Dept_BuildOpen"), WideButton,
-                        Localizer.Format("#LOC_Homestead_Dept_BuildOpenTip")))
-                {
-                    string body = _body, biome = _biome;
-                    _pending = () => Said(Departments.ModuleBuildWindow.Show(body, biome));
-                }
-                if (_parcelsLine != null && Row(_parcelsLine, null, Localizer.Format("#LOC_Homestead_Store_ParcelsOpen"), WideButton))
-                {
-                    string body = _body, biome = _biome;
-                    _pending = () => Said(ParcelWindow.Show(body, biome));
-                }
-                if (_vesselLine != null) GUILayout.Label(_vesselLine, _text);
-                if (_hint != null) GUILayout.Label(_hint, _note);
-                if (_putTitle != null)
-                {
-                    GUILayout.BeginHorizontal();
-                    try
-                    {
-                        GUILayout.Label(Localizer.Format("#LOC_Homestead_Store_PutHint", _putTitle), _text);
-                        if (GUILayout.Button(Localizer.Format("#LOC_Homestead_Store_Cancel"), UIHelper.buttonStyle, GUILayout.Width(Button)))
-                            _pending = () => _putInto = 0;
-                    }
-                    finally
-                    {
-                        GUILayout.EndHorizontal();
-                    }
-                }
-                if (_concreteLine != null)
-                    DrawConcrete();
-                if (_bermLine != null)
-                    DrawBermChoice();
-                if (_jobsHeader != null)
-                    DrawJobs();
-                if (_bare.Count > 0)
-                    DrawBare();
-                if (_batchLine != null)
-                    DrawBatch();
-                foreach (var s in _slots)
-                {
-                    bool put = _putTitle != null;
-                    string refusal = put ? s.PutRefusal : s.Refusal;
-                    if (Row(s.Line, refusal, Localizer.Format(put ? "#LOC_Homestead_Store_PutIn" : "#LOC_Homestead_Store_Unload"), Button))
-                    {
-                        var row = s;
-                        int into = _putInto;
-                        _pending = put
-                            ? (Action)(() =>
-                            {
-                                Messenger.DisplayMessage(ContainerPlaces.PutIn(into, row.Part, row.Slot, row.PartName, row.Quantity));
-                                _putInto = 0;
-                            })
-                            : () => Messenger.DisplayMessage(WarehouseActions.Unload(row.Part, row.Slot, row.PartName, row.Quantity));
-                    }
-                    // the reason of a grey button as a line too: IMGUI may give no tooltip to a disabled control
-                    if (refusal != null) GUILayout.Label("   " + refusal, _note);
-                    if (!put && s.Deploy != null) DrawDeploy(s.Deploy, s.DeployRefusal, s.DeployNote, null);
-                }
-                foreach (var w in _wholes)
-                {
-                    if (Row(w.Line, w.Refusal, Localizer.Format("#LOC_Homestead_Store_UnloadWhole"), WideButton))
-                    {
-                        var part = w.Part;
-                        _pending = () => Messenger.DisplayMessage(WholeParts.Unload(part));
-                    }
-                    if (w.Note != null) GUILayout.Label("   " + w.Note, _note);
-                    if (w.Refusal != null) GUILayout.Label("   " + w.Refusal, _note);
-                }
-                if (_packs.Count > 0)
-                    DrawPacks();
-                GUILayout.Space(8f);
-                if (_places.Count == 0)
-                    GUILayout.Label(Localizer.Format("#LOC_Homestead_Store_Empty"), _note);
-                if (_allToBatch && Row("", null, Localizer.Format("#LOC_Homestead_Job_AllToBatch"), WideButton,
-                        Localizer.Format("#LOC_Homestead_Job_AllToBatchTip")))
-                {
-                    var all = _places.Where(x => x.Deploy != null).Select(x => x.Deploy).ToList();
-                    _pending = () =>
-                    {
-                        foreach (var d in all)
-                            if (_batch.All(b => b.Key != d.Key)) _batch.Add(d);
-                    };
-                }
-                foreach (var p in _places)
-                    DrawPlace(p);
-                _drawFailed = null;
-            }
-            catch (Exception e)
-            {
-                if (_drawFailed != e.Message)
-                {
-                    _drawFailed = e.Message;
-                    Debug.LogError($"[Homestead] warehouse: the «Склад» tab failed: {e}");
-                }
-                GUILayout.Label(Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain"), _text);
-            }
-            finally
-            {
-                // the groups are closed whatever happens inside: an open one would make Unity complain every frame
-                GUI.enabled = true;
-                GUILayout.EndVertical();
-                GUILayout.EndScrollView();
-            }
-        }
-
-        /// <summary>A line and one button, grey with <paramref name="refusal"/> as its tooltip (else <paramref name="tip"/>); true —
-        /// clicked.</summary>
-        bool Row(string line, string refusal, string button, float width, string tip = null)
-        {
-            GUILayout.BeginHorizontal();
-            try
-            {
-                GUILayout.Label(line, _text);
-                GUI.enabled = refusal == null;
-                return GUILayout.Button(new GUIContent(button, refusal ?? tip ?? ""), UIHelper.buttonStyle, GUILayout.Width(width));
-            }
-            finally
-            {
-                GUI.enabled = true;
-                GUILayout.EndHorizontal();
-            }
-        }
-
-        void DrawPlace(PlaceRow p)
-        {
-            GUILayout.BeginHorizontal();
-            try
-            {
-                GUILayout.Label(p.Line, _text);
-                GUI.enabled = p.LoadRefusal == null;
-                if (GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Store_Load"), p.LoadRefusal ?? ""), UIHelper.buttonStyle, GUILayout.Width(Button)))
-                {
-                    int id = p.Id;
-                    _pending = () => Messenger.DisplayMessage(WarehouseActions.Load(id));
-                }
-                GUI.enabled = true;
-                // П7: a place that reads, when a cargo fleet leaves the node (the window says where it may go and why not)
-                if (_sendHere && p.Piece != null && GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Store_Send"),
-                        Localizer.Format("#LOC_Homestead_Store_SendTip")), UIHelper.buttonStyle, GUILayout.Width(Button)))
-                {
-                    int id = p.Id;
-                    _pending = () => Said(ParcelWindow.Show(id));
-                }
-                if (GUILayout.Button(Localizer.Format("#LOC_Homestead_Store_Destroy"), UIHelper.buttonStyle, GUILayout.Width(Button)))
-                {
-                    var row = p;
-                    _pending = () => AskDestroy(row);
-                }
-            }
-            finally
-            {
-                GUI.enabled = true;
-                GUILayout.EndHorizontal();
-            }
-            if (!string.IsNullOrEmpty(p.Note)) GUILayout.Label("   " + p.Note, _note);
-            if (!string.IsNullOrEmpty(p.Piece))
-                foreach (var line in p.Piece.Split('\n'))
-                    GUILayout.Label("   " + line, _note);
-            // why it cannot be loaded, as a line too (not when the vessel is not here: the hint above says it once)
-            if (_here && p.LoadRefusal != null) GUILayout.Label("   " + p.LoadRefusal, _note);
-            if (p.Deploy != null) DrawDeploy(p.Deploy, p.DeployRefusal, p.DeployNote, p);
-            if (!p.Container) return;
-            if (_here)
-            {
-                if (p.Id == _putInto)
-                    GUILayout.Label("   " + Localizer.Format("#LOC_Homestead_Store_PutWaiting"), _note);
-                else if (Row("", p.ContainerRefusal, Localizer.Format("#LOC_Homestead_Store_PutStart"), WideButton))
-                {
-                    int id = p.Id;
-                    _pending = () => _putInto = id;
-                }
-            }
-            if (p.ContainerRefusal != null) GUILayout.Label("   " + p.ContainerRefusal, _note);
-            foreach (var i in p.Inner)
-            {
-                GUILayout.BeginHorizontal();
-                try
-                {
-                    GUILayout.Label(i.Line, _text);
-                    GUI.enabled = i.LoadRefusal == null;
-                    if (GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Store_Load"), i.LoadRefusal ?? ""), UIHelper.buttonStyle, GUILayout.Width(Button)))
-                    {
-                        var row = i;
-                        _pending = () => Messenger.DisplayMessage(ContainerPlaces.Load(row.PlaceId, row.Slot, row.PartName, row.Quantity));
-                    }
-                    GUI.enabled = i.TakeRefusal == null;
-                    if (GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Store_TakeOut"), i.TakeRefusal ?? ""), UIHelper.buttonStyle, GUILayout.Width(Button)))
-                    {
-                        var row = i;
-                        _pending = () => Messenger.DisplayMessage(ContainerPlaces.TakeOut(row.PlaceId, row.Slot, row.PartName, row.Quantity));
-                    }
-                }
-                finally
-                {
-                    GUI.enabled = true;
-                    GUILayout.EndHorizontal();
-                }
-                if (i.Note != null) GUILayout.Label("      " + i.Note, _note);
-                // the stack's refusal is said once above, under the container
-                if (_here && i.LoadRefusal != null && i.LoadRefusal != p.ContainerRefusal) GUILayout.Label("      " + i.LoadRefusal, _note);
-            }
-        }
-
-        /// <summary>Р7: «Развернуть» this module alone and «В партию» / «Из партии», under its row; a place of the warehouse
-        /// (<paramref name="place"/>) also «Распаковать» (Jobs) and, when the depot only lacks resources, «Подобрать партию»; why
-        /// not, or a note, as a line — once when both buttons say the same.</summary>
-        void DrawDeploy(DeploySource src, string refusal, string note, PlaceRow place)
-        {
-            bool inBatch = _batch.Any(b => b.Key == src.Key);
-            GUILayout.BeginHorizontal();
-            try
-            {
-                GUILayout.Label("", _text);
-                GUI.enabled = refusal == null;
-                if (GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Store_Deploy"),
-                        refusal ?? Localizer.Format("#LOC_Homestead_Store_DeployTip")), UIHelper.buttonStyle, GUILayout.Width(Button)))
-                {
-                    string body = _body, biome = _biome;
-                    _pending = () => Show(CampDeploy.Deploy(body, biome, new[] { src }));
-                }
-                GUI.enabled = true;
-                if (GUILayout.Button(new GUIContent(Localizer.Format(inBatch ? "#LOC_Homestead_Store_BatchRemove" : "#LOC_Homestead_Store_BatchAdd"),
-                        Localizer.Format("#LOC_Homestead_Store_BatchTip")), UIHelper.buttonStyle, GUILayout.Width(Button)))
-                {
-                    _pending = () =>
-                    {
-                        if (_batch.RemoveAll(b => b.Key == src.Key) == 0)
-                            _batch.Add(src);
-                    };
-                }
-                if (place != null)
-                {
-                    GUI.enabled = place.UnpackRefusal == null;
-                    if (GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Job_Unpack"),
-                            place.UnpackRefusal ?? Localizer.Format("#LOC_Homestead_Job_UnpackTip")), UIHelper.buttonStyle, GUILayout.Width(Button)))
-                    {
-                        string body = _body, biome = _biome;
-                        _pending = () => Show(Jobs.Queue(body, biome, new[] { src }));
-                    }
-                    GUI.enabled = true;
-                    // 7-2б: the same batch, its squares placed on the base plan first (Р33 «игрок может подвинуть»)
-                    if (_placeHere && GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Plan_Place"), Localizer.Format("#LOC_Homestead_Plan_PlaceTip")),
-                            UIHelper.buttonStyle, GUILayout.Width(Button)))
-                    {
-                        string body = _body, biome = _biome;
-                        _pending = () => Said(BasePlanWindow.Place(body, biome, new[] { src }));
-                    }
-                }
-            }
-            finally
-            {
-                GUI.enabled = true;
-                GUILayout.EndHorizontal();
-            }
-            Reasons(refusal, note, place?.UnpackRefusal, place?.UnpackNote);
-            if (place != null && place.CanPick && Row("", null, Localizer.Format("#LOC_Homestead_Job_Pick"), WideButton, Localizer.Format("#LOC_Homestead_Job_PickTip")))
-            {
-                string body = _body, biome = _biome;
-                int id = place.Id;
-                _pending = () => PickBatch(body, biome, id);
-            }
-        }
-
-        /// <summary>Why «Развернуть» and «Распаковать» are grey and their notes, a line each — prefixed with the button when the
-        /// two differ, once when they say the same (a refusal and a note may come together: a gone recipe's note stays with any).</summary>
-        void Reasons(string deployRefusal, string deployNote, string unpackRefusal, string unpackNote)
-        {
-            bool both = unpackRefusal != null || unpackNote != null;
-            if (!both)
-            {
-                if (deployRefusal != null) GUILayout.Label("   " + deployRefusal, _note);
-                if (deployNote != null) GUILayout.Label("   " + deployNote, _note);
-                return;
-            }
-            if (deployRefusal != null && deployRefusal == unpackRefusal)
-                GUILayout.Label("   " + deployRefusal, _note);
-            else
-            {
-                if (deployRefusal != null) GUILayout.Label("   " + Localizer.Format("#LOC_Homestead_Job_DeployPrefix", deployRefusal), _note);
-                if (unpackRefusal != null) GUILayout.Label("   " + Localizer.Format("#LOC_Homestead_Job_UnpackPrefix", unpackRefusal), _note);
-            }
-            if (deployNote != null && deployNote == unpackNote)
-                GUILayout.Label("   " + deployNote, _note);
-            else
-            {
-                if (deployNote != null) GUILayout.Label("   " + deployNote, _note);
-                if (unpackNote != null) GUILayout.Label("   " + Localizer.Format("#LOC_Homestead_Job_UnpackPrefix", unpackNote), _note);
-            }
-        }
-
         /// <summary>Р33: «Подобрать партию» — the batch becomes the place and the warehouse's modules that close its sums (Jobs.Pick).</summary>
         void PickBatch(string body, string biome, int placeId)
         {
@@ -1011,194 +661,6 @@ namespace Homestead.Construction
             _batchNode = Node(body, biome);
             var plan = Jobs.Check(body, biome, batch);
             Messenger.DisplayMessage(Localizer.Format("#LOC_Homestead_Job_Picked", plan.Items.Count > 0 ? plan.Titles : batch.Count.ToString()));
-        }
-
-        /// <summary>Р60: the concrete's source of the slabs (the session's choice) and what there is of it at the base.</summary>
-        void DrawConcrete()
-        {
-            GUILayout.Space(4f);
-            GUILayout.BeginHorizontal();
-            try
-            {
-                GUILayout.Label(Localizer.Format("#LOC_Homestead_Slab_SourceLabel"), _text, GUILayout.ExpandWidth(false));
-                int shown = (int)Jobs.Source;
-                int picked = GUILayout.SelectionGrid(shown, _sources, _sources.Length, UIHelper.buttonStyle);
-                if (picked != shown && picked >= 0 && picked < _sources.Length)
-                {
-                    var to = (ConcreteSource)picked;
-                    _pending = () => Jobs.Source = to;
-                }
-            }
-            finally
-            {
-                GUILayout.EndHorizontal();
-            }
-            GUILayout.Label("   " + _concreteLine, _note);
-        }
-
-        /// <summary>8.5: what the next berms of the node are made of (the session's choice, its own for the orbits), and what a building
-        /// takes here.</summary>
-        void DrawBermChoice()
-        {
-            GUILayout.Space(4f);
-            GUILayout.BeginHorizontal();
-            try
-            {
-                GUILayout.Label(Localizer.Format("#LOC_Homestead_Berm_ChoiceLabel"), _text, GUILayout.ExpandWidth(false));
-                int shown = (int)Jobs.BermChoice(_biome);
-                int picked = GUILayout.SelectionGrid(shown, _berms, _berms.Length, UIHelper.buttonStyle);
-                if (picked != shown && picked >= 0 && picked < _berms.Length)
-                {
-                    var to = (Radiation.Core.BermMaterial)picked;
-                    string biome = _biome;
-                    _pending = () => Jobs.ChooseBerm(biome, to);
-                }
-            }
-            finally
-            {
-                GUILayout.EndHorizontal();
-            }
-            GUILayout.Label("   " + _bermLine, _note);
-        }
-
-        /// <summary>8.5: the buildings without a berm and without a work for it — «Засыпать».</summary>
-        void DrawBare()
-        {
-            GUILayout.Label(Localizer.Format("#LOC_Homestead_Berm_BareHeader", _bare.Count), _head);
-            foreach (var b in _bare)
-                if (Row(b.Line, null, Localizer.Format("#LOC_Homestead_Berm_Queue"), Button, Localizer.Format("#LOC_Homestead_Berm_QueueTip")))
-                {
-                    int id = b.ModuleId;
-                    string body = _body, biome = _biome;
-                    _pending = () => Show(Jobs.QueueBerm(body, biome, id));
-                }
-            GUILayout.Space(6f);
-        }
-
-        /// <summary>8.5: under a berm's work — what it is made of, «Залить» from the tanks, the other stuff instead.</summary>
-        void DrawBerm(JobRow j)
-        {
-            GUILayout.BeginHorizontal();
-            try
-            {
-                GUILayout.Label("   " + j.Berm, _note);
-                int id = j.Id;
-                if (j.BermPour)
-                {
-                    GUI.enabled = j.PourRefusal == null;
-                    if (GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Berm_Pour"), j.PourRefusal ?? Localizer.Format("#LOC_Homestead_Berm_PourTip")),
-                            UIHelper.buttonStyle, GUILayout.Width(Button)))
-                        _pending = () => Said(Jobs.PourBerm(id));
-                    GUI.enabled = true;
-                }
-                if (GUILayout.Button(new GUIContent(Localizer.Format(j.BermWater ? "#LOC_Homestead_Berm_ToRegolith" : "#LOC_Homestead_Berm_ToWater"),
-                        Localizer.Format(j.BermWater ? "#LOC_Homestead_Berm_ToRegolithTip" : "#LOC_Homestead_Berm_ToWaterTip")), UIHelper.buttonStyle, GUILayout.Width(Button)))
-                    _pending = () => Said(Jobs.SwitchBerm(id));
-            }
-            finally
-            {
-                GUI.enabled = true;
-                GUILayout.EndHorizontal();
-            }
-        }
-
-        /// <summary>The node's work queue (7-1г): a heading, then each work — its line with «Выше» (not the first) and «Отменить»,
-        /// its state under it.</summary>
-        void DrawJobs()
-        {
-            GUILayout.Space(4f);
-            GUILayout.Label(_jobsHeader, _head);
-            foreach (var j in _jobs)
-            {
-                GUILayout.BeginHorizontal();
-                try
-                {
-                    GUILayout.Label(j.Line, _text);
-                    if (!j.First && GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Job_Up"), Localizer.Format("#LOC_Homestead_Job_UpTip")),
-                            UIHelper.buttonStyle, GUILayout.Width(Button)))
-                    {
-                        int id = j.Id;
-                        _pending = () =>
-                        {
-                            var said = Jobs.Up(id);
-                            if (said != null) Messenger.DisplayMessage(said);
-                        };
-                    }
-                    if (GUILayout.Button(Localizer.Format("#LOC_Homestead_Job_Cancel"), UIHelper.buttonStyle, GUILayout.Width(Button)))
-                    {
-                        var row = j;
-                        _pending = () => AskCancel(row);
-                    }
-                }
-                finally
-                {
-                    GUI.enabled = true;
-                    GUILayout.EndHorizontal();
-                }
-                if (j.State != null) GUILayout.Label("   " + j.State, _note);
-                if (j.Berm != null) DrawBerm(j);
-                if (j.Carry != Guid.Empty)
-                {
-                    GUILayout.BeginHorizontal();
-                    try
-                    {
-                        GUILayout.Label("   " + Localizer.Format("#LOC_Homestead_Carry_Row", j.CarryName), _note);
-                        if (GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Carry_Button"), j.CarryTip), UIHelper.buttonStyle, GUILayout.Width(Button)))
-                        {
-                            var id = j.Carry;
-                            int forJob = j.Id;
-                            string body = _body, biome = _biome;
-                            _pending = () => Show(Jobs.Carry(body, biome, id, forJob));
-                        }
-                    }
-                    finally
-                    {
-                        GUILayout.EndHorizontal();
-                    }
-                }
-            }
-            GUILayout.Space(6f);
-        }
-
-        /// <summary>Р25: the modules on the vessels at the node — «Упаковать», «На склад», why not (once when both say the same).</summary>
-        void DrawPacks()
-        {
-            GUILayout.Space(6f);
-            GUILayout.Label(Localizer.Format("#LOC_Homestead_Job_PackHeader"), _head);
-            foreach (var r in _packs)
-            {
-                GUILayout.BeginHorizontal();
-                try
-                {
-                    GUILayout.Label(r.Line, _text);
-                    GUI.enabled = r.VesselRefusal == null;
-                    if (GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Job_Pack"), r.VesselRefusal ?? Localizer.Format("#LOC_Homestead_Job_PackTip")),
-                            UIHelper.buttonStyle, GUILayout.Width(Button)))
-                    {
-                        var part = r.Part;
-                        _pending = () => Show(Jobs.Pack(part, JobRecord.IntoVessel));
-                    }
-                    GUI.enabled = r.StoreRefusal == null;
-                    if (GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Job_PackStore"), r.StoreRefusal ?? Localizer.Format("#LOC_Homestead_Job_PackStoreTip")),
-                            UIHelper.buttonStyle, GUILayout.Width(Button)))
-                    {
-                        var part = r.Part;
-                        _pending = () => Show(Jobs.Pack(part, JobRecord.IntoStore));
-                    }
-                }
-                finally
-                {
-                    GUI.enabled = true;
-                    GUILayout.EndHorizontal();
-                }
-                if (r.VesselRefusal != null && r.VesselRefusal == r.StoreRefusal)
-                    GUILayout.Label("   " + r.VesselRefusal, _note);
-                else
-                {
-                    if (r.VesselRefusal != null) GUILayout.Label("   " + Localizer.Format("#LOC_Homestead_Job_PackVesselPrefix", r.VesselRefusal), _note);
-                    if (r.StoreRefusal != null) GUILayout.Label("   " + Localizer.Format("#LOC_Homestead_Job_PackStorePrefix", r.StoreRefusal), _note);
-                }
-            }
         }
 
         /// <summary>Р46: a cancel loses the work's CP·days — asked first.</summary>
@@ -1220,6 +682,10 @@ namespace Homestead.Construction
                         : job.IsCrane ? Localizer.Format("#LOC_Homestead_Crane_CancelText", row.Title, job.Node, row.Done)
                         : job.IsYard ? Yard.YardOrders.CancelText(job)
                         : job.IsModule ? Departments.ModuleBuilds.CancelText(job)
+                        : job.IsService ? Jobs.ServiceCancelText(job)
+                        : job.IsField ? Localizer.Format("#LOC_Homestead_Field_CancelText", row.Title, job.Node)
+                        : job.IsLine ? Localizer.Format(job.IsLineDown ? "#LOC_Homestead_Line_DownCancelText" : "#LOC_Homestead_Line_CancelText", row.Title, job.Node)
+                        : job.IsStrip ? Localizer.Format("#LOC_Homestead_Half_CancelText", job.Title, job.Node, row.Done)
                         : Localizer.Format(job.IsPack ? "#LOC_Homestead_Job_CancelTextPack" : row.Held ? "#LOC_Homestead_Job_CancelTextHeld" : "#LOC_Homestead_Job_CancelText",
                             row.Title, job.Node, row.Done),
                     Localizer.Format("#LOC_Homestead_Job_CancelTitle"), HighLogic.UISkin,
@@ -1235,53 +701,10 @@ namespace Homestead.Construction
                             Debug.LogError($"[Homestead] jobs: cancelling work {row.Id} failed: {e}");
                             Messenger.DisplayMessage(Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain"));
                         }
-                        _at = -1f;
+                        _uiRefreshNow?.Invoke();
                     }),
                     new DialogGUIButton(Localizer.Format("#LOC_Homestead_Store_Cancel"), () => { })),
                 false, HighLogic.UISkin);
-        }
-
-        /// <summary>Н7: the batch — its modules and mass, «Развернуть партию» (grey with why), «Очистить».</summary>
-        void DrawBatch()
-        {
-            GUILayout.BeginHorizontal();
-            try
-            {
-                GUILayout.Label(_batchLine, _text);
-                GUI.enabled = _batchRefusal == null;
-                if (GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Store_BatchDeploy"),
-                        _batchRefusal ?? Localizer.Format("#LOC_Homestead_Store_DeployTip")), UIHelper.buttonStyle, GUILayout.Width(WideButton)))
-                {
-                    var list = _batch.ToList();
-                    string body = _body, biome = _biome;
-                    _pending = () => Show(CampDeploy.Deploy(body, biome, list));
-                }
-                GUI.enabled = _batchUnpackRefusal == null;
-                if (GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Job_BatchUnpack"),
-                        _batchUnpackRefusal ?? Localizer.Format("#LOC_Homestead_Job_UnpackTip")), UIHelper.buttonStyle, GUILayout.Width(WideButton)))
-                {
-                    var list = _batch.ToList();
-                    string body = _body, biome = _biome;
-                    _pending = () => Show(Jobs.Queue(body, biome, list));
-                }
-                GUI.enabled = true;
-                if (_placeHere && GUILayout.Button(new GUIContent(Localizer.Format("#LOC_Homestead_Plan_PlaceBatch"), Localizer.Format("#LOC_Homestead_Plan_PlaceTip")),
-                        UIHelper.buttonStyle, GUILayout.Width(WideButton)))
-                {
-                    var list = _batch.ToList();
-                    string body = _body, biome = _biome;
-                    _pending = () => Said(BasePlanWindow.Place(body, biome, list));
-                }
-                if (GUILayout.Button(Localizer.Format("#LOC_Homestead_Store_BatchClear"), UIHelper.buttonStyle, GUILayout.Width(Button)))
-                    _pending = () => _batch.Clear();
-            }
-            finally
-            {
-                GUI.enabled = true;
-                GUILayout.EndHorizontal();
-            }
-            Reasons(_batchRefusal, _batchNote, _batchUnpackRefusal, _batchUnpackNote);
-            GUILayout.Space(6f);
         }
 
         /// <summary>A refusal of the plan's window, if any.</summary>
@@ -1311,9 +734,18 @@ namespace Homestead.Construction
                     Localizer.Format("#LOC_Homestead_Store_DestroyTitle"), HighLogic.UISkin,
                     new DialogGUIButton(Localizer.Format("#LOC_Homestead_Store_Destroy"), () =>
                     {
-                        Messenger.DisplayMessage(WarehouseActions.Destroy(row.Id));
+                        // called by the dialog's button: nothing above it would catch or say a failure
+                        try
+                        {
+                            Messenger.DisplayMessage(WarehouseActions.Destroy(row.Id));
+                        }
+                        catch (Exception e)
+                        {
+                            Debug.LogError($"[Homestead] warehouse: destroying place {row.Id} failed: {e}");
+                            Messenger.DisplayMessage(Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain"));
+                        }
                         if (_putInto == row.Id) _putInto = 0;
-                        _at = -1f;
+                        _uiRefreshNow?.Invoke();
                     }),
                     new DialogGUIButton(Localizer.Format("#LOC_Homestead_Store_Cancel"), () => { })),
                 false, HighLogic.UISkin);

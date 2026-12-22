@@ -14,7 +14,7 @@ namespace Homestead.Finance
     /// pays the lines after everything, below zero too, into the WOLF debt (ФН2 step 5, ФН19); the debt never cuts the
     /// departments or closes buildings (the cuts count funds + WOLF debt). The routes' virtual launch fees (Б9, stage 4,
     /// portion 4-3) run through <see cref="WolfAccruals"/> and <see cref="WolfRateSources"/> (Routes.RouteMoney), the supplies
-    /// by Kerbin (В7, stage 7, portion 7-6а) the same way (Supply.SupplyMoney); the depot wages come with their own step; the planner (В5) and the debt valve (В6) are WOLF code too.
+    /// by Kerbin (В7, stage 7, portion 7-6а) the same way (Supply.SupplyMoney), the residents' wages too (FinanceScenario.Wages.cs, with the planner's lines, В5); the debt valve (В6) is WOLF code.
     /// </summary>
     public partial class FinanceScenario
     {
@@ -23,7 +23,7 @@ namespace Homestead.Finance
 
         /// <summary>
         /// Obligations of the colonies now, funds per month (ФН20 «занято»): a WOLF part that takes obligations adds a function
-        /// here (once, at its start) — the routes' launch fees (Routes.RouteMoney) and the supplies (Supply.SupplyMoney) do. A failing function makes «занято»
+        /// here (once, at its start) — the routes' launch fees (Routes.RouteMoney), the supplies (Supply.SupplyMoney) and the residents' wages (WagesMoney) do. A failing function makes «занято»
         /// unknown (see <see cref="WolfRate(out bool, bool)"/>).
         /// </summary>
         public static readonly List<Func<double>> WolfRateSources = new List<Func<double>>();
@@ -169,16 +169,17 @@ namespace Homestead.Finance
         /// В3, В4: may the colonies take a new obligation of <paramref name="perMonth"/> funds a month now? The threshold is
         /// computed as the window shows it (ФН20). WOLF code calls this before it takes an obligation: the routes' fleets when
         /// their launch fees grow (a ship joins a flying fleet, the intensity rises), a supply by Kerbin when it is ordered or grows
-        /// (ScenarioPersister.SetSupply, with the new funds a month as <paramref name="perMonth"/>); depots — with their step.
+        /// (ScenarioPersister.SetSupply, with the new funds a month as <paramref name="perMonth"/>), a crew settling into a node (<see cref="SettleRefusal"/>;
+        /// <paramref name="leaves"/> — what it takes off the roster's wages, so the threshold is the one after it).
         /// <paramref name="perMonth"/> is what comes on top of the obligations <see cref="WolfRateSources"/> count now (0 when
         /// the change is already in them).
         /// </summary>
-        public Obligations.Refusal CanTakeObligation(double perMonth, out double allowed, out double taken)
+        public Obligations.Refusal CanTakeObligation(double perMonth, out double allowed, out double taken, double leaves = 0, bool logAlways = true)
         {
             allowed = taken = 0;
             if (!Finances.Enabled) return Obligations.Refusal.None;   // no finances, no threshold
-            WolfRate(out bool complete, true);   // a refusal points to KSP.log: the cause is logged next to it
-            var o = Summary();
+            WolfRate(out bool complete, logAlways);   // a refusal points to KSP.log: the cause is logged next to it
+            var o = Summary(leaves);
             allowed = o.Allowed;
             taken = o.Taken;
             return complete ? o.CanTake(perMonth) : Obligations.Refusal.Unknown;

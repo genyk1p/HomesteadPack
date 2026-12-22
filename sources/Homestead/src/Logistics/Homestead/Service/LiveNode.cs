@@ -33,6 +33,9 @@ namespace Homestead.Service
         /// <summary>What its maintenance takes now.</summary>
         public ServiceNeed Need;
 
+        /// <summary>A yard's line (the whole part): the share renewed.</summary>
+        public double Share;
+
         /// <summary>Can <see cref="Reset"/> renew it: told before its materials are taken.</summary>
         public bool CanReset;
 
@@ -89,12 +92,21 @@ namespace Homestead.Service
             }
             if (string.IsNullOrEmpty(n.Title)) n.Title = Loc.T("#LOC_Homestead_Service_Node_" + info.Type);
             n.Need = ServiceData.Need(p, info, ServiceCost.Share(n.Critical, n.Wear, table.LeastShare));
-            n.CanReset = fields != null || pm.moduleName == ShipCopies.TelescopeModule && Maintained(pm) != null;
+            n.CanReset = CanRenew(pm, fields);
             return n;
         }
 
         /// <summary>KSPIE's telescope: the time of its last maintenance.</summary>
         static System.Reflection.FieldInfo Maintained(PartModule pm) => AccessTools.Field(pm.GetType(), "lastMaintained");
+
+        static bool CanRenew(PartModule pm, FlightRepair.Nodes fields)
+        {
+            var t = pm.GetType();
+            return fields != null
+                || pm.moduleName == ShipCopies.TelescopeModule && Maintained(pm) != null
+                || pm.moduleName == ShipCopies.IgnitorModule && AccessTools.Field(t, "remainingIgnitions") != null && AccessTools.Field(t, "initialIgnitions") != null
+                || ShipCopies.IsBeam(pm.moduleName) && AccessTools.Field(t, "wearHours") != null && AccessTools.Field(t, "lastWearTime") != null;
+        }
 
         /// <summary>The node's name in the table, or null; <paramref name="fields"/> — of a failure node (Kerbalism, KEF).</summary>
         static string TypeOf(PartModule pm, out FlightRepair.Nodes fields)
@@ -115,17 +127,60 @@ namespace Homestead.Service
         /// «next» is 0 —, and a breakdown mended as a repair does (<see cref="FlightRepair.Mend"/>). The state of the modules of a
         /// node not broken is not touched. Steps that failed are named in <paramref name="failed"/> (and logged).
         /// </summary>
-        public void Reset(double now, List<string> failed)
+        public void Reset(double now, List<string> failed) => Renew(Module, Title, now, failed);
+
+        /// <summary>The nodes of a live part as new: all it has (<paramref name="type"/> «*»: a yard renews the part), or the one of that name.
+        /// How many were renewed; a node that fails is named in <paramref name="failed"/>, the others go on.</summary>
+        public static int Renew(Part p, string type, double now, List<string> failed)
+        {
+            int done = 0;
+            foreach (PartModule pm in p.Modules)
+            {
+                if (pm == null) continue;
+                try
+                {
+                    string own = TypeOf(pm, out var fields);
+                    if (string.IsNullOrEmpty(own) || type != ServiceOrder.Whole && own != type || !CanRenew(pm, fields)) continue;
+                    string title = fields?.Title(pm);
+                    Renew(pm, string.IsNullOrEmpty(title) ? own : title, now, failed);
+                    done++;
+                }
+                catch (Exception e)
+                {
+                    failed.Add((p.partInfo?.title ?? p.name) + " " + pm.moduleName);
+                    Debug.LogError($"[Homestead] service: {p.vessel?.vesselName}: {p.partInfo?.name} {pm.moduleName} not renewed: {e}");
+                }
+            }
+            return done;
+        }
+
+        static void Renew(PartModule Module, string Title, double now, List<string> failed)
         {
             string name = Module.moduleName;
+            var t = Module.GetType();
+            System.Reflection.FieldInfo F(string field) => AccessTools.Field(t, field) ?? throw new MissingFieldException(t.FullName, field);
             if (name == ShipCopies.TelescopeModule)
             {
-                (Maintained(Module) ?? throw new MissingFieldException(Module.GetType().FullName, "lastMaintained")).SetValue(Module, now);
+                F("lastMaintained").SetValue(Module, now);
                 return;
             }
-            if (name != ShipCopies.EngineFailuresModule && name != ShipCopies.ReliabilityModule)
-                throw new NotSupportedException($"{name}: serviced only in a workshop, its reset comes with it (Э9д)");
-            var n = FlightRepair.Nodes.Of(Module.GetType());
+            if (name == ShipCopies.IgnitorModule)
+            {
+                F("remainingIgnitions").SetValue(Module, F("initialIgnitions").GetValue(Module));
+                // out of ignitors it holds the engine's flow at nothing: back to the engine's own (its ReloadIgnitor)
+                if (AccessTools.Field(t, "_engineFX")?.GetValue(Module) is ModuleEnginesFX engine && AccessTools.Field(t, "maxFuelFlow")?.GetValue(Module) is float flow && flow > 0)
+                    engine.maxFuelFlow = flow;
+                return;
+            }
+            if (ShipCopies.IsBeam(name))
+            {
+                F("wearHours").SetValue(Module, 0.0);
+                AccessTools.Field(t, "wearRate")?.SetValue(Module, 0.0);
+                F("lastWearTime").SetValue(Module, now);
+                AccessTools.Method(t, "ApplyWear", new[] { typeof(bool) })?.Invoke(Module, new object[] { true });
+                return;
+            }
+            var n = FlightRepair.Nodes.Of(t);
             n.NeedMaintenance.SetValue(Module, false);
             n.EnforceBreakdown.SetValue(Module, false);
             n.Last.SetValue(Module, 0.0);

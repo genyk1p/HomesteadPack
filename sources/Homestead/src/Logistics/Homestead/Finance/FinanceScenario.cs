@@ -271,6 +271,7 @@ namespace Homestead.Finance
             LoadQueues(node);
             LoadRecords(node);
             LoadColonies(node);
+            LoadWages(node);
             LoadAevumin(node);
         }
 
@@ -307,6 +308,7 @@ namespace Homestead.Finance
             SaveQueues(node);
             SaveRecords(node);
             SaveColonies(node);
+            SaveWages(node);
             SaveAevumin(node);
             SaveShips(node);
             SaveRouteDrafts(node);
@@ -331,6 +333,7 @@ namespace Homestead.Finance
                 return;
             }
             double now = Planetarium.GetUniversalTime();
+            StartWages(now);
             bool on = Finances.Enabled;
             if (wasOn != on)
             {
@@ -423,6 +426,7 @@ namespace Homestead.Finance
                 if (now < NextPayday) SetAlarm();
             }
             Grow(now);
+            HomeSites.Sites.Tick();   // ФН42: what the construction department has put up on Kerbin joins its place
             LookAtBookings(now);
             CheckMoney(now);
         }

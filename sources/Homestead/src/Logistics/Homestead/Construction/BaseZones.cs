@@ -99,6 +99,21 @@ namespace Homestead.Construction
                 : Localizer.Format("#LOC_Homestead_Zone_Founding", zone.Title, Metres(zone.RadiusM), Metres(Math.Sqrt(zone.East * zone.East + zone.North * zone.North)));
         }
 
+        /// <summary>В-acc-2 (ПМВ2 = Б): why a real ship with a running reactor of the recipe <paramref name="recipeKey"/> may not join the node from where it
+        /// stands: a building with people — of its base or a neighbour's — is nearer than the reactor's zone asks. Null — it may: no
+        /// reactor, in orbit, the zones not in force. Asked once, the ship's place is kept nowhere; buildings with no square (joined
+        /// before the plan) are not known. </summary>
+        public static string ShipRefusal(Vessel v, string recipeKey)
+        {
+            var zone = Of(recipeKey);
+            if (zone == null || !v.LandedOrSplashed) return null;
+            var at = new BaseSite { Body = v.mainBody.name, Name = "", Latitude = v.latitude, Longitude = v.longitude, Radius = 0 };
+            var near = MapOf(at, v.mainBody)?.Nearest(0, 0);
+            double need = ZoneMap.NeedsM(zone);
+            return near == null || near.Value.M >= need - 1e-6 ? null
+                : Localizer.Format("#LOC_Homestead_Zone_Ship", near.Value.Title, Metres(Math.Floor(near.Value.M)), Metres(Math.Ceiling(need)));
+        }
+
         /// <summary>Why <paramref name="title"/> found no square the zones allow: a reactor — the radius of the base it asks for the
         /// buildings with people there are and come; a building — the reactor's zone.</summary>
         public static string Refusal(BaseSite site, string title, ZoneKind kind, int peopleCells)

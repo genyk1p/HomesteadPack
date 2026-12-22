@@ -115,6 +115,9 @@ namespace Homestead.Finance
             HsUi.Text(root, L("BuildingQueue"), HsStyle.SizeHeader, HsStyle.Birch, true);
             buildingList = QueueTable(root, "buildings", L("ColBuilding"), "Fin_BuildQueue");
             buildingEmpty = HsUi.Text(root, L("BuildingQueueEmpty"), HsStyle.SizeLabel, HsStyle.Lichen);
+            // ФН42: what the department puts up on Kerbin's surface stands in the same queue; its window is of the Space Center
+            var kb = HsUi.Horizontal(root, "kerbin", 0);
+            kerbinButton = HsButton.Create(kb.transform, L("KerbinOpen"), Homestead.HomeSites.SitesWindow.Open, false, 160);
 
             // Ф41: the ship department's queue as a table, as the buildings' (the window «Корабли» keeps its own list with the
             // days; the store and the ships' buttons stay there, Ф-12).
@@ -129,7 +132,7 @@ namespace Homestead.Finance
 
         Transform shipList;
         TextMeshProUGUI shipEmpty, shipStore;
-        HsButton shipsButton;
+        HsButton shipsButton, kerbinButton;
         readonly List<QueueRow> shipRows = new List<QueueRow>();
         readonly List<Homestead.Ships.Core.ShipJob> shipJobs = new List<Homestead.Ships.Core.ShipJob>();
 
@@ -392,6 +395,7 @@ namespace Homestead.Finance
             HsUi.Set(shipStore, L("ShipStoreLine", ready));
             bool here = HighLogic.LoadedScene == GameScenes.SPACECENTER || HighLogic.LoadedScene == GameScenes.EDITOR;
             shipsButton.SetEnabled(here, L("ShipsOnlyKsc"));
+            kerbinButton.SetEnabled(Homestead.HomeSites.SitesWindow.Here, Localizer.Format("#LOC_Homestead_KSite_OnlyCenter"));
             return changed;
         }
 
@@ -496,10 +500,12 @@ namespace Homestead.Finance
                 if (!on) continue;
                 var j = jobs[i];
                 buildingIds.Add(j.FacilityId);
-                HsUi.Set(q.Name, L("JobName", Building(j.FacilityId), j.ToLevel) + (j.Done ? " " + L("JobHeld") : ""));
+                var site = j as Core.SiteJob;
+                HsUi.Set(q.Name, site != null ? Homestead.HomeSites.Sites.Title(site) + (j.Done ? " " + L("JobSiteWaits") : "")
+                    : L("JobName", Building(j.FacilityId), j.ToLevel) + (j.Done ? " " + L("JobHeld") : ""));
                 HsUi.Set(q.Left, N(j.Left, 1) + " / " + N(j.Total, 1));
                 q.Up.SetEnabled(i > 0, L("UpFirst"));
-                q.Cancel.SetEnabled(!j.Done, L("CancelBuilt"));
+                q.Cancel.SetEnabled(!j.Done || site != null, L("CancelBuilt"));
             }
             HsUi.Show(buildingList, jobs.Count > 0);
             HsUi.Show(buildingEmpty, jobs.Count == 0);
@@ -525,6 +531,15 @@ namespace Homestead.Finance
             {
                 Say(L("CancelGone"));
                 Refresh(s);
+                return;
+            }
+            if (j is Core.SiteJob)   // paid when queued: its own question, with the money that comes back
+            {
+                Homestead.HomeSites.SitesWindow.AskCancel(j.FacilityId, () =>
+                {
+                    Refresh(s);
+                    Window?.FitHeight();
+                });
                 return;
             }
             if (j.Done)   // the work ended after the last refresh: the button was not grey yet

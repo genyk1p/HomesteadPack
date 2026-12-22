@@ -318,6 +318,16 @@ namespace Homestead.Construction
             // X20 A: with an ordinary brigade aboard the drones' module works without walls too
             bool behind = module.drones && !ship.OrdinaryAboard;
             var trip = Trip(ship.Walls, behind, workDays, false);
+            // a moon inside its planet's belt a part of its orbit (Vall, Aden): the days till the danger also all the time inside (М5).
+            // Only a moon (its base or node): a node round the belt's own planet crosses the belt every revolution of its own.
+            var allIn = level.AllInBelt();
+            BrigadeTrip inBelt = null;
+            var cb = allIn != null ? FlightGlobals.GetBodyByName(body) : null;
+            if (cb?.referenceBody != null && cb.referenceBody != cb && !KerbalismRadiation.IsSun(cb.referenceBody))
+            {
+                inBelt = Trip(ship.Walls, behind, workDays, false);
+                inBelt.Place = allIn;
+            }
 
             double whole = trip.WholeWorst;
             bool bad = whole >= danger;
@@ -340,7 +350,7 @@ namespace Homestead.Construction
                 HsUi.Set(rows[i].Number, L("Rad", D(table[i].Value)));
             }
 
-            HsUi.Set(atWork, AtWork(trip, ship, worst, behind));
+            HsUi.Set(atWork, AtWork(trip, inBelt, body, ship, worst, behind));
             double beforeRest = (node.RestBerms + node.RestTerminal) / Math.Max(1, module.points);
             var shifts = trip.Shifts(beforeRest, GuestRules.RestDays);
             string planText = behind ? DronesPlan(Trip, ship, danger, workDays) : OrdinaryPlan(Trip, trip, shifts, beforeRest, danger, workDays);
@@ -377,12 +387,12 @@ namespace Homestead.Construction
             return null;
         }
 
-        /// <summary>The doses of a day: at work — with the walls or without them (В4-1 A), waiting.</summary>
-        static string AtWork(BrigadeTrip trip, BrigadeTrips.Ship ship, double worst, bool behind)
+        /// <summary>The doses of a day: at work — with the walls or without them (В4-1 A), waiting. <paramref name="inBelt"/> — the same
+        /// trip all the time inside the belt (a moon inside it a part of its orbit), or null.</summary>
+        static string AtWork(BrigadeTrip trip, BrigadeTrip inBelt, string body, BrigadeTrips.Ship ship, double worst, bool behind)
         {
             double day = worst * trip.WorkPerDay;
-            string days = double.IsInfinity(trip.DaysLeft) || trip.DaysLeft > 9999 ? ""
-                : "; " + (trip.DaysLeft > 0 ? L("DaysLeft", D(trip.DaysLeft)) : L("DaysNone"));
+            string days = DaysText(trip, inBelt, body);
             bool walls = ship.Walls.Covered > 0;
             if (behind)
             {
@@ -392,6 +402,17 @@ namespace Homestead.Construction
             }
             string t = L(walls ? "WorkOutsideWalls" : "WorkOutside", D(day)) + days;
             return walls ? t + "\n" + L("WaitBehind", D(worst * trip.WaitPerDay)) : t;
+        }
+
+        /// <summary>«; до опасной дозы N сут.» (empty — no danger near); with <paramref name="inBelt"/> fewer days — the second number, all
+        /// the time inside the belt (М5, решение игрока 2026-12-17: only the text, not the moon's way from the day of arrival).</summary>
+        static string DaysText(BrigadeTrip trip, BrigadeTrip inBelt, string body)
+        {
+            double left = trip.DaysLeft;
+            if (double.IsInfinity(left) || left > 9999) return "";
+            if (!(left > 0)) return "; " + L("DaysNone");
+            double bad = inBelt?.DaysLeft ?? double.NaN;   // NaN: no second number
+            return "; " + (bad < 0.98 * left ? L("DaysLeftBelt", D(left), body, D(bad)) : L("DaysLeft", D(left)));
         }
 
         /// <summary>An ordinary brigade: one is enough; so many at once; in turns; or the module with drones.</summary>

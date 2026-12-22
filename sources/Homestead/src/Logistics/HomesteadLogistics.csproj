@@ -50,14 +50,16 @@
     Every build compares the finance model numbers (GameData/Homestead/Finance/Model.cfg and its copy in the game) with the
     economy model (todo/model-check-tz.md). A difference is a build warning, not an error: fix it in the same piece of work
     (run tools/gen_finance.py, deploy). Python: override with /p:PythonExe=...; missing Python skips the check.
+    The model and its generators are not published: in a copy of the published sources there is nothing to check and nothing to warn about.
   -->
   <PropertyGroup>
+    <ModelCheck>$(MSBuildProjectDirectory)\..\..\tools\gen_finance.py</ModelCheck>
     <PythonExe Condition="'$(PythonExe)' == ''">$(LOCALAPPDATA)\Programs\Python\Python313\python.exe</PythonExe>
   </PropertyGroup>
-  <Target Name="CheckFinanceModel" BeforeTargets="Build" Condition="Exists('$(PythonExe)')">
-    <Exec Command="&quot;$(PythonExe)&quot; &quot;$(MSBuildProjectDirectory)\..\..\tools\gen_finance.py&quot; --strict --gamedata &quot;$(KSPDIR)\GameData&quot;" ContinueOnError="true" />
+  <Target Name="CheckFinanceModel" BeforeTargets="Build" Condition="Exists('$(PythonExe)') And Exists('$(ModelCheck)')">
+    <Exec Command="&quot;$(PythonExe)&quot; &quot;$(ModelCheck)&quot; --strict --gamedata &quot;$(KSPDIR)\GameData&quot;" ContinueOnError="true" />
   </Target>
-  <Target Name="NoPythonWarning" BeforeTargets="Build" Condition="!Exists('$(PythonExe)')">
+  <Target Name="NoPythonWarning" BeforeTargets="Build" Condition="!Exists('$(PythonExe)') And Exists('$(ModelCheck)')">
     <Warning Text="Homestead: Python not found at $(PythonExe), the finance model check (tools/gen_finance.py --strict) was skipped" />
   </Target>
 

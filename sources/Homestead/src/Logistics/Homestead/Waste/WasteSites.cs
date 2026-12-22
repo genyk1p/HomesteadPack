@@ -9,7 +9,7 @@ namespace Homestead.Waste
 {
     /// <summary>
     /// The waste of the stations in the game (stage 6, Е4; ECONOMY_draft.txt 20.4): the rules of Economy/Waste.cfg, the plan of
-    /// a vessel joining a depot (Homestead_ConverterModule.ConnectToDepot) and of the VAB planner (Homestead_PlanningMonitor),
+    /// a vessel joining a depot (Homestead_ConverterModule.ConnectToDepot) and of the VAB planner (ColonyUI.PlannerTab),
     /// the waste carried by routes. A repository or the reprocessing provides its free intake as a stream of its depot; a station
     /// whose recipe gives a waste joins only when the waste has a way (Core/WastePlanner): into the node's reprocessing or
     /// repository by itself, else — by a direct route to a node that takes it (the player confirms: the route becomes permanent,

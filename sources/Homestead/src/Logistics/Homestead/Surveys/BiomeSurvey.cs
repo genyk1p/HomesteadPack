@@ -133,15 +133,11 @@ namespace Homestead.Surveys
             if (place != null)
                 return place;
 
-            // А3: a survey marks the biome surveyed and its veins are shared by every later base — with the units table
-            // broken (Economy/Units.cfg) a vein would be missing for good. Refused before anything changes.
-            var missing = Homestead.Colonies.Units.Table.MissingVeins(scenario.Configuration.AllowedHarvestableResources);
-            // Y-16: a line of the table not read (an air vein, a vein's map types) would be missing as well
-            missing.AddRange(Homestead.Colonies.Units.Table.Unread);
-            if (missing.Count > 0)
+            string units = UnitsRefusal(scenario.Configuration, out string missing);
+            if (units != null)
             {
-                Debug.LogError(Log + "refused: no VEIN or no step in Economy/Units.cfg for " + string.Join(", ", missing.ToArray()));
-                return Localizer.Format("#LOC_Homestead_SURVEY_UNITS_MISSING_MESSAGE", string.Join(", ", missing.ToArray()));
+                Debug.LogError(Log + "refused: no VEIN or no step in Economy/Units.cfg for " + missing);
+                return units;
             }
 
             // Homestead: outside every base a survey founds a new base here (bases with coordinates)
@@ -155,6 +151,20 @@ namespace Homestead.Surveys
 
             surveyed = reg.TryGetDepot(v.mainBody.name, biome, out IDepot depot) && depot != null && depot.IsSurveyed;
             return null;
+        }
+
+        /// <summary>
+        /// А3: a survey marks the biome surveyed and its veins are shared by every later base — with the units table broken
+        /// (Economy/Units.cfg) a vein would be missing for good: why no depot may be surveyed now, before anything changes; null — the table
+        /// is whole. Asked by a depot founded by the construction department too (HomeSites.Sites).
+        /// </summary>
+        internal static string UnitsRefusal(Configuration config, out string missing)
+        {
+            var list = Homestead.Colonies.Units.Table.MissingVeins(config.AllowedHarvestableResources);
+            // Y-16: a line of the table not read (an air vein, a vein's map types) would be missing as well
+            list.AddRange(Homestead.Colonies.Units.Table.Unread);
+            missing = string.Join(", ", list.ToArray());
+            return list.Count == 0 ? null : Localizer.Format("#LOC_Homestead_SURVEY_UNITS_MISSING_MESSAGE", missing);
         }
 
         /// <summary>
@@ -258,16 +268,7 @@ namespace Homestead.Surveys
                 Homestead.Bases.BaseLocator.Commit(planned, v);
                 depot = reg.CreateDepot(body, biome);
             }
-            depot.Survey();
-
-            // А3: the veins of a real biome are one for all its bases. The first survey of the biome measures them here
-            // (in steps a day, ResourceManager); a later base of the biome shares them — what one harvests, the others
-            // no longer have.
-            var veinKey = Homestead.Colonies.DepotRewards.PlaceKey(v, biome);
-            var pooled = reg.GetDepots().FirstOrDefault(d => d != depot && d.VeinKey == veinKey);
-            if (pooled == null)
-                depot.NegotiateProvider(abundance);
-            reg.ShareVeins(depot, veinKey);
+            var pooled = Veins(reg, depot, Homestead.Colonies.DepotRewards.PlaceKey(v, biome), abundance);
 
             Messenger.DisplayMessage(string.Format(Localizer.Format("#LOC_Homestead_DEPOT_SUCCESSFUL_SURVEY_MESSAGE"), biome, body));
             if (pooled != null)
@@ -291,6 +292,22 @@ namespace Homestead.Surveys
                 Debug.LogError($"[Homestead] depot rewards: Survey at {body}: reward not paid or not complete — {e}");
             }
             return true;
+        }
+
+        /// <summary>
+        /// The depot surveyed, its veins <paramref name="abundance"/> in it. А3: the veins of a real biome are one for all its bases. The
+        /// first survey of the biome measures them (in steps a day, ResourceManager); a later base of the biome shares them — what one
+        /// harvests, the others no longer have. <paramref name="veinKey"/> — «body|real biome». Returns the depot whose veins it shares,
+        /// or null — its own. Also the founding by the construction department on Kerbin (HomeSites.Sites).
+        /// </summary>
+        internal static IDepot Veins(IDepotRegistry reg, IDepot depot, string veinKey, System.Collections.Generic.Dictionary<string, int> abundance)
+        {
+            depot.Survey();
+            var pooled = reg.GetDepots().FirstOrDefault(d => d != depot && d.VeinKey == veinKey);
+            if (pooled == null)
+                depot.NegotiateProvider(abundance);
+            reg.ShareVeins(depot, veinKey);
+            return pooled;
         }
 
         /// <summary>The place should have a survey subject (Kerbalism reached, not Kerbin's surface) and it was not found or not read:

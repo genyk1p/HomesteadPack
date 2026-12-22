@@ -369,6 +369,13 @@ namespace Homestead.Ships.Series
                 if (merge && keys.Count == 1 && keys[0].Length > 0)
                     Debug.LogWarning($"[Homestead] series: a craft marked {keys[0]} merged, but it is no launcher of the series " +
                                      "(changed since, or saved outside the rocket folder) — its marks kept as they came");
+                // a ship with a launcher in it: its series could not be counted in the frame of the load (the parts had not started),
+                // and the editor's price label is drawn then — without the series, till the first change of the ship
+                if (keys.Any(k => k.Length > 0))
+                {
+                    Refresh(ship);
+                    GameEvents.onEditorShipModified.Fire(ship);
+                }
                 return;
             }
             int inst = 0;

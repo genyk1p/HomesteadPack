@@ -68,7 +68,28 @@ namespace Homestead.Messages
         /// each one's full handling (vessels, call site, the log) made a research in R&amp;D hang ~18 s (seen in the game
         /// 2026-11-14; 1 s without it).</summary>
         static int decidedFrame = -1;
-        static readonly Dictionary<string, bool> decided = new Dictionary<string, bool>();
+        static readonly Dictionary<string, Decision> decided = new Dictionary<string, Decision>();
+
+        /// <summary>What was decided of a Kerbalism post: hidden or not, and whose it is.</summary>
+        struct Decision
+        {
+            public bool Hide;
+            public MessageSeverity Severity;
+            public uint Vessel;
+            public string Text, Kind;
+        }
+
+        static Decision posting;
+        /// <summary>Kerbalism's Message.Post runs now (a message shown): the stop of the time warp asked meanwhile is this message's
+        /// (the acceptance of ships lets some of them go, Homestead.Acceptance).</summary>
+        internal static bool KerbalismPosting => kerbalismDepth > 0;
+        /// <summary>The severity of that message, and the vessel it is about (persistentId; 0 — none known).</summary>
+        internal static MessageSeverity PostingSeverity => posting.Severity;
+        internal static uint PostingVessel => posting.Vessel;
+        /// <summary>Its words, plain.</summary>
+        internal static string PostingText => posting.Text;
+        /// <summary>Its kind (MessageKinds): «k:Supply:…» — a supply's, «k:KERBALISM.CommsMessages.…» — a link's.</summary>
+        internal static string PostingKind => posting.Kind ?? "";
         /// <summary>The Rule or Supply of Kerbalism whose Execute runs now, or null.</summary>
         static object rule;
         static readonly HashSet<string> loggedErrors = new HashSet<string>();
@@ -219,30 +240,31 @@ namespace Homestead.Messages
         {
             __state = false;
             if (kerbalismDepth > 0) return true;
-            bool hide = false;
+            var what = new Decision { Severity = MessageSeverity.None };
             if (Time.frameCount != decidedFrame)
             {
                 decided.Clear();
                 decidedFrame = Time.frameCount;
             }
             string key = PostKey(__args);
-            if (key != null && decided.TryGetValue(key, out bool was))
-                hide = was;   // the same post again in this frame: decided already, logged once
+            if (key != null && decided.TryGetValue(key, out var was))
+                what = was;   // the same post again in this frame: decided already, logged once
             else
             {
                 try
                 {
                     if (kerbalismMuted == null || !kerbalismMuted())
-                        hide = OnKerbalism(__originalMethod, __args);
+                        OnKerbalism(__originalMethod, __args, ref what);
                 }
                 catch (Exception e)
                 {
                     FailedMessages++;
                     LogOnce("Kerbalism message not logged (shown as usual)", e);
                 }
-                if (key != null) decided[key] = hide;
+                if (key != null) decided[key] = what;
             }
-            if (hide) return false;
+            if (what.Hide) return false;
+            posting = what;
             kerbalismDepth++;
             __state = true;
             return true;
@@ -262,7 +284,7 @@ namespace Homestead.Messages
             return sb.Append(stepping != null ? stepping.persistentId : 0u).ToString();
         }
 
-        static bool OnKerbalism(MethodBase post, object[] args)
+        static void OnKerbalism(MethodBase post, object[] args, ref Decision what)
         {
             MessageStore.Follow();
             var severity = MessageSeverity.None;
@@ -298,7 +320,11 @@ namespace Homestead.Messages
                 loose = MessageKinds.KerbalismLoose(site, severity, text, sub, names);
             }
             uint id = vessel != null ? vessel.persistentId : 0;
-            return Record(kind, loose, id, name, MessageSource.Kerbalism, severity, MessageText.Plain(text), MessageText.Plain(sub));
+            what.Severity = severity;
+            what.Vessel = id;
+            what.Text = MessageText.Plain(text);
+            what.Kind = kind;
+            what.Hide = Record(kind, loose, id, name, MessageSource.Kerbalism, severity, MessageText.Plain(text), MessageText.Plain(sub));
         }
 
         /// <summary>«Rule:name» or «Supply:resource» of the Rule or Supply posting now, or null.</summary>
