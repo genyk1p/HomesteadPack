@@ -39,7 +39,7 @@ namespace Homestead
         public static CargoRoutePayload Zero => new CargoRoutePayload(0);
     }
 
-    public class Route : IRoute
+    public class Route : IRoute, Homestead.Routes.ICargoWay
     {
         public string OriginBody { get; protected set; }
         public string OriginBiome { get; protected set; }
@@ -62,6 +62,14 @@ namespace Homestead
         public readonly Dictionary<string, ConfigNode> Snapshots = new Dictionary<string, ConfigNode>();
         /// <summary>SHIP nodes that did not read: saved back as they were, not in the fleet.</summary>
         private readonly List<ConfigNode> _unreadShips = new List<ConfigNode>();
+
+        /// <summary>What of the cargo has not come to B yet (ГМ1, todo/freight-tz.md Ф2): A gives it, B does not have it. <see cref="_resources"/> is the
+        /// whole cargo, this with what has come: the capacity, the taking out of a ship, the cancelling count by it.</summary>
+        public readonly CargoOrders OnWay = new CargoOrders();
+        /// <summary>When cargo given now comes to B, UT (the route, the kg a day it will carry with it); NaN — at once. Set by the game's side
+        /// (Routes/CargoCarriers, as ScenarioPersister.ParcelsState); null — the tests of the original's registry: at once.</summary>
+        internal static Func<Route, double, double> CargoArrives;
+        internal static Func<double> Clock;
 
         /// <summary>Ships kept as they were in the save (not read): the route must not be dropped with them.</summary>
         public bool HasUnreadShips => _unreadShips.Count > 0;
@@ -130,9 +138,12 @@ namespace Homestead
         /// <summary>
         /// Puts <paramref name="quantity"/> steps of the resource on the route (7д, ВЭ-К2): its mass, steps × step
         /// (Colonies.Units), must fit into the kg left. A resource without a step — abstract, a vein, unknown to the model — is
-        /// not carried: BrokenNegotiationResult naming it.
+        /// not carried: BrokenNegotiationResult naming it. Depot A gives it from now, depot B has it once it has come (<see cref="OnWay"/>).
         /// </summary>
-        public NegotiationResult AddResource(string resourceName, int quantity)
+        public NegotiationResult AddResource(string resourceName, int quantity) => AddResource(resourceName, quantity, false);
+
+        /// <param name="immediate">B has it now: the waste of a station (ГМ10) — its place there is taken at once.</param>
+        internal NegotiationResult AddResource(string resourceName, int quantity, bool immediate)
         {
             if (Closed)
             {
@@ -140,21 +151,12 @@ namespace Homestead
                 UnityEngine.Debug.LogWarning($"[Homestead] routes: {Name}: cargo given to a closed route refused");
                 return new BrokenNegotiationResult(new List<string> { resourceName });
             }
-            // Y-0 (РВ1 Б), D-0 (ОТ14): the yard's limit and a department's stream are never carried — each is only where its module
-            // stands (they have no step either; said here so a step added later keeps it so). Every route's cargo given in play comes
-            // here: the transfers window, the waste sites, the MCP test Fleets.McpCargo (a save's ROUTE is read by OnLoad as it is).
-            if (resourceName == Homestead.Yard.Shipyard.LimitResource
-                || Homestead.Departments.Core.DepartmentRules.OfStream(resourceName) != Homestead.Departments.Core.DeptSet.None)
-                return new BrokenNegotiationResult(new List<string> { resourceName });
-            var table = Colonies.Units.Table;
-            var kg = table.MassKg(resourceName, quantity);
+            var kg = Homestead.Routes.CargoRules.Kg(resourceName, quantity);
             if (kg == null)
             {
                 return new BrokenNegotiationResult(new List<string> { resourceName });
             }
-            var after = new Dictionary<string, int>(_resources);
-            after[resourceName] = (after.TryGetValue(resourceName, out var had) ? had : 0) + quantity;
-            var proposedKg = Waste.WasteSites.CargoKg(after);
+            var proposedKg = KgWith(resourceName, quantity);
             if (proposedKg > Payload + 1e-6)
             {
                 return new InsufficientPayloadNegotiationResult((int)Math.Ceiling(proposedKg - Payload - 1e-6));
@@ -178,7 +180,16 @@ namespace Homestead
                 return originResult;
             }
 
-            var destinationResult = DestinationDepot.NegotiateProvider(resource);
+            double now = immediate || CargoArrives == null || Clock == null ? double.NaN : Clock();
+            double arrives = double.IsNaN(now) ? double.NaN : CargoArrives(this, proposedKg);
+            NegotiationResult destinationResult;
+            if (arrives > now)
+            {
+                OnWay.Add(resourceName, quantity, now, arrives);
+                destinationResult = new OkNegotiationResult();
+            }
+            else
+                destinationResult = DestinationDepot.NegotiateProvider(resource);
 
             if (!_resources.ContainsKey(resourceName))
             {
@@ -202,6 +213,19 @@ namespace Homestead
             return _resources.ToDictionary(r => r.Key, r => r.Value);
         }
 
+        // what the window «Перевозки» and the arrivals ask of it as of any way of cargo (Routes/ICargoWay)
+        string Homestead.Routes.ICargoWay.Key => $"{OriginBody}:{OriginBiome}>{DestinationBody}:{DestinationBiome}";
+        string Homestead.Routes.ICargoWay.Title => $"{OriginBody}:{OriginBiome}  >  {DestinationBody}:{DestinationBiome}";
+        CargoOrders Homestead.Routes.ICargoWay.OnWay => OnWay;
+        /// <summary>The free capacity, less the share the parcels on the way hold (ТК15).</summary>
+        double Homestead.Routes.ICargoWay.FreeKg => Math.Min(GetAvailablePayload(), Homestead.Construction.Parcels.FreeForFlowsKg(this));
+        double Homestead.Routes.ICargoWay.WholeKg => Payload;
+        string Homestead.Routes.ICargoWay.PlanText(string resource, int steps, double now)
+        {
+            double kg = KgWith(resource, steps);
+            return kg > Payload + 1e-6 ? "" : Homestead.Routes.CargoArrivals.PlanText(Homestead.Routes.CargoCarriers.Plan(this, kg, now), now);
+        }
+
         public void IncreasePayload(int amount)
         {
             LegacyPayload += amount;
@@ -211,33 +235,44 @@ namespace Homestead
         /// kg, Waste.WasteSites.CargoKg).</summary>
         public double CargoKg => Waste.WasteSites.CargoKg(_resources);
 
+        /// <summary>Takes <paramref name="quantity"/> steps of the resource off (ГМ7): first what is on the way, what comes last first — nobody has it yet, it
+        /// goes at any time; the rest from what has come, only what depot B has free — else its BrokenNegotiationResult and nothing changes. A has all
+        /// of it back at once.</summary>
         public NegotiationResult RemoveResource(string resourceName, int quantity)
         {
-            if (quantity > 0)
+            quantity = Math.Abs(quantity);
+            int fromWay = Math.Min(quantity, OnWay.Of(resourceName));
+            if (quantity > fromWay)
             {
-                quantity = quantity * -1;
+                var destinationResult = DestinationDepot.NegotiateProvider(new Dictionary<string, int> { { resourceName, fromWay - quantity } });
+                if (destinationResult is BrokenNegotiationResult)
+                {
+                    return destinationResult;
+                }
             }
+            OnWay.Cut(resourceName, fromWay);
 
-            var resource = new Dictionary<string, int>
-            {
-                { resourceName, quantity }
-            };
-
-            var destinationResult = DestinationDepot.NegotiateProvider(resource);
-
-            if (destinationResult is BrokenNegotiationResult)
-            {
-                return destinationResult;
-            }
-
-            var originResult = OriginDepot.NegotiateConsumer(resource);
-            _resources[resourceName] += quantity;  // this will actually deduct the resources since quantity will be negative
+            // straight from the stream, as Construction/Brigades.Release: a negotiation refuses a node in the red, and A would give the flow for ever
+            var given = OriginDepot.GetResources().FirstOrDefault(s => s.ResourceName == resourceName);
+            if (given != null)
+                given.Outgoing = Math.Max(0, given.Outgoing - quantity);
+            else
+                UnityEngine.Debug.LogError($"[Homestead] routes: {Name}: no stream {resourceName} at the origin — {quantity} not given back");
+            _resources[resourceName] -= quantity;
             if (_resources[resourceName] < 1)
             {
                 _resources.Remove(resourceName);
             }
 
-            return originResult;
+            return new OkNegotiationResult();
+        }
+
+        /// <summary>Kg a day the route carries with <paramref name="steps"/> more of the resource (as <see cref="AddResource(string, int)"/> counts it).</summary>
+        internal double KgWith(string resourceName, int steps)
+        {
+            var after = new Dictionary<string, int>(_resources);
+            after[resourceName] = (after.TryGetValue(resourceName, out var had) ? had : 0) + steps;
+            return Waste.WasteSites.CargoKg(after);
         }
 
         /// <summary>The waste of a module the debt's valve took apart (Valve/DebtValve): off the route's cargo, its ends' streams
@@ -245,6 +280,7 @@ namespace Homestead
         internal void DropCargo(string resourceName, int quantity)
         {
             if (!_resources.TryGetValue(resourceName, out int had)) return;
+            OnWay.Cut(resourceName, quantity);   // waste is never on the way (AddResource, immediate): only so that the two lists agree
             if (had > quantity) _resources[resourceName] = had - quantity;
             else _resources.Remove(resourceName);
         }
@@ -273,10 +309,41 @@ namespace Homestead
                 }
             }
 
+            foreach (var orderNode in node.GetNodes(OrderNodeName))
+                LoadOrder(orderNode);
+            foreach (string resource in OnWay.All.Select(o => o.Resource).Distinct().ToList())
+            {
+                int over = OnWay.Of(resource) - (_resources.TryGetValue(resource, out int all) ? all : 0);
+                if (over > 0)
+                {
+                    OnWay.Cut(resource, over);
+                    UnityEngine.Debug.LogError($"[Homestead] routes: {Name}: {resource} on the way is {over} more than the route carries — the rest dropped");
+                }
+            }
+
             var fleetNode = node.GetNode(FleetNodeName);
             if (fleetNode != null)
                 LoadFleet(fleetNode);
         }
+
+        /// <summary>An order that does not read counts as come: its flow, which depot A gives and B does not have, is put into B now — if its resource and
+        /// steps can be told.</summary>
+        private void LoadOrder(ConfigNode orderNode)
+        {
+            var order = CargoOrder.Load(orderNode.GetValue, out string resource, out int steps, out string bad);
+            if (order != null)
+            {
+                OnWay.Restore(order);
+                return;
+            }
+            bool give = resource != null && steps > 0 && _resources.TryGetValue(resource, out int all) && all >= steps;
+            if (give)
+                DestinationDepot.NegotiateProvider(new Dictionary<string, int> { { resource, steps } });
+            UnityEngine.Debug.LogError($"[Homestead] routes: {Name}: an order on the way ({resource ?? "?"} {steps}) not read ({bad}): " +
+                                       (give ? "it counts as come" : "dropped — what the route carries and what its depot B got differ by it"));
+        }
+
+        private const string OrderNodeName = "ORDER";
 
         private const string FleetNodeName = "FLEET";
         private const string ShipNodeName = "SHIP";
@@ -356,6 +423,11 @@ namespace Homestead
                     resourceNode.AddValue("ResourceName", resource.Key);
                     resourceNode.AddValue("Quantity", resource.Value);
                 }
+            }
+            foreach (var order in OnWay.All)
+            {
+                var orderNode = routeNode.AddNode(OrderNodeName);
+                order.Save((k, v) => orderNode.AddValue(k, v));
             }
 
             if (Fleet != null || _unreadShips.Count > 0)

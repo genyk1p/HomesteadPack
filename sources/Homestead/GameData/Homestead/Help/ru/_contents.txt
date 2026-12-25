@@ -1,0 +1,31 @@
+## Начало
+start
+
+## Кербин
+money
+departments
+ships
+upkeep
+crew
+
+## Базы
+colony
+site
+pads
+build
+power
+people
+radiation
+production
+yard
+
+## Перевозки
+routes
+passengers
+roads
+
+## Цели
+milestones
+comms
+contracts
+discovery

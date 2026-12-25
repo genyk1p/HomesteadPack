@@ -127,6 +127,42 @@ namespace Homestead.Construction
             }
         }
 
+        static bool _padsRead;
+        static PadNumbers _pads;
+
+        /// <summary>The numbers of the landing pads (todo/pad-tz.md); null — not read (KSP.log says why, once): no place is looked for and no concrete
+        /// pad is offered, a kit still lies where it stands. Apart from <see cref="Rules"/>: a bad number of a pad must not stop the construction.</summary>
+        public static PadNumbers Pads
+        {
+            get
+            {
+                if (_padsRead) return _pads;
+                _padsRead = true;
+                try
+                {
+                    var nodes = GameDatabase.Instance?.GetConfigNodes("HOMESTEAD_CONSTRUCTION");
+                    if (nodes == null || nodes.Length != 1) throw new Exception($"{nodes?.Length ?? 0} HOMESTEAD_CONSTRUCTION nodes (one expected)");
+                    var n = nodes[0];
+                    var p = new PadNumbers
+                    {
+                        ThickM = Number(n, "padThickM"), SoilTPerM3 = Number(n, "padSoilTPerM3"), RampRun = Number(n, "padRampRun"),
+                        KitDropM = Number(n, "padKitDropM"), ConcreteDropM = Number(n, "padConcreteDropM"), KitOverM = Number(n, "padKitOverM"),
+                        AdviceM = Number(n, "padAdviceM"), GapM = Number(n, "padGapM"), ConcreteTPerM3 = Number(n, "concreteTPerM3"),
+                        ConcreteCpDayPerT = Number(n, "slabCpDayPerT"), CureDays = Number(n, "slabCureDays"), SoilCpDayPerT = Number(n, "bermCpDayPerT"),
+                    };
+                    string bad = p.Invalid();
+                    if (bad != null) throw new Exception(bad);
+                    _pads = p;
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError("[Homestead] pads: the numbers of the landing pads (Economy/Construction.cfg, pad*) not read — no level place is looked for, " +
+                                   $"no concrete pad is offered: {e.Message}");
+                }
+                return _pads;
+            }
+        }
+
         static double Number(ConfigNode n, string key)
         {
             if (!double.TryParse(n.GetValue(key), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) || double.IsNaN(v) || double.IsInfinity(v))

@@ -1,0 +1,28 @@
+# Where to put a base
+A good place is flat, has the ore you need, and has no strong radiation.
+
+## First, a map
+You need two SCANsat scans: high-resolution altimetry and biomes. They must cover {scan} % of the biome. A satellite in an orbit over the poles does it best.
+
+![[scan]]
+
+## How to choose
+- In flight or at the tracking station open the window «Colonies», tab «Prospecting». It shows how much of each ore a biome has. For now these are rough numbers.
+- In flight open the tab «Sites». At the top are your bases and surveyed sites, below them the search for flat places: it shows the radiation too.
+- Press «Landing target» in the line you want: MechJeb remembers the place. Start the landing in it yourself.
+
+## How to set it up
+- Land a ship with a depot. It must have no kerbals and no other base modules.
+- Press «Establish depot». No level place for a [[pads|landing pad]] around? The mod tells you before the depot is set up.
+
+## The biome survey
+To mine you need exact numbers. A survey gives them.
+- Land a ship with the part «Surface Scanning Module» next to the depot and press «Survey Biome».
+- Do not land far from the depot. There the survey begins a new base, and this one gets no ore.
+- The survey takes {survey_hours} hours and a little power. The ship must stay where it is.
+- The survey gives science too. Send it by antenna or bring it home.
+
+## What else matters
+- The ore of a biome is shared. Two bases in one biome divide it.
+- A base in orbit is set up in a low round orbit over the equator. A planet has only one, and it cannot be moved. Do you want to give it a gas scoop later? Look at the height in the menu of the depot.
+- Solar stations like places where the sun shines almost always. On the Mun these are the poles.

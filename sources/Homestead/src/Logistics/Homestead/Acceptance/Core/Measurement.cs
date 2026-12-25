@@ -23,12 +23,14 @@ namespace Homestead.Acceptance.Core
         NodeShort,
         // the load of a power station (ПМ12)
         Power,
+        // the gas scoop aboard stopped (СГ14)
+        Scoop,
     }
 
     /// <summary>What a step of the game brought for one resource: what the open tanks hold, what the crew moved, what the drills dug.</summary>
     public struct StepReading
     {
-        public double Now, Crew, Mined;
+        public double Now, Crew, Mined, Fades;
     }
 
     /// <summary>
@@ -176,7 +178,7 @@ namespace Homestead.Acceptance.Core
                 }
             foreach (var r in readings)
             {
-                r.Key.Step(r.Value.Now, r.Value.Crew, Fail == MeasureFail.None);
+                r.Key.Step(r.Value.Now, r.Value.Crew, Fail == MeasureFail.None, r.Value.Fades);
                 r.Key.Dig(r.Value.Mined);
                 if (Fail != MeasureFail.None) continue;
                 if (r.Key.CrewOut) Failed(MeasureFail.CrewSupplies, r.Key.Name);

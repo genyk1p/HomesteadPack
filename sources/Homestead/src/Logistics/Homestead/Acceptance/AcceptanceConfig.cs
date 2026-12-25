@@ -21,6 +21,9 @@ namespace Homestead.Acceptance
         static HashSet<string> buses, crewOnly, rawUnknown;
         static List<PowerAnalog> power;
         static Dictionary<string, List<AnalogRecipe>> processes;
+        static List<RawVein> raws;
+        static Dictionary<string, ScoopBase> scoopBases;
+        static Dictionary<string, string> aliases;
 
         internal static string Missing { get { Read(); return missing; } }
         internal static AcceptNumbers Numbers { get { Read(); return numbers; } }
@@ -30,8 +33,31 @@ namespace Homestead.Acceptance
         /// <summary>ПМ8 б: the crew's own — never put at a low level (5 % of the food is hunger), only watched.</summary>
         internal static bool IsCrewOnly(string resource) { Read(); return crewOnly.Contains(resource); }
 
-        /// <summary>A plant that works on what the model does not know: the node could not charge its vein (В-acc-6).</summary>
+        /// <summary>A plant that works on what the model does not know and no row of <see cref="Raws"/> charges: none now (В-acc-6 is answered), the key
+        /// «rawUnknown» stays for the next one.</summary>
         internal static bool IsRawUnknown(string process) { Read(); return rawUnknown.Contains(process); }
+
+        /// <summary>В-acc-6: what the vein of Minerals pays for the raw materials the model has no vein of.</summary>
+        internal static List<RawVein> Raws { get { Read(); return raws; } }
+
+        /// <summary>СГ13: the resource of a node a resource of the game is, under another name (the liquids of a gas scoop: LqdCO2 — CarbonDioxide), counted by
+        /// mass; null — it has no other name.</summary>
+        internal static string AliasOf(string resource)
+        {
+            Read();
+            return resource != null && aliases.TryGetValue(resource, out string other) ? other : null;
+        }
+
+        /// <summary>The measure of a gas scoop at a body (СГ11); null — none: no air, or its air is not known right (Nara, СГ10).</summary>
+        internal static AnalogRecipe ScoopAt(string body) =>
+            Processes.TryGetValue(JoinRules.Scoop, out var recipes) ? recipes.FirstOrDefault(r => r.WorksOn(body)) : null;
+
+        /// <summary>СГ16: how high the orbital base of a body may stand to take a ship with a gas scoop; null — nothing to say of this body.</summary>
+        internal static ScoopBase ScoopBaseOf(string body)
+        {
+            Read();
+            return body != null && scoopBases.TryGetValue(body, out var b) ? b : null;
+        }
 
         /// <summary>ПМ13: the reactors' kinds, and the recipes a process of a ship may be.</summary>
         internal static List<PowerAnalog> Power { get { Read(); return power; } }
@@ -47,7 +73,10 @@ namespace Homestead.Acceptance
             crewOnly = new HashSet<string>(StringComparer.Ordinal);
             rawUnknown = new HashSet<string>(StringComparer.Ordinal);
             power = new List<PowerAnalog>();
+            raws = new List<RawVein>();
             processes = new Dictionary<string, List<AnalogRecipe>>(StringComparer.Ordinal);
+            scoopBases = new Dictionary<string, ScoopBase>(StringComparer.Ordinal);
+            aliases = new Dictionary<string, string>(StringComparer.Ordinal);
             try
             {
                 var n = Node("HOMESTEAD_ACCEPTANCE");
@@ -57,6 +86,10 @@ namespace Homestead.Acceptance
                     ProbeHours = Number(n, "probeHours"), WarmupMinutes = Number(n, "warmupMinutes"), WarpMax = Number(n, "warpMax"),
                     GeoPeriodTol = Number(n, "geoPeriodTol"), GeoEccMax = Number(n, "geoEccMax"), GeoIncMaxDeg = Number(n, "geoIncMaxDeg"),
                 };
+                raws = n.GetNodes("RAW").Select(r => new RawVein { Name = r.GetValue("name"), Product = r.GetValue("product"), MineralsT = Number(r, "mineralsT") }).ToList();
+                foreach (var b in n.GetNodes("SCOOP_BASE"))
+                    scoopBases.Add(b.GetValue("body"), new ScoopBase { MinAltKm = Number(b, "minAltKm"), MaxAltKm = Number(b, "maxAltKm") });
+                foreach (var a in n.GetNodes("ALIAS")) aliases.Add(a.GetValue("name"), a.GetValue("as"));
                 ReadAnalogs(n);
                 var rules = Node("HOMESTEAD_ACCEPTANCE_RULES");
                 var crew = rules.GetValuesList("lifeSupportProcess");

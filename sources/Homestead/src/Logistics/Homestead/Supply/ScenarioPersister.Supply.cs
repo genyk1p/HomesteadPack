@@ -235,7 +235,7 @@ namespace Homestead
                     return Homestead.Supply.Supplies.L("Minus", RouteFleets.Funds(addPerMonth));
                 case Finance.Core.Obligations.Refusal.AboveThreshold:
                     return Homestead.Supply.Supplies.L("Threshold", RouteFleets.Funds(addPerMonth), RouteFleets.Funds(taken + addPerMonth),
-                        RouteFleets.Funds(allowed));
+                        RouteFleets.Funds(allowed)) + Homestead.Training.TrainingScenario.PromisedText();
                 case Finance.Core.Obligations.Refusal.Unknown:
                     return Homestead.Supply.Supplies.L("Unknown");
                 default:

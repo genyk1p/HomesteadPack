@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — unreleased
+
+- A long tooltip stays on the screen: near an edge it moves to where there is room for it.
+
 ## 0.2.0 — 2026-12-12
 
 - **First public release.** A window in the VAB rates the vessel in the editor, taken whole as a launcher without payload:

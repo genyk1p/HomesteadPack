@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 — unreleased
+
+- A battery whose type is chosen with a B9PartSwitch switch: the chemistry, the resource and the capacity are those of the chosen subtype (`MODULE { DATA }` of
+  the subtype; `capacityFromPart = true` in this mod's module). The Interstellar stores (EC2501 to EC2503, the lithium rover adaptor battery) can be switched to plain
+  electric charge that way by a patch, and age as such.
+- The Interstellar stores and its three cabins with a lithium store take their capacity from the part at every start, not from the save: a new number of the config
+  reaches the ships in flight, and the charge over it is lost. The same for old craft files in the editor.
+- The three smaller Interstellar supercapacitors age as the big one does. The command centre dome and the centrifuge ring age on their lithium store, no longer
+  on the charge buffer beside it.
+- Another mod may take over the replacement (static `ModuleBatteryAging.ServiceElsewhere`): then «Replace battery» is hidden on the parts it answers for. Homestead does it: there a
+  battery is a line of the ship's maintenance. `ModuleBatteryAging.Worn` tells how much of a battery is worn out.
+- A fuel cell or generator that is switched off (a Kerbalism setup not chosen) no longer counts as «another source of power» for the cycles before the first shadow is measured.
+
 ## 0.1.4 — 2026-11-28
 
 - Every part that stores electric charge ages, in any category — not only the «Electrical» ones and command modules: structural

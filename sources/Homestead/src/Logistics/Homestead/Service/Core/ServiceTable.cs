@@ -29,15 +29,28 @@ namespace Homestead.Service.Core
         public ServicePlace Place;
         public string Sample;
         public double SampleMult = 1;
+        /// <summary>The battery of the part (our mod BatteryAging; БТ15): its place is that of the copy (<see cref="PlaceOf"/>) — it goes by the
+        /// battery's mass with the copy's size and cells —, its materials are the battery's own, and it takes no share of the part from the
+        /// other nodes.</summary>
+        public bool Battery;
+        /// <summary>The battery's mass at the part's own size, t; NaN — the part is the battery.</summary>
+        public double BatteryT = double.NaN;
+
+        /// <summary>Where the node is serviced on a copy whose battery weighs <paramref name="batteryT"/>: by a kerbal outside up to what a kerbal
+        /// carries, heavier — in a workshop. Any other node: the table's place.</summary>
+        public ServicePlace PlaceOf(double batteryT, double carryT) =>
+            !Battery ? Place : batteryT <= carryT ? ServicePlace.Kit : ServicePlace.Shop;
     }
 
     /// <summary>
     /// The table of wear nodes (GameData/Homestead/Service/Nodes.cfg, written by tools/gen_service.py from the economy model): per
-    /// part as the game knows it, how many wear nodes it has and those that need maintenance.
+    /// part as the game knows it, how many wear nodes it has and those that need maintenance; and its battery (БТ15).
     /// </summary>
     public sealed class ServiceTable
     {
         public const string NodeName = "HOMESTEAD_SERVICE";
+        /// <summary>The battery's node (<see cref="ServiceNode.Battery"/>): the name of BatteryAging's module.</summary>
+        public const string BatteryType = "ModuleBatteryAging";
 
         sealed class Row
         {
@@ -54,6 +67,9 @@ namespace Homestead.Service.Core
         public double WorkshopTPerDay { get; private set; }
         public double WorkshopOutput { get; private set; }
         public double WorkshopKW { get; private set; }
+        /// <summary>The heaviest battery changed in flight, t (what a kerbal outside may carry); the part whose materials a battery is made of.</summary>
+        public double CarryT { get; private set; }
+        public string BatteryLike { get; private set; }
         /// <summary>ДВ8 Б: litres of each material in a litre of the mixed tank; 1 in all.</summary>
         public readonly Dictionary<string, double> Mix = new Dictionary<string, double>(StringComparer.Ordinal);
         readonly Dictionary<int, ServiceStep> steps = new Dictionary<int, ServiceStep>();
@@ -73,11 +89,14 @@ namespace Homestead.Service.Core
         /// <summary>How many wear nodes the part has: each is served as an equal share of the part (ДП21).</summary>
         public int NodesOnPart(string part) => part != null && rows.TryGetValue(part, out var r) ? r.NodesOnPart : 1;
 
+        /// <summary>Has the part a node of this place. A battery counts as «kit» however heavy: the button «ТО корабля» is on the battery itself
+        /// (its real place is the copy's, <see cref="ServiceNode.PlaceOf"/>).</summary>
         public bool Has(string part, ServicePlace place) => Of(part).Any(n => n.Place == place);
 
         /// <summary>Reads the node <see cref="NodeName"/>. Anything wrong refuses the whole table (FormatException): a ship's
-        /// maintenance then says it is off rather than count some nodes wrong.</summary>
-        public static ServiceTable Parse(RawNode n)
+        /// maintenance then says it is off rather than count some nodes wrong. <paramref name="batteries"/> — with the block BATTERIES: only when
+        /// the mod whose module they are is there.</summary>
+        public static ServiceTable Parse(RawNode n, bool batteries)
         {
             if (n == null) throw new FormatException(NodeName + ": no node");
             var t = new ServiceTable { LeastShare = Num(n, "share"), UnitsPerLitre = Num(n, "unitsPerLitre") };
@@ -119,7 +138,31 @@ namespace Homestead.Service.Core
             if (bad.Count > 0)
                 throw new FormatException($"{NodeName}: bad row of {string.Join(", ", bad.Take(10))}" + (bad.Count > 10 ? $" and {bad.Count - 10} more" : ""));
             if (t.rows.Count == 0) throw new FormatException(NodeName + ": no parts");
+            if (batteries) t.AddBatteries(n);
             return t;
+        }
+
+        /// <summary>The block BATTERIES: a node more on each of its parts, after their rows were checked. It is not one of «nodes on the part»: the
+        /// others share the part's mass as they did (БТ15 (7)).</summary>
+        void AddBatteries(RawNode n)
+        {
+            var blocks = n.All("BATTERIES").ToList();
+            if (blocks.Count != 1) throw new FormatException($"{NodeName}: {blocks.Count} BATTERIES, not one");
+            var b = blocks[0];
+            CarryT = Num(b, "carryT");
+            BatteryLike = (b.Get("like") ?? "").Trim();
+            if (!(CarryT > 0) || BatteryLike.Length == 0 || !steps.TryGetValue(Whole(b, "step"), out var step)) throw new FormatException(NodeName + ": bad step, carryT or like of BATTERIES");
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var kv in b.Values.Where(x => x.Key != "step" && x.Key != "carryT" && x.Key != "like"))
+            {
+                double kg = double.NaN;
+                if (string.IsNullOrEmpty(kv.Key) || !seen.Add(kv.Key) || (kv.Value ?? "").Trim() != "self" && (!Parse(kv.Value, out kg) || !(kg > 0)))
+                    throw new FormatException($"{NodeName}: bad or repeated battery of «{kv.Key}»");
+                var node = new ServiceNode { Type = BatteryType, Step = step, Place = ServicePlace.Kit, Battery = true, BatteryT = kg / 1000 };
+                rows[kv.Key] = rows.TryGetValue(kv.Key, out var r)
+                    ? new Row { NodesOnPart = r.NodesOnPart, Nodes = r.Nodes.Concat(new[] { node }).ToArray() }
+                    : new Row { NodesOnPart = 0, Nodes = new[] { node } };
+            }
         }
 
         /// <summary>«nodes on the part» then «type:step:place[:sample*multiplier]» per node; null — bad.</summary>

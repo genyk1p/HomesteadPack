@@ -1,0 +1,21 @@
+# Radiation at a base
+Space irradiates kerbals. On the Mun a little, near big planets a lot.
+
+## Before you set up a base
+The tab «Sites» shows the radiation of each place. A quiet place is better if you can choose.
+
+## Covering
+In a dangerous place a crew covers the houses with soil. A house does not work until it is covered. A camp lives at once, and the first crew covers it.
+In orbit water is used in place of soil.
+
+## Reactors
+Houses may not stand near a reactor. The base plan shows where they may not.
+
+## Aevumin
+This is a medicine for life far from Kerbin. The life support module uses it. A kerbal who gets it serves 10 times longer. At first you buy Aevumin on Kerbin, later the science module can make it.
+
+## The construction crew
+Builders work outside, and the walls of the ship do not protect them. The menu of the construction crew module has the button «Crew's dose and stress». It tells how many days they can work at this place.
+For dangerous places there is the «Robotic Construction Module»: drones build, and the crew does not go outside.
+
+Covering, the ban on houses near a reactor, and Aevumin are switched on in the difficulty settings: «Radiation at bases». At first this setting is off.

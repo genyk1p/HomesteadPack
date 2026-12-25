@@ -16,7 +16,8 @@ namespace Homestead.Construction
     /// station) — the same over the bare ground, on the legs of <see cref="SiteFrames"/>, which joins such buildings by pipes too; the cells
     /// of its field — a piece of panels or radiators each. The depot — as such a building too, the landing pads and the floodlights — by
     /// <see cref="SiteAround"/>. The solar stations of the fields away from the bases — as the buildings without a slab, in the cells of
-    /// <see cref="SiteFields"/>. The power lines — <see cref="SiteLines"/>, their end stations as such buildings too. The block's top is level at the highest of the slab's 25 points and its slab's
+    /// <see cref="SiteFields"/>. The power lines — <see cref="SiteLines"/>, their end stations as such buildings too; the roads and the
+    /// ropeways — <see cref="Roads.SiteWays"/>. The block's top is level at the highest of the slab's 25 points and its slab's
     /// least thickness above it (Р90), it reaches down to the lowest — of the ground as it is drawn: the game draws it by a net of tens of
     /// metres, up to 2 m off its own formula (CelestialBody.TerrainAltitude, the concrete is counted by it), so the points are felt by rays
     /// (<see cref="Feel"/>), the formula is only the first guess. Only a look: no collider, nothing in the save. Nothing under the
@@ -51,7 +52,7 @@ namespace Homestead.Construction
         /// <summary>The layer of the ground («Local Scenery»); buildings of other mods are there too.</summary>
         const int GroundLayer = 15;
         /// <summary>The picture of the concrete is this wide, m.</summary>
-        const float TileM = 4;
+        internal const float TileM = 4;
         /// <summary>After a failure the blocks are taken away and tried again this much later, s (real time).</summary>
         const float Retry = 30f;
 
@@ -133,6 +134,8 @@ namespace Homestead.Construction
         /// <summary>The cells of the stations in the fields.</summary>
         readonly SiteFields _stations = new SiteFields();
         SiteLines _lines;
+        /// <summary>The roads and the ropeways.</summary>
+        Roads.SiteWays _ways;
         Material _casting, _set;
         float _next;
         int _feelFrom, _feelFieldsFrom;
@@ -145,7 +148,10 @@ namespace Homestead.Construction
         void Awake()
         {
             _around = new SiteAround(_buildings);
-            _lines = new SiteLines(_buildings, _stations, s => _frames.TryGetValue(s, out var f) ? f.Net : null);
+            CampNet Pipes(BaseSite s) => _frames.TryGetValue(s, out var f) ? f.Net : null;
+            _lines = new SiteLines(_buildings, _stations, Pipes);
+            _ways = new Roads.SiteWays(_buildings, _around, _lines, _stations, Pipes,
+                (site, cell) => _blocks.Values.FirstOrDefault(x => x.Site == site && x.Cell.Equals(cell) && (x.Kind == BlockKind.Slab || x.Kind == BlockKind.Open)));
         }
 
         void Update()
@@ -175,6 +181,7 @@ namespace Homestead.Construction
                     f.Place();
                 _around.Place();
                 _lines.Place();
+                _ways.Place();
             }
             catch (Exception e)
             {
@@ -188,8 +195,9 @@ namespace Homestead.Construction
         {
             Clear();
             _next = Time.unscaledTime + Retry;
-            if (_said == e.Message) return;
-            _said = e.Message;
+            // the whole of it: every null reference has the same words
+            if (_said == e.ToString()) return;
+            _said = e.ToString();
             Debug.LogError($"[Homestead] plan: the slabs in flight not {what} — not shown, tried again in {Retry:0} s: {e}");
         }
 
@@ -209,6 +217,7 @@ namespace Homestead.Construction
             _frames.Clear();
             _around.Clear();
             _lines.Clear();
+            _ways.Clear();
         }
 
         /// <summary>The block and its building (its child) go; the mesh is the block's own.</summary>
@@ -267,6 +276,9 @@ namespace Homestead.Construction
                     }, (fe - ve) * (fe - ve) + (fn - vn) * (fn - vn)));
                 }
             }
+            _around.See();
+            _lines.See();
+            _ways.See();
             var slabs = new Dictionary<BaseSite, List<GridCell>>();
             var panels = new Dictionary<BaseSite, HashSet<GridCell>>();
             foreach (var c in ConstructionScenario.AllCells)
@@ -290,6 +302,10 @@ namespace Homestead.Construction
                 double angle = c.HasSlab ? c.Angle : 0;
                 var (me, mn) = PlanGrid.Middle(c.Cell);
                 bool turned = look?.ToEquator == true ? BuildingRules.TurnedToEquator(angle, site.Latitude) : BuildingRules.Turned(angle, me, mn);
+                // the ropes of a ropeway come out of the yard's front: it looks along them — on a slab, one way or the other along it
+                if (look?.HasRope == true && _ways.FrontOf(b, site, c.Cell) is double front)
+                    if (c.HasSlab) turned = Math.Cos((angle - front) * Math.PI / 180) > 0;
+                    else (angle, turned) = (front + 180, false);
                 Want(new Wanted
                 {
                     Kind = c.HasSlab ? BlockKind.Slab : BlockKind.Open, Site = site, Id = c.Id, Cell = c.Cell, Angle = angle, Turned = turned, Look = look,
@@ -300,7 +316,6 @@ namespace Homestead.Construction
                 held.UnionWith(c.Field);
                 Panels(site, c.Id, c.Field, BuildingRules.FieldAngle(angle), turned, look);
             }
-            _around.See();
             if (buildings && SiteBuildings.Depot is BuildingLook depot)
                 foreach (var s in BasesScenario.Catalog.Bases)
                 {
@@ -329,7 +344,6 @@ namespace Homestead.Construction
                         if (look.Field != null) Panels(site, station.Id, cells.Skip(1).Where(c => !under.Contains(c)), 0, south, look);
                     }
                 }
-            _lines.See();
             if (buildings && SiteBuildings.LineEnd is BuildingLook end)
                 foreach (string name in ConstructionScenario.AllLines.Where(l => l.Body == b.name).SelectMany(l => new[] { l.A, l.B }).Distinct())
                 {
@@ -354,7 +368,7 @@ namespace Homestead.Construction
                 var site = Near(j.Body, j.Biome);
                 if (site != null) Want(new Wanted { Kind = BlockKind.Slab, Site = site, Cell = j.Cell, Casting = true, Angle = j.Angle, OverM = n.MinM });
             }
-            foreach (var key in _blocks.Keys.Where(k => !want.TryGetValue(k, out var w) || w.OverM != _blocks[k].OverM).ToList())
+            foreach (var key in _blocks.Keys.Where(k => !want.TryGetValue(k, out var w) || w.OverM != _blocks[k].OverM || Math.Abs(w.Angle - _blocks[k].Angle) > 0.05).ToList())
             {
                 TakeAway(_blocks[key]);
                 _blocks.Remove(key);
@@ -398,6 +412,7 @@ namespace Homestead.Construction
                     _frames.TryGetValue(g.Key, out var f) ? f.Net : null));
             _around.Refresh(v, ReachM, built, star);
             _lines.Refresh(v, ReachM, all.Where(x => x.Kind == BlockKind.Station).ToList(), star);
+            _ways.Refresh(v, ReachM, star);
         }
 
         /// <summary>The ground under the next <paramref name="count"/> of the blocks, round and round.</summary>
@@ -487,7 +502,7 @@ namespace Homestead.Construction
         static string Key(string body, Wanted w) =>
             $"{body}|{w.Site.Name}|{w.Site.Latitude:R}|{w.Site.Longitude:R}|{w.Cell}{(w.Kind == BlockKind.Slab ? "" : " " + w.Kind.ToString().ToLowerInvariant())}{(w.At == null ? "" : $" {w.Id} {w.Middle.E:0.0},{w.Middle.N:0.0}")}";
 
-        static CelestialBody StarOf(CelestialBody b)
+        internal static CelestialBody StarOf(CelestialBody b)
         {
             var star = Discovery.Discoveries.TheSky.StarOf(b.name);
             return star == null ? null : FlightGlobals.Bodies.FirstOrDefault(x => x != null && x.name == star.Name);
@@ -613,7 +628,7 @@ namespace Homestead.Construction
             return mesh;
         }
 
-        static Material Concrete(Color c)
+        internal static Material Concrete(Color c)
         {
             var picture = SiteBuildings.SlabTexture;
             Shader shader = null;
@@ -645,11 +660,12 @@ namespace Homestead.Construction
                 $"({me._blocks.Values.Count(b => b.Building != null && b.Kind == BlockKind.Open && b.Site.IsField)} of them in fields), {me._blocks.Values.Count(b => b.Kind == BlockKind.Station)} ends of lines, " +
                 $"{me._blocks.Values.Count(b => b.Kind == BlockKind.Depot && b.Building != null)} depots, " +
                 $"unread {me._unread.Count}, under the sea {me._wet.Count} by the formula, {me._blocks.Values.Count(b => b.Sunk)} as it is drawn, " +
-                $"buildings on {BasesOptions.BuildingsOn}, last failure {me._said ?? "none"}; a look takes {me._lookMs:0.0} ms, the longest {me._longestMs:0}",
+                $"buildings on {BasesOptions.BuildingsOn}, last failure {me._said?.Split('\n')[0] ?? "none"}; a look takes {me._lookMs:0.0} ms, the longest {me._longestMs:0}",
             };
             lines.AddRange(me._frames.Values.Select(f => f.McpState()));
             lines.AddRange(me._around.McpState());
             lines.AddRange(me._lines.McpState());
+            lines.AddRange(me._ways.McpState());
             foreach (var kv in me._blocks)
             {
                 var b = kv.Value;
@@ -662,6 +678,9 @@ namespace Homestead.Construction
             }
             return string.Join("\n", lines.ToArray());
         }
+
+        /// <summary>Test (MCP): the masts of a whole ropeway (its piece; one end of it seen now).</summary>
+        public static string McpRopes(int piece) => FindObjectOfType<SitePlanes>()?._ways.McpWhole(piece) ?? "no SitePlanes (not in flight?)";
 
         /// <summary>Where the −z of a part of the block looks (a door, panels), degrees from the north to the east.</summary>
         static double Heading(Block b, Transform of)

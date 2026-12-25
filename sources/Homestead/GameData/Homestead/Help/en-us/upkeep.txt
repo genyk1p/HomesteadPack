@@ -1,0 +1,20 @@
+# Maintenance and repair
+Parts wear out and break. Maintenance makes them as new. Repair mends what is already broken.
+
+## On Kerbin
+A stored ship needs maintenance before it flies again. Window «Ships», button «Service». The more it is worn, the more it costs.
+
+## In flight
+- Send an engineer outside, go up to a part and press «Service the ship».
+- You need repair kits and materials aboard. For complex parts you also need a mechanic and a technician inside the ship.
+- How much to take is told in the VAB by the button «Maintenance materials», in the menu of a supply container or a cabin.
+- Big engines and heavy parts cannot be serviced this way. A workshop of a base or a shipyard does it.
+- Batteries get old too. The same maintenance replaces them.
+
+## If a part is broken
+- An engineer outside mends a common failure. Repair kits are needed.
+- A critical failure is mended only at a shipyard or on Kerbin.
+- A repair does not take the wear away. Do the maintenance after it too.
+
+## When you need it
+A short flight to the Mun needs no maintenance on the way. A flight of years does. Take more repair kits than you think you need.

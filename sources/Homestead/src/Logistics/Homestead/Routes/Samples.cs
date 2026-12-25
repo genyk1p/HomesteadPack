@@ -77,12 +77,14 @@ namespace Homestead.Routes
 
         /// <summary>The dry mass of every part, t, by its persistent id — without its crew: Part.mass counts a kerbal aboard
         /// (PhysicsGlobals.KerbalCrewMass) and what he carries (his resources and inventory, Part.UpdateMass). Otherwise crew that
-        /// left at A before scoring (a ship with crew cannot join a fleet yet) would look like lost dry mass.</summary>
+        /// left at A before scoring (a ship with crew cannot join a fleet yet) would look like lost dry mass. Launch clamps are left out.</summary>
         public static void ReadDry(Vessel v, Dictionary<uint, double> into)
         {
             into.Clear();
             foreach (var p in v.parts)
             {
+                if (p.FindModuleImplementing<LaunchClamp>() != null)
+                    continue;   // it stays on the pad: not the ship's
                 double m = p.mass;
                 if (p.protoModuleCrew != null && !p.isKerbalEVA())
                     foreach (var c in p.protoModuleCrew)
@@ -170,6 +172,27 @@ namespace Homestead.Routes
             catch (Exception e)
             {
                 Debug.LogError($"[Homestead] routes: a takeoff of {v?.vesselName} not added to its sample's launch fee: {e}");
+            }
+        }
+
+        /// <summary>A maintenance takes <paramref name="units"/> out of the ship's tanks (Service/FlightService, the workshop on board): its samples do not count
+        /// them as burned (ГМ18), and look at the wear before it is taken off.</summary>
+        public static void Maintenance(Vessel v, IEnumerable<KeyValuePair<string, double>> units, bool look)
+        {
+            try
+            {
+                foreach (var m in Recording(v))
+                {
+                    foreach (var u in units)
+                        if (Counted(PartResourceLibrary.Instance?.GetDefinition(u.Key)))
+                            m.Sample.Excuse(u.Key, u.Value);
+                    if (look)
+                        m.FeedWear(true);
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[Homestead] routes: the materials of a maintenance of {v?.vesselName} may be counted as burned in its sample: {e}");
             }
         }
 

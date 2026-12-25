@@ -77,7 +77,8 @@ namespace Homestead.Construction
                 Crane = crane,
                 LiftKN = WarehouseRules.LiftKN(kerbals, KerbalLiftKN, brigadeKN, craneKN),
                 PadLock = !orbit && !home,
-                HasPad = layingPad || body != null && Passengers.PassengersScenario.PadOf(body.name, biome) != null,
+                HasPad = layingPad || body != null && Passengers.PassengersScenario.ReadyPads(body.name, biome).Count > 0,
+                NoPad = body == null || orbit || home ? null : Passengers.PassengersScenario.NoPadReason(body.name, biome),
             };
             return site;
         }
@@ -185,7 +186,8 @@ namespace Homestead.Construction
                     var def = PartResourceLibrary.Instance?.GetDefinition(f.Decaying);
                     return Localizer.Format("#LOC_Homestead_Store_WhyDecaying", def != null ? def.displayName : f.Decaying);
                 case PlaceVerdict.PadLock:
-                    return Localizer.Format(f.AdvancedIsPlace ? "#LOC_Homestead_Store_WhyPadPlace" : "#LOC_Homestead_Store_WhyPad", f.Advanced);
+                    return Localizer.Format(f.AdvancedIsPlace ? "#LOC_Homestead_Store_WhyPadPlace" : "#LOC_Homestead_Store_WhyPad", f.Advanced,
+                        site.NoPad ?? Localizer.Format("#LOC_Homestead_Pad_WhyNone"));
                 case PlaceVerdict.Weight:
                     string body = bodyRef != null ? bodyRef.displayName.LocalizeRemoveGender() : bodyName;
                     // П8 (ПК15): unloading lifts the whole place; a module attached to a vessel is packed by its piece — said

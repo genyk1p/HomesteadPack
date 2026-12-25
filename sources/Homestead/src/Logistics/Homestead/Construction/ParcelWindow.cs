@@ -24,8 +24,8 @@ namespace Homestead.Construction
     [KSPAddon(KSPAddon.Startup.AllGameScenes, false)]
     public class ParcelWindow : MonoBehaviour
     {
-        const float Width = 600, NodeWidth = 170, DaysWidth = 70, DateWidth = 150, ButtonWidth = 100, TitleWidth = 200, LeftWidth = 100,
-                    WideButton = 180;
+        const float Width = 740, NodeWidth = 230, DaysWidth = 70, DateWidth = 150, ButtonWidth = 100, TitleWidth = 200, LeftWidth = 100,
+                    WideButton = 180, ManyWidth = 80;
         static ParcelWindow instance;
 
         HsWindow window;
@@ -34,6 +34,11 @@ namespace Homestead.Construction
         /// <summary>«build it on a low orbit» and its button (ModuleBuildWindow at the home world's orbit).</summary>
         VerticalLayoutGroup orbitHint;
         RectTransform ways, parcels;
+        /// <summary>«Подряд»: the places of the warehouse to mark for the roads, the queue; the base they go to (null — not asked), what is marked.</summary>
+        RectTransform many;
+        string manyTo;
+        readonly List<int> marked = new List<int>();
+        const string ByRoad = "|road";
         string body, biome;
         /// <summary>The place to send (the warehouse's id); 0 — none (the node's parcels only).</summary>
         int placeId;
@@ -131,6 +136,8 @@ namespace Homestead.Construction
             body = b;
             biome = bi;
             placeId = id;
+            manyTo = null;
+            marked.Clear();
             signature = null;
             failed = null;
             said.Clear();
@@ -166,8 +173,10 @@ namespace Homestead.Construction
             waysColumns.Number(DaysWidth, HsStyle.SizeLabel, HsStyle.Lichen).text = L("ColDays");
             waysColumns.Label(L("ColArrives"), DateWidth, HsStyle.SizeLabel, HsStyle.Lichen);
             waysColumns.Label("", ButtonWidth);
+            waysColumns.Label("", ManyWidth);
             ways = (RectTransform)HsUi.Vertical(t, "ways", 0).transform;
             noWays = HsUi.Text(t, "", HsStyle.SizeLabel, HsStyle.Lichen);
+            many = (RectTransform)HsUi.Vertical(t, "many", 0).transform;
             orbitHint = HsUi.Vertical(t, "orbit", HsStyle.Step);
             HsUi.Text(orbitHint.transform, L("OrbitHint"), HsStyle.SizeLabel, HsStyle.Birch);
             var buildRow = new HsRow(orbitHint.transform, false, HsStyle.ButtonHeight).FlushRight();
@@ -206,15 +215,23 @@ namespace Homestead.Construction
                 if (place != null && (place.Body != body || place.Biome != biome)) place = null;
                 if (place == null) placeId = 0;
                 var dests = place != null ? Parcels.Destinations(body, biome) : new List<KeyValuePair<string, string>>();
+                var roads = place != null ? Roads.RoadParcels.Destinations(body, biome) : new List<string>();
+                if (manyTo != null && !roads.Contains(manyTo)) manyTo = null;
+                var queue = Roads.RoadsScenario.Queue.Where(q => q.Body == body && q.From == biome).ToList();
+                var stock = manyTo == null ? new List<Place>() : ConstructionScenario.PlacesOf(body, biome);
+                marked.RemoveAll(id => stock.All(p => p.Id != id));
                 var onWay = Parcels.Of(body, biome);
                 bool routes = Routes.Fleets.Registry != null;
                 string sig = $"{body}:{biome}|{placeId}|{routes}|" + string.Join("#", dests.Select(d => Node(d.Key, d.Value)).ToArray())
+                             + "|" + string.Join("#", roads.ToArray()) + "|" + manyTo + "|" + string.Join("#", stock.Select(p => p.Id + "x" + p.Quantity).ToArray())
+                             + "|" + string.Join("#", queue.Select(q => q.Place + ">" + q.To).ToArray())
                              + "|" + string.Join("#", onWay.Select(p => p.Id.ToString(CultureInfo.InvariantCulture)).ToArray());
                 if (sig != signature)
                 {
                     // the signature only after a rebuild that went through: a failed one is tried again at the next refresh
                     signature = null;
-                    Rebuild(place, dests, onWay, routes);
+                    Rebuild(place, dests, roads, onWay, routes);
+                    BuildMany(stock, queue);
                     signature = sig;
                     window.FitHeight();
                 }
@@ -240,7 +257,7 @@ namespace Homestead.Construction
             for (int i = t.childCount - 1; i >= 0; i--) Destroy(t.GetChild(i).gameObject);
         }
 
-        void Rebuild(Place place, List<KeyValuePair<string, string>> dests, List<ParcelRecord> onWay, bool routes)
+        void Rebuild(Place place, List<KeyValuePair<string, string>> dests, List<string> roads, List<ParcelRecord> onWay, bool routes)
         {
             refreshers.Clear();
             sendWhy.Clear();
@@ -248,14 +265,14 @@ namespace Homestead.Construction
             Clear(ways);
             Clear(parcels);
             HsUi.Set(nodeLine, L("Node", Node(body, biome)), HsStyle.Birch);
-            bool any = place != null;
+            bool any = place != null, some = dests.Count + roads.Count > 0;
             HsUi.Show(placeTitle, any);
             HsUi.Show(placeNote, any);
             HsUi.Show(noPlace, !any);
-            HsUi.Show(waysHead, any && dests.Count > 0);
-            HsUi.Show(waysColumns.Group, any && dests.Count > 0);
-            HsUi.Show(ways, any && dests.Count > 0);
-            HsUi.Show(noWays, any && dests.Count == 0);
+            HsUi.Show(waysHead, any && some);
+            HsUi.Show(waysColumns.Group, any && some);
+            HsUi.Show(ways, any && some);
+            HsUi.Show(noWays, any && !some);
             HsUi.Show(orbitHint, false);
             if (any)
             {
@@ -274,8 +291,10 @@ namespace Homestead.Construction
                 for (int i = 0; i < dests.Count; i++)
                 {
                     int at = i;
-                    WayRow(dests[i].Key, dests[i].Value, i % 2 == 1, b => orbit[at] = b);
+                    WayRow(dests[i].Key, dests[i].Value, false, i % 2 == 1, b => orbit[at] = b);
                 }
+                for (int i = 0; i < roads.Count; i++)
+                    WayRow(body, roads[i], true, (dests.Count + i) % 2 == 1, b => { });
                 refreshers.Add(() => HsUi.Show(orbitHint, orbit.Any(b => b)));
             }
             for (int i = 0; i < onWay.Count; i++)
@@ -286,14 +305,18 @@ namespace Homestead.Construction
         }
 
         /// <summary>A depot the place may go to: the term, the arrival, «Отправить» — grey with why, the why as a line under it.</summary>
-        void WayRow(string toBody, string toBiome, bool stripe, Action<bool> orbit)
+        void WayRow(string toBody, string toBiome, bool road, bool stripe, Action<bool> orbit)
         {
-            string key = Node(toBody, toBiome);
+            string key = Node(toBody, toBiome) + (road ? ByRoad : "");
             var row = new HsRow(ways, stripe, HsStyle.ButtonHeight + HsStyle.Step / 2).FlushRight();
-            row.Label(key, NodeWidth);
+            row.Label(road ? Roads.RoadParcels.To(body, biome, toBiome) : key, NodeWidth);
             var days = row.Number(DaysWidth);
             var date = row.Label("", DateWidth);
-            var send = HsButton.Create(row.T, L("Send"), () => Send(toBody, toBiome), true, ButtonWidth);
+            var send = HsButton.Create(row.T, L("Send"), () => Send(toBody, toBiome, road), true, ButtonWidth);
+            if (road)
+                HsButton.Create(row.T, Roads.RoadBuilds.L("Many"), () => AskMany(toBiome), false, ManyWidth).SetTip(Roads.RoadBuilds.L("ManyTip"));
+            else
+                row.Label("", ManyWidth);
             var why = HsUi.Text(ways, "", HsStyle.SizeLabel, HsStyle.Lichen);
             var split = HsUi.Text(ways, "", HsStyle.SizeLabel, HsStyle.Birch);
             refreshers.Add(() =>
@@ -305,9 +328,11 @@ namespace Homestead.Construction
                 bool inOrbit;
                 try
                 {
-                    refusal = Parcels.SendRefusal(place, toBody, toBiome, out plan, out _, out _, out inOrbit);
+                    inOrbit = false;
+                    refusal = road ? Roads.RoadParcels.Refusal(place, toBiome, out plan, out _, out _, out _)
+                        : Parcels.SendRefusal(place, toBody, toBiome, out plan, out _, out _, out inOrbit);
                     // П7: a heavy module that pulls the whole place into large containers — apart it goes sooner
-                    if (refusal == null) hint = Parcels.SplitHint(place, toBody, toBiome, plan);
+                    if (refusal == null && !road) hint = Parcels.SplitHint(place, toBody, toBiome, plan);
                 }
                 catch (Exception e)
                 {
@@ -332,6 +357,85 @@ namespace Homestead.Construction
                 HsUi.Set(split, hint == null ? "" : UI.Core.TextLayout.Indented("  " + hint));
                 HsUi.Show(split, hint != null);
             });
+        }
+
+        void AskMany(string to)
+        {
+            manyTo = manyTo == to ? null : to;
+            marked.Clear();
+            if (manyTo != null && placeId != 0) marked.Add(placeId);
+            Refresh();
+        }
+
+        /// <summary>ТС30 «подряд»: the warehouse's places with a mark each and «Отправить подряд»; then those that wait for their turn.</summary>
+        void BuildMany(List<Place> stock, List<Roads.RoadQueued> queue)
+        {
+            Clear(many);
+            HsUi.Show(many, manyTo != null || queue.Count > 0);
+            if (manyTo != null)
+            {
+                HsUi.Gap(many, HsStyle.Step * 2);
+                HsUi.Text(many, Roads.RoadBuilds.L("ManyHead", Node(body, manyTo)), HsStyle.SizeLabel, HsStyle.Lichen);
+                foreach (var p in stock)
+                {
+                    int id = p.Id;
+                    HsToggle.Create(many, Roads.RoadParcels.Title(p) + MassOf(p), () => marked.Contains(id), on =>
+                    {
+                        marked.Remove(id);
+                        if (on) marked.Add(id);
+                    });
+                }
+                var row = new HsRow(many, false, HsStyle.ButtonHeight).FlushRight();
+                row.Label("", -1);
+                HsButton.Create(row.T, Roads.RoadBuilds.L("ManySend"), SendMany, true, WideButton);
+            }
+            if (queue.Count == 0) return;
+            HsUi.Gap(many, HsStyle.Step * 2);
+            HsUi.Text(many, Roads.RoadBuilds.L("QueueHead"), HsStyle.SizeLabel, HsStyle.Lichen);
+            for (int i = 0; i < queue.Count; i++)
+            {
+                var q = queue[i];
+                var row = new HsRow(many, i % 2 == 1, HsStyle.ButtonHeight + HsStyle.Step / 2).FlushRight();
+                var place = ConstructionScenario.Find(q.Place);
+                row.Label(place == null ? "?" : Roads.RoadParcels.Title(place), NodeWidth);
+                row.Label(L("To", Node(q.Body, q.To)), -1);
+                HsButton.Create(row.T, Roads.RoadBuilds.L("QueueOff"), () =>
+                {
+                    Roads.RoadsScenario.Remove(q);
+                    Refresh();
+                }, false, ButtonWidth);
+                // the first of a destination says what it waits for
+                if (queue.Take(i).Any(x => x.To == q.To)) continue;
+                var waits = HsUi.Text(many, "", HsStyle.SizeLabel, HsStyle.Lichen);
+                refreshers.Add(() =>
+                {
+                    var now = ConstructionScenario.Find(q.Place);
+                    string why = now == null ? null : Roads.RoadParcels.Refusal(now, q.To, out _, out _, out _, out _);
+                    HsUi.Set(waits, UI.Core.TextLayout.Indented("  " + (why ?? Roads.RoadBuilds.L("QueueSoon"))));
+                });
+            }
+        }
+
+        static string MassOf(Place p)
+        {
+            try
+            {
+                return ", " + Colonies.Units.Tonnes(Math.Round(PlaceReader.Read(p.Part, p.Quantity).TotalT * 1000));
+            }
+            catch (Exception)
+            {
+                return "";   // the warehouse's tab says what is wrong with it
+            }
+        }
+
+        void SendMany()
+        {
+            if (manyTo == null) return;
+            string said = Roads.RoadParcels.Enqueue(body, biome, manyTo, marked.ToList());
+            if (marked.Count > 0) manyTo = null;
+            marked.Clear();
+            Messenger.DisplayMessage(said);
+            Refresh();
         }
 
         /// <summary>A parcel on its way from or to the node: whose, where, the days left (the arrival in its tooltip), «Отозвать».</summary>
@@ -365,13 +469,13 @@ namespace Homestead.Construction
             if (why != null) Messenger.DisplayMessage(why);
         }
 
-        void Send(string toBody, string toBiome)
+        void Send(string toBody, string toBiome, bool road)
         {
             int id = placeId;
             if (id == 0) return;
             try
             {
-                Messenger.DisplayMessage(Parcels.Send(id, toBody, toBiome));
+                Messenger.DisplayMessage(Parcels.Send(id, toBody, toBiome, road));
             }
             catch (Exception e)
             {
@@ -424,13 +528,26 @@ namespace Homestead.Construction
         /// <summary>Test (MCP): the window at body:biome (its parcels), and what it shows.</summary>
         public static string McpShowNode(string b, string bi) => Show(b, bi) ?? McpState();
 
-        /// <summary>Test (MCP): «Отправить» of the destination body:biome as its button does it (nothing when it is grey).</summary>
+        /// <summary>Test (MCP): «Отправить» of the destination body:biome (by road — «biome|road») as its button does it (nothing when it is grey).</summary>
         public static string McpSend(string toBody, string toBiome)
         {
             if (instance == null || instance.window == null || !instance.window.Visible) return "the window is not open";
             if (!instance.sendWhy.TryGetValue(Node(toBody, toBiome), out string why)) return $"no row {toBody}:{toBiome}";
             if (why != null) return "grey: " + why;
-            instance.Send(toBody, toBiome);
+            bool road = toBiome.EndsWith(ByRoad, StringComparison.Ordinal);
+            instance.Send(toBody, road ? toBiome.Substring(0, toBiome.Length - ByRoad.Length) : toBiome, road);
+            return McpState();
+        }
+
+        /// <summary>Test (MCP): «Подряд» of a base over the roads with these places marked («1,2,3»), then «Отправить подряд»; no places — the list only.</summary>
+        public static string McpMany(string to, string places)
+        {
+            if (instance == null || instance.window == null || !instance.window.Visible) return "the window is not open";
+            if (instance.manyTo != to) instance.AskMany(to);
+            if (string.IsNullOrEmpty(places)) return McpState();
+            instance.marked.Clear();
+            instance.marked.AddRange(places.Split(',').Select(p => int.Parse(p.Trim(), CultureInfo.InvariantCulture)));
+            instance.SendMany();
             return McpState();
         }
 
@@ -456,6 +573,7 @@ namespace Homestead.Construction
                 if (w.splitHint.TryGetValue(p.Key, out string hint) && hint != null) lines.Add("     hint: " + hint);
             }
             if (w.noWays.gameObject.activeSelf) lines.Add(w.noWays.text);
+            if (w.many.gameObject.activeSelf) lines.Add($"many to {w.manyTo ?? "-"}, marked [{string.Join(",", w.marked.Select(i => i.ToString()).ToArray())}]; {Roads.RoadParcels.McpQueue()}");
             if (w.orbitHint.gameObject.activeSelf) lines.Add("orbit hint with «" + L("BuildInOrbit") + "»");
             var onWay = Parcels.Of(w.body, w.biome);
             lines.Add($"on the way: {onWay.Count}");

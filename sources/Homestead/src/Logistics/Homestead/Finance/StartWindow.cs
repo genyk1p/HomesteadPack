@@ -14,7 +14,7 @@ namespace Homestead.Finance
     /// at the first Space Center of a new career, again from the finance window («Настройки»). Blocks top to bottom:
     /// 1) the settings the build needs — a wrong one with an Ember bar, «now X, needed Y» and «Fix» (sets it and saves the
     /// game) or where to change it by hand; 1а) recommended for realism — neutral lines with «Set» and «Set all»; 2) what
-    /// changed against the stock game and the mods it replaces, numbers from the finance model; 3) «Open finances», «Close».
+    /// changed against the stock game and the mods it replaces, numbers from the finance model; 3) «Open finances», the guide of the help, «Close».
     /// The finance module off — blocks 1 and 1а only. At every game load (Space Center or flight) a wrong setting of block 1
     /// is named in a short message, unless the window opens by itself then.
     /// </summary>
@@ -223,6 +223,7 @@ namespace Homestead.Finance
             HsUi.Gap(body, HsStyle.SectionGap);
             var buttons = HsUi.Horizontal(body, "buttons", HsStyle.Step * 2);
             openFinance = HsButton.Create(buttons.transform, L("OpenFinance"), OpenFinance, true);
+            HsButton.Create(buttons.transform, KSP.Localization.Localizer.Format("#LOC_Homestead_Help_Start"), () => Homestead.Help.HelpWindow.Show(Homestead.Help.Core.HelpPlaces.Start));
             HsButton.Create(buttons.transform, L("Close"), () => window.Close());
         }
 

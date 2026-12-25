@@ -146,13 +146,14 @@ namespace LauncherRating.UI
             if (visible) Follow();
         }
 
+        /// <summary>Over the pointer; no room there — under it; none there either (a long hint, a big scale) — as high as it fits: a text is never cut by the edge of the screen.</summary>
         void Follow()
         {
-            RectTransformUtility.ScreenPointToWorldPointInRectangle(top, Input.mousePosition, UIMasterController.Instance.uiCamera,
-                out Vector3 p);
-            p.x -= top.rect.width * top.lossyScale.x / 2;
-            p.y += 15 * top.lossyScale.y;
-            top.position = p;
+            var screen = ((RectTransform)top.parent).rect;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)top.parent, Input.mousePosition, UIMasterController.Instance.uiCamera, out Vector2 at);
+            float w = top.rect.width, h = top.rect.height, x = Mathf.Max(screen.xMin, Mathf.Min(at.x - w / 2, screen.xMax - w)), y = at.y + 15;
+            if (y + h > screen.yMax) y = at.y - 25 - h >= screen.yMin ? at.y - 25 - h : screen.yMax - h;
+            top.localPosition = new Vector3(x, y, 0);
         }
     }
 

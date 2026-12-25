@@ -59,6 +59,8 @@ namespace Homestead.Construction
     ///         [line, line_down:] to; count; km; cable; [line];
     ///         [field:] field; title; recipe; mass;
     ///         [service:] SERVICE {…} (Service.ServiceOrder);
+    ///         [road:] piece; ROADWORK {…} (Roads.RoadOrder);
+    ///         [padsoil, pad:] lat; lon; top; bottom; reach; pqsMin; pqsMax; cells; soil; [pad:] slab; tank; stream; got; flow; flowAt; for;
     ///         [berm:] [x; y]; module; title; material = regolith | water; tons; got; flow; flowAt;
     ///         BOOKED { &lt;resource&gt; = &lt;steps&gt; } PLACE {…} … SQUARE { [x; y]; slab; title; [key; people; field]; slabJob; cell } … }
     /// started — its step «модуль» began: BOOKED is what it holds of the depot (Р42), given back at the end, when the whole batch
@@ -69,7 +71,7 @@ namespace Homestead.Construction
     {
         public const string NodeName = "JOB";
         public const string Unpack = "unpack", Pack = "pack", Slab = "slab", Carry = "carry", CraneUp = "crane_up", CraneDown = "crane_down",
-            Yard = "yard", Module = "module", Berm = "berm", Service = "service", Strip = "strip", Line = "line", LineDown = "line_down", Field = "field";
+            Yard = "yard", Module = "module", Berm = "berm", Service = "service", Strip = "strip", Line = "line", LineDown = "line_down", Field = "field", Road = "road", PadSoil = "padsoil", PadPour = "pad";
         public const string IntoVessel = "vessel", IntoStore = "store";
 
         public int Id;
@@ -130,6 +132,20 @@ namespace Homestead.Construction
         public string FieldName = "";
         public string RecipeKey = "";
 
+        /// <summary>A road or a ropeway to another base (ДО-3): its order (null for the other kinds).</summary>
+        public bool IsRoad => Kind == Road;
+        public Homestead.Roads.RoadOrder Way;
+
+        /// <summary>A landing pad of concrete (todo/pad-tz.md З5): the soil first, then the concrete — its tonnes, the tanks' and the stream's as a slab's
+        /// (<see cref="SlabT"/>, <see cref="TankT"/>, <see cref="StreamT"/>, <see cref="GotT"/>, <see cref="Flow"/>), <see cref="ForJob"/> — the work of its
+        /// soil while that is not done. Where it lies, its height and the cells under it are written at the order (Passengers.Core.Pad).</summary>
+        public bool IsPadSoil => Kind == PadSoil;
+        public bool IsPadPour => Kind == PadPour;
+        public bool IsPadWork => IsPadSoil || IsPadPour;
+        public double PadLat, PadLon, PadTop, PadBottom, PadReach, PadSoilT;
+        public int PqsMin, PqsMax;
+        public List<Core.GridCell> PadCells = new List<Core.GridCell>();
+
         /// <summary>A ship's maintenance: what of which ship (null for the other kinds).</summary>
         public Homestead.Service.ServiceOrder Upkeep;
 
@@ -151,7 +167,7 @@ namespace Homestead.Construction
 
         /// <summary>A ship of the yard: its order's id (YardOrder.Id).</summary>
         public string OrderId = "";
-        /// <summary>A ship of the yard, a module built on the spot or a ship's maintenance (not saved): the work it may have had so far — the whole × the
+        /// <summary>A ship of the yard, a module built on the spot, a ship's maintenance or a road (not saved): the work it may have had so far — the whole × the
         /// smallest share of a material gathered (РС7, ОТ28; JobsYard, JobsModule set it every check, the CP never go over it). 0 —
         /// not looked at yet.</summary>
         public double YardCap;
@@ -270,6 +286,21 @@ namespace Homestead.Construction
                 n.AddValue("flowAt", FlowUT.ToString("R", CultureInfo.InvariantCulture));
                 n.AddValue("for", ForJob);
             }
+            if (IsPadWork)
+            {
+                foreach (var (key, v) in new[] { ("lat", PadLat), ("lon", PadLon), ("top", PadTop), ("bottom", PadBottom), ("reach", PadReach), ("soil", PadSoilT) })
+                    n.AddValue(key, v.ToString("R", CultureInfo.InvariantCulture));
+                n.AddValue("pqsMin", PqsMin);
+                n.AddValue("pqsMax", PqsMax);
+                n.AddValue("cells", Core.AreaRules.Text(PadCells));
+            }
+            if (IsPadPour)
+            {
+                foreach (var (key, v) in new[] { ("slab", SlabT), ("tank", TankT), ("stream", StreamT), ("got", GotT), ("flowAt", FlowUT) })
+                    n.AddValue(key, v.ToString("R", CultureInfo.InvariantCulture));
+                n.AddValue("flow", Flow);
+                n.AddValue("for", ForJob);
+            }
             if (IsCrane)
             {
                 n.AddValue("part_pid", PartId);
@@ -284,6 +315,8 @@ namespace Homestead.Construction
                 Build?.Save(n);
             if (IsService)
                 Upkeep?.Save(n);
+            if (IsRoad)
+                Way?.Save(n);
             if (IsBerm)
             {
                 if (HasCell)
@@ -364,7 +397,7 @@ namespace Homestead.Construction
             n.TryGetValue("terminalOk", ref r.TerminalOk);
             if (!n.TryGetValue("id", ref r.Id) || r.Id <= 0) error = "no id";
             else if (string.IsNullOrEmpty(r.Body) || string.IsNullOrEmpty(r.Biome)) error = "no body or biome";
-            else if (r.Kind != Unpack && r.Kind != Pack && r.Kind != Slab && r.Kind != Carry && !r.IsCrane && !r.IsYard && !r.IsModule && !r.IsBerm && !r.IsService && !r.IsStrip && !r.IsLine && !r.IsField) error = $"kind «{r.Kind}» unknown";
+            else if (r.Kind != Unpack && r.Kind != Pack && r.Kind != Slab && r.Kind != Carry && !r.IsCrane && !r.IsYard && !r.IsModule && !r.IsBerm && !r.IsService && !r.IsStrip && !r.IsLine && !r.IsField && !r.IsRoad && !r.IsPadWork) error = $"kind «{r.Kind}» unknown";
             else if (!Number(n, "work", out r.Work) || !(r.Work > 0)) error = $"work «{n.GetValue("work")}»";
             else if (!Number(n, "done", out r.Done) || r.Done < 0) error = $"done «{n.GetValue("done")}»";
             else if (!n.TryGetValue("started", ref r.Started)) error = $"started «{n.GetValue("started")}»";
@@ -445,6 +478,29 @@ namespace Homestead.Construction
                     r.GotT = Math.Min(r.GotT, r.StreamT);
                 }
             }
+            else if (r.IsPadWork)
+            {
+                error = Unread(n, ("lat", v => r.PadLat = v), ("lon", v => r.PadLon = v), ("top", v => r.PadTop = v), ("bottom", v => r.PadBottom = v), ("reach", v => r.PadReach = v), ("soil", v => r.PadSoilT = v));
+                if (error != null) { }
+                else if (!(r.PadBottom < r.PadTop) || r.PadReach < 0 || r.PadSoilT < 0) error = $"top {r.PadTop}, bottom {r.PadBottom}, reach {r.PadReach}, soil {r.PadSoilT}";
+                else if (!n.TryGetValue("pqsMin", ref r.PqsMin) || !n.TryGetValue("pqsMax", ref r.PqsMax)) error = $"pqs «{n.GetValue("pqsMin")}», «{n.GetValue("pqsMax")}»";
+                else if (!Core.AreaRules.TryParse(n.GetValue("cells"), out r.PadCells) || r.PadCells.Count == 0) error = $"cells «{n.GetValue("cells")}»";
+                else if (r.Places.Count > 0 || r.Booked.Count > 0) error = "a landing pad with places or a booking";
+                else if (r.IsPadPour)
+                {
+                    error = Unread(n, ("slab", v => r.SlabT = v), ("tank", v => r.TankT = v), ("stream", v => r.StreamT = v), ("got", v => r.GotT = v), ("flowAt", v => r.FlowUT = v));
+                    if (error != null) { }
+                    else if (!(r.SlabT > 0) || r.TankT < 0 || r.StreamT < 0 || Math.Abs(r.TankT + r.StreamT - r.SlabT) > 1e-3 || r.GotT < 0 || r.GotT > r.StreamT + 1e-6)
+                        error = $"concrete {r.SlabT}: tank {r.TankT}, stream {r.StreamT}, got {r.GotT}";
+                    else if (!n.TryGetValue("flow", ref r.Flow) || r.Flow < 0) error = $"flow «{n.GetValue("flow")}»";
+                    else if (!n.TryGetValue("for", ref r.ForJob) || r.ForJob < 0) error = $"for «{n.GetValue("for")}»";
+                    else
+                    {
+                        r.StreamT = Math.Max(0, r.SlabT - r.TankT);
+                        r.GotT = Math.Min(r.GotT, r.StreamT);
+                    }
+                }
+            }
             else if (r.IsCarry)
             {
                 r.Vessel = n.GetValue("vessel") ?? "";
@@ -496,6 +552,19 @@ namespace Homestead.Construction
                     r.Upkeep.JobId = r.Id;
                 }
             }
+            else if (r.IsRoad)
+            {
+                r.Way = Homestead.Roads.RoadOrder.Load(n.GetNode(Homestead.Roads.RoadOrder.NodeName), out string why);
+                if (r.Way == null) error = "a road: " + why;
+                else if (!r.Started) error = "a road not begun";
+                else if (r.Places.Count > 0 || r.Booked.Count > 0) error = "a road with places or a booking";
+                else
+                {
+                    r.Way.Body = r.Body;
+                    r.Way.Biome = r.Biome;
+                    r.Way.JobId = r.Id;
+                }
+            }
             else if (r.IsLine)
             {
                 r.LineTo = n.GetValue("to");
@@ -540,7 +609,7 @@ namespace Homestead.Construction
                 else if (r.Places.Count > 0 || r.Booked.Count > 0) error = "a berm with places or a booking";
             }
             else if (r.Places.Count == 0) error = "no PLACE";
-            if (error == null && !r.IsSlab && !r.IsCarry && !r.IsCrane && !r.IsYard && !r.IsModule && !r.IsBerm && !r.IsService && !r.IsStrip && !r.IsLine && !r.IsField)
+            if (error == null && !r.IsSlab && !r.IsCarry && !r.IsCrane && !r.IsYard && !r.IsModule && !r.IsBerm && !r.IsService && !r.IsStrip && !r.IsLine && !r.IsField && !r.IsRoad && !r.IsPadWork)
                 foreach (var sn in n.GetNodes("SQUARE"))
                 {
                     var q = new Square { HasCell = sn.HasValue("x"), Title = sn.GetValue("title") ?? "", Key = sn.GetValue("key") ?? "" };
@@ -561,6 +630,17 @@ namespace Homestead.Construction
         }
 
         static bool TryGuid(string s, out Guid id) => Guid.TryParse(s ?? "", out id) && id != Guid.Empty;
+
+        /// <summary>Every number read into its place; the first that does not — said, null — all did.</summary>
+        static string Unread(ConfigNode n, params (string Key, Action<double> To)[] numbers)
+        {
+            foreach (var (key, to) in numbers)
+            {
+                if (!Number(n, key, out double v)) return $"{key} «{n.GetValue(key)}»";
+                to(v);
+            }
+            return null;
+        }
 
         static bool Number(ConfigNode n, string key, out double v)
         {

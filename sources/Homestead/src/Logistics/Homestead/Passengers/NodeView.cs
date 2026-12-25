@@ -296,6 +296,8 @@ namespace Homestead.Passengers
                     Line = Loc.T("#LOC_Homestead_PAX_VIEW_GUEST", k?.displayName ?? g.Name, Trait(k), KSPUtil.PrintDate(g.SinceUT, false)),
                     Health = Health(g, profile, now, day),
                 };
+                string course = Training.TrainingScenario.BusyAt(Body, Biome, g.Name);
+                if (course != null) row.Line += " " + course;
                 var ticket = Tickets.Of(g.Name);
                 if (ticket != null && Tickets.WaitsAt(g.Name, Body, Biome))
                     row.Ticket = Loc.T("#LOC_Homestead_PAX_VIEW_TICKET_GUEST", Node(ticket.FinalBody, ticket.FinalBiome),

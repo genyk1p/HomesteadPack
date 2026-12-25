@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using Homestead.Service.Core;
 using Homestead.Ships;
 using UnityEngine;
@@ -10,7 +9,7 @@ namespace Homestead.Service
 {
     /// <summary>
     /// The materials and kits of the maintenance in flight of a ship in the editor (todo/eng-tz.md Э9е, Э9з): what one session takes —
-    /// every node at the least share, as a ship serviced in time —, the same with its small engines and telescopes worn out, what its tanks and
+    /// every node at the least share, as a ship serviced in time —, the same with its small engines, telescopes and batteries worn out, what its tanks and
     /// inventories hold, and «Fill» of the supply containers set to these materials.
     /// </summary>
     internal static class EditorMaterials
@@ -21,7 +20,7 @@ namespace Homestead.Service
 
         public sealed class Plan
         {
-            /// <summary>A session at the least share; with the engines and telescopes of the place «kit» at full wear.</summary>
+            /// <summary>A session at the least share; with the engines, telescopes and batteries of the place «kit» at full wear.</summary>
             public ServiceNeed Session = new ServiceNeed(), Full = new ServiceNeed();
             public Dictionary<string, double> SessionUnits, FullUnits;
             /// <summary>Litres of the mixed tank that hold a session.</summary>
@@ -55,12 +54,13 @@ namespace Homestead.Service
             {
                 foreach (var n in table.Of(p.partInfo.name))
                 {
-                    if (n.Place == ServicePlace.Shop) plan.Shop++;
-                    else if (n.Place == ServicePlace.Yard) plan.Yard++;
-                    if (n.Place != ServicePlace.Kit) continue;
+                    var place = ServiceData.PlaceOf(p, n);
+                    if (place == ServicePlace.Shop) plan.Shop++;
+                    else if (place == ServicePlace.Yard) plan.Yard++;
+                    if (place != ServicePlace.Kit) continue;
                     plan.Session.Add(ServiceData.Need(p, n, table.LeastShare));
-                    // the nodes with a wear of their own (LiveNode.Wear): an engine, a KSPIE telescope (ДВ10 A)
-                    bool wears = n.Type == ShipCopies.EngineFailuresModule || n.Type == ShipCopies.TelescopeModule;
+                    // the nodes with a wear of their own (LiveNode.Wear): an engine, a KSPIE telescope (ДВ10 A), a battery (БТ15 (6))
+                    bool wears = n.Battery || n.Type == ShipCopies.EngineFailuresModule || n.Type == ShipCopies.TelescopeModule;
                     plan.Full.Add(ServiceData.Need(p, n, wears ? 1 : table.LeastShare));
                     if (!plan.Steps.Contains(n.Step)) plan.Steps.Add(n.Step);
                 }
@@ -94,7 +94,7 @@ namespace Homestead.Service
         /// <summary>The part as a tank of maintenance materials, or null.</summary>
         static Tank TankOf(Part p)
         {
-            string subtype = Subtype(p);
+            string subtype = Ships.B9Switch.Subtype(p, "fuelSwitch");   // the switch of a supply container
             if (subtype == null || subtype != Alloys && !subtype.StartsWith(Prefix, StringComparison.Ordinal)) return null;
             var core = new ServiceTank();
             foreach (string m in ServiceData.Materials)
@@ -109,25 +109,6 @@ namespace Homestead.Service
             if (subtype == MixName) return new Tank { Part = p, Core = core };
             core.Material = core.Capacity.Keys.First();
             return new Tank { Part = p, Core = core };
-        }
-
-        /// <summary>The B9PartSwitch subtype of a supply container (its switch «fuelSwitch»), or null.</summary>
-        static string Subtype(Part p)
-        {
-            foreach (PartModule pm in p.Modules)
-            {
-                if (pm == null || pm.moduleName != "ModuleB9PartSwitch") continue;
-                var t = pm.GetType();
-                var id = AccessTools.Field(t, "moduleID");
-                var name = AccessTools.Property(t, "CurrentSubtypeName");
-                if (id == null || name == null)
-                {
-                    ServiceData.SayOnce("b9", "ModuleB9PartSwitch has no moduleID or CurrentSubtypeName — the tanks of maintenance materials are not found in the editor", true);
-                    return null;
-                }
-                if (id.GetValue(pm) as string == "fuelSwitch") return name.GetValue(pm, null) as string;
-            }
-            return null;
         }
 
         /// <summary>«Залить»: the supply containers of these materials for <paramref name="sessions"/> sessions; what did not fit, in units.</summary>

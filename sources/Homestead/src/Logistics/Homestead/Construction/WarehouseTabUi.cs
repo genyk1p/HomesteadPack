@@ -356,6 +356,8 @@ namespace Homestead.Construction
                     berm.With(L(j.BermWater ? "#LOC_Homestead_Berm_ToRegolith" : "#LOC_Homestead_Berm_ToWater"), () => Said(Jobs.SwitchBerm(id)), Button,
                         tip: L(j.BermWater ? "#LOC_Homestead_Berm_ToRegolithTip" : "#LOC_Homestead_Berm_ToWaterTip"));
                 }
+                if (j.PadPour)
+                    Add(o, key + "/pour", null, Look.Note, 1, stripe).With(L("#LOC_Homestead_Pad_PourButton"), () => Said(Jobs.PourPad(id)), WideButton, j.PourRefusal, L("#LOC_Homestead_Pad_PourTip"));
                 if (j.Carry != Guid.Empty)
                 {
                     var carry = j.Carry;

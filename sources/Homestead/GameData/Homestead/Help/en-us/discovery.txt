@@ -1,0 +1,14 @@
+# Finding planets
+The planets nearby are known from the start. But a far star has some that nobody knows about. You have to find them.
+
+## By telescope
+- Put a telescope into orbit, above the air. It needs power, and reaction wheels or RCS to point well.
+- Press «Start observing» in the menu of the telescope.
+- Wait. A planet rocks its star a little, and the telescope sees it. This takes months and years.
+- The data must be sent home. The planet opens when all of it has come to Kerbin.
+
+## By ship
+A ship near an unknown planet studies it by itself. But first it has to get there.
+
+## Advice
+A telescope works by itself while you do other things. Start it early. It finds a big planet sooner and looks for a small one for a long time.

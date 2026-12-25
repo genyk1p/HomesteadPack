@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -13,7 +14,8 @@ namespace Homestead.UI
     /// A window of the new Homestead interface (todo/homestead-ui-design.md, «Составные части»): Pine, no frame; a Spruce
     /// title bar of 28 with the Homestead house and the name, dragged by it, closed by «×»; a row of tabs (a window of one
     /// page has none); the body scrolls
-    /// past 70 % of the screen. Position and tab are kept in GameData/Homestead/PluginData/Windows.cfg, never in the save.
+    /// past 70 % of the screen (a window with a side column — the help — scrolls the two apart); a «?» beside the «×» opens the help
+    /// page of the window or of its open tab (Help/Core/HelpPlaces, by the window's id and the tab's key). Position and tab are kept in GameData/Homestead/PluginData/Windows.cfg, never in the save.
     /// While the pointer is over it, clicks and the wheel do not reach the scene.
     /// </summary>
     public class HsWindow
@@ -22,12 +24,18 @@ namespace Homestead.UI
         public readonly RectTransform Root;
         /// <summary>The scrolled body: tabs put their content here.</summary>
         public readonly RectTransform Body;
+        /// <summary>The side column, always shown, with its own scroll; null — a window without one.</summary>
+        public readonly RectTransform Side;
         public Action Closed;
 
         readonly RectTransform tabsRow;
+        readonly float tabsWidth;
+        /// <summary>How many tabs <see cref="FlowTabs"/> has placed, and in how many rows.</summary>
+        int tabsFlowed, tabRows = 1;
         readonly bool withTabs;
-        readonly LayoutElement scrollSize;
-        readonly ScrollRect scroll;
+        readonly LayoutElement scrollSize, sideSize;
+        readonly ScrollRect scroll, sideScroll;
+        readonly HsButton help;
         readonly HsRefit refit;
         readonly List<Tab> tabs = new List<Tab>();
         int tab = -1;
@@ -36,6 +44,9 @@ namespace Homestead.UI
         sealed class Tab
         {
             public TextMeshProUGUI Text;
+            /// <summary>The tab's word for its help page (HelpPlaces); null — the window's own page.</summary>
+            public string Key;
+            public Transform Wrap;
             public Image Underline;
         }
 
@@ -48,7 +59,8 @@ namespace Homestead.UI
         }
 
         /// <param name="withTabs">false — a window of one page (the start window): no row of tabs.</param>
-        public HsWindow(string id, string title, Texture icon, float width, bool withTabs = true)
+        /// <param name="side">The width of the side column (<see cref="Side"/>); 0 — none.</param>
+        public HsWindow(string id, string title, Texture icon, float width, bool withTabs = true, float side = 0)
         {
             this.withTabs = withTabs;
             Id = id;
@@ -86,7 +98,10 @@ namespace Homestead.UI
                 HsUi.Layout(raw, HsStyle.IconSize, HsStyle.IconSize);
             }
             titleText = HsUi.Text(bar.transform, title, HsStyle.SizeHeader, HsStyle.Birch, true, TextAlignmentOptions.MidlineLeft, -1, false);
+            help = HsButton.Create(bar.transform, "?", () => Homestead.Help.HelpWindow.Toggle(HelpPages, this), false, HsStyle.CloseSize);
+            help.SetTip(KSP.Localization.Localizer.Format("#LOC_Homestead_Help_Tip"));
             HsCloseButton.Create(bar.transform, Close);
+            ShowHelp();
 
             // Tabs
             if (withTabs)
@@ -96,18 +111,46 @@ namespace Homestead.UI
                 HsUi.Layout(row, -1, HsStyle.TabHeight, 1);
                 tabsRow = (RectTransform)row.transform;
                 HsUi.Box(tabsWrap.transform, "line", HsStyle.Spruce, -1, 1);
+                tabsWidth = width - 2 * HsStyle.Pad;
             }
 
-            // Scrolled body
-            var srt = HsUi.Node(Root, "scroll");
-            scroll = srt.gameObject.AddComponent<ScrollRect>();
+            // Scrolled body, beside it the side column with a scroll of its own
+            Transform parent = Root;
+            if (side > 0)
+            {
+                var row = HsUi.Horizontal(Root, "columns", 0);
+                row.childAlignment = TextAnchor.UpperLeft;
+                HsUi.Layout(row, -1, -1, 1);
+                parent = row.transform;
+                sideScroll = MakeScroll(parent, "side", out sideSize, out var sideBody);
+                sideSize.preferredWidth = sideSize.minWidth = side;
+                sideSize.flexibleWidth = 0;
+                Side = sideBody;
+                var line = HsUi.Box(parent, "line", HsStyle.Spruce, 1);
+                line.GetComponent<LayoutElement>().flexibleHeight = 1;
+                row.childForceExpandHeight = true;
+            }
+            scroll = MakeScroll(parent, "scroll", out scrollSize, out var body);
+            Body = body;
+
+            Root.gameObject.SetLayerRecursive(5, 0);
+            var p = HsPrefs.Get(id);
+            Root.anchoredPosition = p.HasValue ? new Vector2(p.Value.x, p.Value.y) : new Vector2(HsStyle.WindowStartX, HsStyle.WindowStartY);
+            Root.gameObject.SetActive(false);
+        }
+
+        /// <summary>An area as wide as its place, its content scrolled with the wheel or the bar.</summary>
+        static ScrollRect MakeScroll(Transform parent, string name, out LayoutElement size, out RectTransform body)
+        {
+            var srt = HsUi.Node(parent, name);
+            var scroll = srt.gameObject.AddComponent<ScrollRect>();
             scroll.horizontal = false;
             scroll.vertical = true;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = HsStyle.ScrollSpeed;
             scroll.inertia = false;
             scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
-            scrollSize = HsUi.Layout(srt, -1, 100, 1);
+            size = HsUi.Layout(srt, -1, 100, 1);
             var viewport = HsUi.Node(srt, "viewport");
             viewport.anchorMin = Vector2.zero;
             viewport.anchorMax = Vector2.one;
@@ -118,14 +161,14 @@ namespace Homestead.UI
             scroll.viewport = viewport;
             var content = HsUi.Vertical(viewport, "content", 0,
                 new RectOffset(HsStyle.Pad, HsStyle.Pad + (int)HsStyle.ScrollbarWidth, HsStyle.Pad, HsStyle.Pad));
-            Body = (RectTransform)content.transform;
-            Body.anchorMin = new Vector2(0, 1);
-            Body.anchorMax = new Vector2(1, 1);
-            Body.pivot = new Vector2(0, 1);
-            Body.anchoredPosition = Vector2.zero;
-            Body.sizeDelta = Vector2.zero;
+            body = (RectTransform)content.transform;
+            body.anchorMin = new Vector2(0, 1);
+            body.anchorMax = new Vector2(1, 1);
+            body.pivot = new Vector2(0, 1);
+            body.anchoredPosition = Vector2.zero;
+            body.sizeDelta = Vector2.zero;
             content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            scroll.content = Body;
+            scroll.content = body;
 
             var sb = HsUi.Node(srt, "scrollbar");
             sb.anchorMin = new Vector2(1, 0);
@@ -146,17 +189,42 @@ namespace Homestead.UI
             himg.color = HsStyle.Mist;
             sb.gameObject.AddComponent<CanvasRenderer>();
             sb.gameObject.AddComponent<Image>().color = Color.clear;
-            var bar2 = sb.gameObject.AddComponent<Scrollbar>();
-            bar2.direction = Scrollbar.Direction.BottomToTop;
-            bar2.handleRect = handle;
-            bar2.targetGraphic = himg;
-            bar2.transition = Selectable.Transition.None;
-            scroll.verticalScrollbar = bar2;
+            var bar = sb.gameObject.AddComponent<Scrollbar>();
+            bar.direction = Scrollbar.Direction.BottomToTop;
+            bar.handleRect = handle;
+            bar.targetGraphic = himg;
+            bar.transition = Selectable.Transition.None;
+            scroll.verticalScrollbar = bar;
+            return scroll;
+        }
 
-            Root.gameObject.SetLayerRecursive(5, 0);
-            var p = HsPrefs.Get(id);
-            Root.anchoredPosition = p.HasValue ? new Vector2(p.Value.x, p.Value.y) : new Vector2(HsStyle.WindowStartX, HsStyle.WindowStartY);
-            Root.gameObject.SetActive(false);
+        /// <summary>The help pages of what the window shows now, the first there is counts (HelpPlaces); null — it has none.</summary>
+        string[] HelpPages => Homestead.Help.Core.HelpPlaces.Of(Id, tab >= 0 && tab < tabs.Count ? tabs[tab].Key : null);
+
+        void ShowHelp() => HsUi.Show(help, HelpPages != null);
+
+        /// <summary>The body at a place: 1 — its top (another page of the same window), 0 — its end.</summary>
+        public void ScrollTo(float at) => scroll.verticalNormalizedPosition = at;
+
+        /// <summary>Test (MCP): the «?» of the window pressed — the page the help shows then; «no ?» — the window or its open tab has none.</summary>
+        public string McpHelp()
+        {
+            if (!help.gameObject.activeInHierarchy) return "no ?";
+            Homestead.Help.HelpWindow.Toggle(HelpPages, this);
+            return Homestead.Help.HelpWindow.McpState().Split('\n')[0];
+        }
+
+        /// <summary>The side column scrolled just so far that <paramref name="item"/> of it is seen whole.</summary>
+        public void ShowInSide(RectTransform item)
+        {
+            if (sideScroll == null || item == null) return;
+            float room = Side.rect.height - sideScroll.viewport.rect.height;
+            if (room <= 0) return;
+            var at = Side.InverseTransformPoint(item.TransformPoint(item.rect.center));
+            float top = -at.y - item.rect.height / 2, y = Side.anchoredPosition.y;
+            if (top < y) y = top - HsStyle.Pad;
+            else if (top + item.rect.height > y + sideScroll.viewport.rect.height) y = top + item.rect.height + HsStyle.Pad - sideScroll.viewport.rect.height;
+            Side.anchoredPosition = new Vector2(Side.anchoredPosition.x, Mathf.Clamp(y, 0, room));
         }
 
         public bool Visible
@@ -168,6 +236,7 @@ namespace Homestead.UI
                 Root.gameObject.SetActive(value);
                 if (value)
                 {
+                    Raise();
                     Clamp();
                     FitHeight();
                 }
@@ -178,6 +247,9 @@ namespace Homestead.UI
                 }
             }
         }
+
+        /// <summary>Over the other windows of the mod: just opened, or asked for again while another lies over it (they are drawn in the order they were made).</summary>
+        public void Raise() => Root.SetAsLastSibling();
 
         public void Close()
         {
@@ -193,7 +265,8 @@ namespace Homestead.UI
             UnityEngine.Object.Destroy(Root.gameObject);
         }
 
-        public int AddTab(string label)
+        /// <param name="key">The tab's word in the table of the help pages (HelpPlaces); null — the window's own page.</param>
+        public int AddTab(string label, string key = null)
         {
             if (tabsRow == null) throw new InvalidOperationException($"window «{Id}» was made without tabs");
             int index = tabs.Count;
@@ -202,13 +275,44 @@ namespace Homestead.UI
             wrap.gameObject.AddComponent<Image>().color = Color.clear;
             var t = new Tab
             {
+                Key = key,
                 Text = HsUi.Text(wrap.transform, label, HsStyle.SizeTable, HsStyle.Lichen, false, TextAlignmentOptions.Midline, -1, false),
             };
             HsUi.Layout(t.Text, -1, HsStyle.TabHeight - HsStyle.TabUnderline, -1);
+            t.Wrap = wrap.transform;
             t.Underline = HsUi.Box(wrap.transform, "underline", HsStyle.Wheat, -1, HsStyle.TabUnderline);
             wrap.gameObject.AddComponent<HsClick>().Click = () => SelectTab(index);
             tabs.Add(t);
             return index;
+        }
+
+        /// <summary>Tabs whose names do not fit whole in one row go into two or more, as even as they come: the colonies window in flight has twelve, and squeezed names could not be read. Done
+        /// once the window is shown: a text not shown yet does not know its width.</summary>
+        void FlowTabs()
+        {
+            if (!withTabs || tabsFlowed == tabs.Count) return;
+            tabsFlowed = tabs.Count;
+            var need = tabs.Select(t => LayoutUtility.GetPreferredWidth(t.Text.rectTransform) + 1 + HsStyle.Pad).ToList();
+            float all = need.Sum();
+            tabRows = Mathf.Max(1, Mathf.CeilToInt((all - HsStyle.Pad) / tabsWidth));
+            if (tabRows == 1) return;
+            var row = tabsRow;
+            float used = 0;
+            int n = 1;
+            for (int i = 0; i < tabs.Count; i++)
+            {
+                // the next row begins where this one has its share of the names
+                if (n < tabRows && used + need[i] / 2 > all * n / tabRows)
+                {
+                    var next = HsUi.Horizontal(tabsRow.parent, "row", HsStyle.Pad);
+                    HsUi.Layout(next, -1, HsStyle.TabHeight, 1);
+                    next.transform.SetSiblingIndex(row.GetSiblingIndex() + 1);   // above the line
+                    row = (RectTransform)next.transform;
+                    n++;
+                }
+                used += need[i];
+                if (n > 1) tabs[i].Wrap.SetParent(row, false);
+            }
         }
 
         public int CurrentTab => tab;
@@ -222,6 +326,7 @@ namespace Homestead.UI
                 HsUi.Set(tabs[i].Text, tabs[i].Text.text, i == tab ? HsStyle.Birch : HsStyle.Lichen);
                 tabs[i].Underline.color = i == tab ? HsStyle.Wheat : Color.clear;
             }
+            ShowHelp();
             TabChanged?.Invoke(tab);
             scroll.verticalNormalizedPosition = 1;
             FitHeight();
@@ -242,16 +347,22 @@ namespace Homestead.UI
         internal void FitNow()
         {
             if (Root == null || !Root.gameObject.activeInHierarchy) return;
+            FlowTabs();
             LayoutRebuilder.ForceRebuildLayoutImmediate(Body);
             float want = LayoutUtility.GetPreferredHeight(Body);
+            if (Side != null)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(Side);
+                want = Mathf.Max(want, LayoutUtility.GetPreferredHeight(Side));
+            }
             float scale = HsCanvas.Get()?.Scale ?? 1;
-            float other = HsStyle.TitleHeight + (withTabs ? HsStyle.TabHeight + HsStyle.Step + 1 : 0);
+            float other = HsStyle.TitleHeight + (withTabs ? HsStyle.TabHeight * tabRows + HsStyle.Step + 1 : 0);
             float max = Mathf.Max(HsStyle.MinBodyHeight, Screen.height / Mathf.Max(0.1f, scale) * HsStyle.MaxHeightShare - other);
             float h = Mathf.Min(want, max);
             if (Mathf.Abs(scrollSize.preferredHeight - h) > 0.5f)
             {
-                scrollSize.preferredHeight = h;
-                scrollSize.minHeight = h;
+                scrollSize.preferredHeight = scrollSize.minHeight = h;
+                if (sideSize != null) sideSize.preferredHeight = sideSize.minHeight = h;
             }
         }
 
@@ -350,33 +461,34 @@ namespace Homestead.UI
             return b;
         }
 
-        /// <summary>A white cross on a clear square, its edges smoothed; tinted by the image showing it.</summary>
-        public static Texture2D Cross
+        /// <summary>A white cross; where its strokes' centre lines end: 5 of 32 texels from the edge (the clear edge is ~2.8).</summary>
+        public static Texture2D Cross => cross != null ? cross : cross = Stroke("HomesteadCloseCross", 5, 5, 27, 27, 5, 27, 27, 5);
+
+        /// <summary>A white drawing of straight strokes on a clear square of 32 texels, its edges smoothed; tinted by the image showing it.</summary>
+        /// <param name="segments">x, y from the lower left corner to x, y — four numbers a stroke.</param>
+        public static Texture2D Stroke(string name, params float[] segments)
         {
-            get
+            const int n = 32;
+            const float half = 1.7f;   // half the stroke, texels
+            var made = new Texture2D(n, n, TextureFormat.RGBA32, true)
             {
-                if (cross != null) return cross;
-                const int n = 32;
-                const float half = 1.7f, margin = 5f;   // half the stroke; where its centre line ends (the clear edge is ~2.8), texels
-                cross = new Texture2D(n, n, TextureFormat.RGBA32, true)
+                name = name,
+                filterMode = FilterMode.Trilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.DontUnloadUnusedAsset,
+            };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
                 {
-                    name = "HomesteadCloseCross",
-                    filterMode = FilterMode.Trilinear,
-                    wrapMode = TextureWrapMode.Clamp,
-                    hideFlags = HideFlags.DontUnloadUnusedAsset,
-                };
-                var px = new Color32[n * n];
-                for (int y = 0; y < n; y++)
-                    for (int x = 0; x < n; x++)
-                    {
-                        float d = Mathf.Min(Segment(x + 0.5f, y + 0.5f, margin, margin, n - margin, n - margin),
-                            Segment(x + 0.5f, y + 0.5f, margin, n - margin, n - margin, margin));
-                        px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(half + 0.5f - d) * 255));
-                    }
-                cross.SetPixels32(px);
-                cross.Apply(true, true);
-                return cross;
-            }
+                    float d = float.MaxValue;
+                    for (int i = 0; i + 3 < segments.Length; i += 4)
+                        d = Mathf.Min(d, Segment(x + 0.5f, y + 0.5f, segments[i], segments[i + 1], segments[i + 2], segments[i + 3]));
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(half + 0.5f - d) * 255));
+                }
+            made.SetPixels32(px);
+            made.Apply(true, true);
+            return made;
         }
 
         /// <summary>Distance from a point to a segment.</summary>
@@ -484,16 +596,25 @@ namespace Homestead.UI
             return null;
         }
 
+        /// <summary>A text a window keeps beside its place (the help — its last page); null — none.</summary>
+        public static string GetText(string id, string key) =>
+            Root.GetNodes("WINDOW").FirstOrDefault(n => n.GetValue("id") == id)?.GetValue(key);
+
+        /// <summary>Kept in memory; written to the file with the window's place (<see cref="Set"/>, as the window closes).</summary>
+        public static void SetText(string id, string key, string value) => Node(id).SetValue(key, value, true);
+
+        static ConfigNode Node(string id)
+        {
+            var node = Root.GetNodes("WINDOW").LastOrDefault(n => n.GetValue("id") == id);
+            if (node != null) return node;
+            node = Root.AddNode("WINDOW");
+            node.AddValue("id", id);
+            return node;
+        }
+
         public static void Set(string id, float x, float y, int tab)
         {
-            ConfigNode node = null;
-            foreach (var n in Root.GetNodes("WINDOW"))
-                if (n.GetValue("id") == id) node = n;
-            if (node == null)
-            {
-                node = Root.AddNode("WINDOW");
-                node.AddValue("id", id);
-            }
+            var node = Node(id);
             node.SetValue("x", x.ToString("0", CultureInfo.InvariantCulture), true);
             node.SetValue("y", y.ToString("0", CultureInfo.InvariantCulture), true);
             node.SetValue("tab", tab, true);

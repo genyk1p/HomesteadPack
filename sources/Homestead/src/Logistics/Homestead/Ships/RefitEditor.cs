@@ -258,7 +258,14 @@ namespace Homestead.Ships
         static string F(double v) => FinTab.F(v);
         static string N(double v, int d) => FinTab.N(v, d);
 
-        static string Title(AvailablePart info, string type) => info?.title ?? type;
+        /// <summary>The part's title; a battery with a choice of cells — with the cells: another fill is another part (РЕД3, БТ-К1), and
+        /// «scrapped» and «new» would read the same.</summary>
+        static string Title(AvailablePart info, string type)
+        {
+            if (info == null) return type;
+            string fill = CopyType.Fill(type);
+            return fill == null ? info.title : info.title + " (" + B9Switch.Title(info, B9Switch.BatteryFill, fill) + ")";
+        }
 
         static string Names(IEnumerable<(string title, double wear, bool critical)> copies)
         {
@@ -336,7 +343,7 @@ namespace Homestead.Ships
                 return;
             }
             var old = RefitSession.Old;
-            AvailablePart Info(string type) => PartLoader.getPartInfoByName(type.Split('@')[0]);
+            AvailablePart Info(string type) => PartLoader.getPartInfoByName(CopyType.Name(type));
             var lines = new List<string>();
             var kept = new List<(string, double, bool)>();
             var variants = new List<(string, double, bool)>();

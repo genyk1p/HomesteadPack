@@ -18,7 +18,7 @@ namespace Homestead.Colonies
         public const string KerbalismNode = "KERBALISM";
 
         public string Name;
-        /// <summary>Stock trait (Pilot, Engineer, Scientist, Tourist…) and stars at the settling: the crew points the node got
+        /// <summary>Stock trait (Pilot, Engineer, Scientist, Tourist…) and stars — at the settling, then with those of the base's courses (Training.TrainingScenario): the crew points the node has of him
         /// (<see cref="Points"/>).</summary>
         public string Trait;
         public int Level;
@@ -34,7 +34,7 @@ namespace Homestead.Colonies
         /// <summary>РД23, ФН55: the mark that Aevumin has made the term ten times longer already (CrewRecord.LengthenedAt); NaN —
         /// not yet: the unsettling does it once.</summary>
         public double LengthenedAt = double.NaN;
-        /// <summary>The stock roster node of the kerbal (ProtoCrewMember.Save, node KERBAL) just before the settling: career and
+        /// <summary>The stock roster node of the kerbal (ProtoCrewMember.Save, node KERBAL) just before the settling, made anew at each star of a course: career and
         /// flight log, experience, inventory — ФН50 «настоящий кербал хранится как есть». Null if the game could not save it
         /// (error in KSP.log).</summary>
         public ConfigNode Kerbal;

@@ -408,6 +408,11 @@ namespace Homestead.Trials
                    && sit != Vessel.Situations.FLYING;
         }
 
+        /// <summary>СГ18: whether what a vessel makes counts for this group — a trial of the air (place «atmosphere») takes only what was made in the
+        /// air of the body or on its surface: a dish on the orbit collects the same gases, and one orbit would open every plant of the ground.</summary>
+        internal static bool CountsHere(Vessel v, TrialGroup g) =>
+            CountsHere(v) && (g.Place != "atmosphere" || v.LandedOrSplashed || v.altitude < v.mainBody.atmosphereDepth);
+
         static readonly Dictionary<string, double> waitingKg = new Dictionary<string, double>(StringComparer.Ordinal);
         static readonly Dictionary<string, string> waitingVessel = new Dictionary<string, string>(StringComparer.Ordinal);
         static readonly List<(string id, string title, double science)> waitingScience = new List<(string, string, double)>();
@@ -536,7 +541,7 @@ namespace Homestead.Trials
             try
             {
                 var recipes = string.Join(", ", g.Recipes.Select(k =>
-                    Localizer.TryGetStringByTag("#LOC_Homestead_RECIPE_" + k, out var n) ? n : k).ToArray());
+                    Localizer.TryGetStringByTag("#LOC_Homestead_RECIPE_" + k, out var n) ? n : k).Distinct().ToArray());   // a scoop's recipes, one a body, are called the same
                 Autopause.Autopauses.Event(Autopause.Core.AutopauseKind.TrialPassed, Localizer.Format("#LOC_Homestead_TRIAL_PASSED_MESSAGE",
                     title, recipes, UI.Core.NumberFormat.Number(g.Science, 0, Localizer.CurrentLanguage != null && Localizer.CurrentLanguage.StartsWith("ru"))));
             }
@@ -740,6 +745,9 @@ namespace Homestead.Trials
             return p;
         }
 
+        /// <summary>СГ18: the keeping of a low orbit while a dish collects gas (KSPIE's ScoopOrbitKeeping): twelve gases, one trial.</summary>
+        internal const string ScoopProcess = "OrbitScoop";
+
         /// <summary>Т9: how the game names a process to the player — a Kerbalism process by its title in Kerbalism's profile, a
         /// stock converter by its ConverterName, a KSPIE activity by its name in KSPIE's refinery window (Trials.cfg kspieTitle).
         /// Null — no name of its own (Kerbalism's greenhouses, a KSPIE factory: the part is the process).</summary>
@@ -755,7 +763,7 @@ namespace Homestead.Trials
                     var titles = KerbalismProcesses();
                     return titles != null && titles.TryGetValue(p.Name, out var title) && !string.IsNullOrEmpty(title) ? title : p.Name;
                 case "kspie":
-                    return g != null && g.KspieTitles.TryGetValue(p.Name, out var shown) ? shown : null;
+                    return g != null && g.KspieTitles.TryGetValue(p.Name, out var shown) ? shown.StartsWith("#", StringComparison.Ordinal) ? Localizer.Format(shown) : shown : null;
                 default:
                     return p.Name;
             }

@@ -45,6 +45,8 @@ namespace Homestead.Yard
         readonly Dictionary<string, Dictionary<string, HsField>> queueFields = new Dictionary<string, Dictionary<string, HsField>>(),
             pourFields = new Dictionary<string, Dictionary<string, HsField>>(), flowFields = new Dictionary<string, Dictionary<string, HsField>>();
         readonly Dictionary<string, TextMeshProUGUI> terms = new Dictionary<string, TextMeshProUGUI>();
+        /// <summary>The tanks of the roster's ships, by order id.</summary>
+        readonly Dictionary<string, FuelTable> tables = new Dictionary<string, FuelTable>();
         /// <summary>What the window last wrote into each flow field (the reserve it shows).</summary>
         readonly Dictionary<HsField, string> shown = new Dictionary<HsField, string>();
 
@@ -231,6 +233,7 @@ namespace Homestead.Yard
             pourFields.Clear();
             flowFields.Clear();
             terms.Clear();
+            tables.Clear();
             shown.Clear();
             try
             {
@@ -485,7 +488,7 @@ namespace Homestead.Yard
         internal static bool Grams(double stepKg) => stepKg > 0 && stepKg < 1;
 
         /// <summary>The field's units in a kilogram.</summary>
-        static double PerKg(bool grams) => grams ? 1000 : 1;
+        internal static double PerKg(bool grams) => grams ? 1000 : 1;
 
         /// <summary>Steps a day for the number typed (the row's unit a day): the nearest whole step, at least one (0 — none). The field
         /// shows the steps as a whole number: rounding up would turn the 18,9 kg of 5 steps shown as «19» into 6.</summary>
@@ -807,23 +810,13 @@ namespace Homestead.Yard
             }
             HsUi.Gap(box.transform, HsStyle.Step);
 
-            var pour = new Dictionary<string, HsField>(StringComparer.Ordinal);
-            var flows = new Dictionary<string, HsField>(StringComparer.Ordinal);
-            pourFields[id] = pour;
-            flowFields[id] = flows;
+            var table = new FuelTable(() => YardScenario.Instance?.Find(id), (resource, units, steps) => YardOrders.Refuel(id, resource, units, steps),
+                resource => YardOrders.StopRefuel(id, resource), (IDictionary<string, double> q, out string why) => YardOrders.RefuelAuto(id, q, out why), shown);
+            tables[id] = table;
+            pourFields[id] = table.Pour;
+            flowFields[id] = table.Flows;
             if (o.Tanks.Count > 0)
-            {
-                var head = new HsRow(box.transform, false).FlushRight();
-                head.Label(L("ColTank"), TankNameWidth, HsStyle.SizeLabel, HsStyle.Lichen);
-                head.Number(TankNumberWidth, HsStyle.SizeLabel, HsStyle.Lichen).text = L("ColNow");
-                head.Number(TankNumberWidth, HsStyle.SizeLabel, HsStyle.Lichen).text = L("ColCap");
-                HsHint.On(head.Label(L("ColPour"), FieldWidth + HsStyle.ColGap + UnitWidth, HsStyle.SizeLabel, HsStyle.Lichen), "Yard_Pour");
-                head.Label(L("ColFlow"), FieldWidth + HsStyle.ColGap + UnitWidth, HsStyle.SizeLabel, HsStyle.Lichen);
-                head.Number(TermWidth, HsStyle.SizeLabel, HsStyle.Lichen).text = L("ColTerm");
-                int row = 0;
-                foreach (var t in o.Tanks.Values.ToList())
-                    TankRow(box.transform, id, t, row++ % 2 == 1, pour, flows);
-            }
+                table.Build(box.transform, o.Tanks.Values, refreshers);
             else
                 HsUi.Text(box.transform, L("NoTanks"), HsStyle.SizeTable, HsStyle.Lichen);
 
@@ -835,9 +828,17 @@ namespace Homestead.Yard
 
             HsUi.Gap(box.transform, HsStyle.Step);
             var buttons = new HsRow(box.transform, false, HsStyle.FieldHeight + HsStyle.Step / 2);
-            HsButton.Create(buttons.T, L("Auto"), () => RefuelAutoFields(id, pour, flows), false, ButtonWidth).SetTip(L("AutoTip"));
-            HsButton.Create(buttons.T, L("Refuel"), () => Refuel(id, pour, flows), true, ButtonWidth);
-            var stop = HsButton.Create(buttons.T, L("StopRefuel"), () => StopAll(id), false, ButtonWidth);
+            HsButton.Create(buttons.T, L("Auto"), table.Auto, false, ButtonWidth).SetTip(L("AutoTip"));
+            HsButton.Create(buttons.T, L("Refuel"), () =>
+            {
+                table.Refuel();
+                Refresh();
+            }, true, ButtonWidth);
+            var stop = HsButton.Create(buttons.T, L("StopRefuel"), () =>
+            {
+                table.StopAll();
+                Refresh();
+            }, false, ButtonWidth);
             HsButton crewButton = null;
             crewButton = HsButton.Create(buttons.T, L("Crew"), () => PickCrew(id, crewButton), false, ButtonWidth);
             HsUi.Gap(box.transform, HsStyle.Step / 2);
@@ -861,178 +862,6 @@ namespace Homestead.Yard
                 stop.SetEnabled(now.Tanks.Values.Any(t => t.Refuelling), L("StopNone"));
                 crewButton.SetEnabled(seats > 0, L("CrewNoSeats"));
             });
-        }
-
-        const float TankNameWidth = 130, TankNumberWidth = 80;
-
-        /// <summary>The pour field of a tank counts grams when all its tanks hold under 10 kg (the cabin's nitrogen: 1,243 kg), else kg.</summary>
-        static bool PourGrams(YardTank t) => t.Capacity * t.DensityT < 0.01;
-
-        /// <summary>The number typed in a tank's pour field → units of its resource (its density).</summary>
-        static double Units(long typed, YardTank t) => t.DensityT > 0 ? typed / PerKg(PourGrams(t)) / 1000d / t.DensityT : 0;
-
-        void TankRow(Transform box, string id, YardTank tank, bool stripe, Dictionary<string, HsField> pour, Dictionary<string, HsField> flows)
-        {
-            string resource = tank.Resource;
-            double stepKg = StepKg(tank.Stream);
-            var r = new HsRow(box, stripe, HsStyle.FieldHeight + HsStyle.Step / 2).FlushRight();
-            r.Label(YardOrders.ResTitle(resource), TankNameWidth);
-            var now = r.Number(TankNumberWidth);
-            var cap = r.Number(TankNumberWidth);
-            var q = HsField.Create(r.T, FieldWidth);
-            r.Label(Unit(PourGrams(tank)), UnitWidth, HsStyle.SizeLabel, HsStyle.Lichen);
-            var f = HsField.Create(r.T, FieldWidth);
-            r.Label(Unit(Grams(stepKg)), UnitWidth, HsStyle.SizeLabel, HsStyle.Lichen);
-            var term = r.Number(TermWidth);
-            pour[resource] = q;
-            flows[resource] = f;
-            terms[id + "|" + resource] = term;
-            // the field shows the reserve from the start: a number the player typed and the rebuild put back stays
-            int writtenFlow = tank.Stock.Flow;
-            f.Text = tank.Stock.Flow > 0 ? KgText(tank.Stock.Flow, stepKg) : "";
-            shown[f] = f.Text;
-            refreshers.Add(() =>
-            {
-                var o = YardScenario.Instance?.Find(id);
-                if (o == null || !o.Tanks.TryGetValue(resource, out var t)) return;
-                HsUi.Set(now, YardOrders.TankAmount(t, t.Filled));
-                HsUi.Set(cap, YardOrders.TankAmount(t, t.Capacity));
-                if (!f.Focused && (!Typed(f) || t.Stock.Flow != writtenFlow))
-                {
-                    f.Text = t.Stock.Flow > 0 ? KgText(t.Stock.Flow, stepKg) : "";
-                    shown[f] = f.Text;
-                    writtenFlow = t.Stock.Flow;
-                }
-                if (t.Room <= RosterRules.Eps && !t.Refuelling)
-                {
-                    HsUi.Set(term, L("Full"), HsStyle.Lichen);
-                    return;
-                }
-                // the term of what «Заправить» would do: the amount typed in «долить» (empty: a refuelling going on keeps its
-                // target, else up to full), at the flow typed (untouched: the reserve)
-                long typedPour = Kg(q);
-                double left = typedPour > 0 ? Math.Min(Units(typedPour, t), t.Room) : t.Refuelling ? t.Stock.Left : t.Room;
-                int steps = !Typed(f) ? t.Stock.Flow : Steps(Kg(f), stepKg);
-                double days = steps > 0 && t.Stock.PerStep > 0 ? left / (steps * t.Stock.PerStep) : double.PositiveInfinity;
-                if (double.IsInfinity(days))
-                    HsUi.Set(term, t.Refuelling ? L("NoFlow") : "", t.Refuelling ? HsStyle.Ember : HsStyle.Lichen);
-                else
-                    HsUi.Set(term, Jobs.Days(days), t.Refuelling ? HsStyle.Birch : HsStyle.Lichen);
-            });
-        }
-
-        void RefuelAutoFields(string id, Dictionary<string, HsField> pour, Dictionary<string, HsField> flows)
-        {
-            var o = YardScenario.Instance?.Find(id);
-            if (o == null)
-            {
-                Say(Localizer.Format("#LOC_Homestead_Yard_NoOrder"));
-                return;
-            }
-            var asked = new Dictionary<string, double>(StringComparer.Ordinal);
-            foreach (var kv in pour)
-                if (o.Tanks.TryGetValue(kv.Key, out var t))
-                {
-                    long kg = Kg(kv.Value);
-                    asked[kv.Key] = kg > 0 ? Units(kg, t) : t.Refuelling ? t.Stock.Left : t.Room;
-                }
-            var a = YardOrders.RefuelAuto(id, asked, out string why);
-            if (a == null)
-            {
-                Say(why);
-                return;
-            }
-            foreach (var kv in a.FlowSteps)
-                if (flows.TryGetValue(kv.Key, out var f) && o.Tanks.TryGetValue(kv.Key, out var t) && kv.Value > 0)
-                    f.Text = KgText(kv.Value, StepKg(t.Stream));
-            // a tank with no stream at the node does not set the term (YardOrders.RefuelAuto): it is only named
-            var said = new List<string>();
-            if (a.Bottleneck != null) said.Add(L("AutoDoneRefuel", YardOrders.ResTitle(a.Bottleneck), Jobs.Days(a.Days)));
-            if (a.NoFlow != null) said.Add(L("AutoNoStream", YardOrders.ResTitle(a.NoFlow)));
-            Say(said.Count > 0 ? string.Join("\n", said.ToArray()) : L("AutoNothing"));
-        }
-
-        /// <summary>
-        /// «Заправить»: each tank whose fields the player changed — the flow typed (untouched: its reserve; 0: the refuelling of that
-        /// tank stops), what its pour field asks (empty: a refuelling going on keeps its target, else up to full). A tank he did not
-        /// touch is left as it is; one skipped is named with why; a flow cut to what is free is said, and its field shows it.
-        /// </summary>
-        void Refuel(string id, Dictionary<string, HsField> pour, Dictionary<string, HsField> flows)
-        {
-            var o = YardScenario.Instance?.Find(id);
-            if (o == null)
-            {
-                Say(Localizer.Format("#LOC_Homestead_Yard_NoOrder"));
-                return;
-            }
-            var said = new List<string>();
-            int started = 0;
-            foreach (var kv in flows)
-            {
-                if (!o.Tanks.TryGetValue(kv.Key, out var t)) continue;
-                var f = kv.Value;
-                string title = YardOrders.ResTitle(kv.Key);
-                double stepKg = StepKg(t.Stream);
-                pour.TryGetValue(kv.Key, out var q);
-                long kgPour = q != null ? Kg(q) : -1;
-                bool flowTyped = Typed(f);
-                if (!flowTyped && kgPour <= 0) continue;
-                long typedFlow = flowTyped ? Kg(f) : -1;
-                if (flowTyped && typedFlow == 0 && t.Refuelling)
-                {
-                    // a flow of 0: this tank's refuelling stops, what was filled stays
-                    string stopped = YardOrders.StopRefuel(id, kv.Key);
-                    said.Add(stopped ?? L("RefuelStoppedOne", title));
-                    continue;
-                }
-                int steps = flowTyped ? Steps(typedFlow, stepKg) : t.Stock.Flow;
-                if (steps <= 0)
-                {
-                    said.Add(L("RefuelNeedFlow", title));
-                    continue;
-                }
-                // a refuelling going on keeps its target when nothing is poured more (NaN: YardOrders.Refuel keeps it)
-                double units = kgPour > 0 ? Units(kgPour, t) : t.Refuelling ? double.NaN : t.Room;
-                if (!double.IsNaN(units) && !(units > RosterRules.Eps))
-                {
-                    said.Add(Localizer.Format("#LOC_Homestead_Yard_TankFull", title));
-                    continue;
-                }
-                string why = YardOrders.Refuel(id, kv.Key, units, steps);
-                if (why != null)
-                {
-                    said.Add(why);
-                    continue;
-                }
-                started++;
-                if (q != null) q.Text = "";
-                if (t.Stock.Flow < steps)
-                    said.Add(L("FlowCut", title, KgText(t.Stock.Flow, stepKg) + " " + Unit(Grams(stepKg))));
-                // the field shows what stood
-                f.Text = KgText(t.Stock.Flow, stepKg);
-                shown[f] = f.Text;
-            }
-            if (started > 0) said.Insert(0, L("RefuelStarted", o.Name));
-            Say(said.Count > 0 ? string.Join("\n", said.ToArray()) : L("RefuelNothing"));
-            Refresh();
-        }
-
-        void StopAll(string id)
-        {
-            var o = YardScenario.Instance?.Find(id);
-            if (o == null)
-            {
-                Say(Localizer.Format("#LOC_Homestead_Yard_NoOrder"));
-                return;
-            }
-            var refused = new List<string>();
-            foreach (var t in o.Tanks.Values.Where(t => t.Refuelling).ToList())
-            {
-                string why = YardOrders.StopRefuel(id, t.Resource);
-                if (why != null) refused.Add(why);
-            }
-            Say(refused.Count > 0 ? string.Join("\n", refused.ToArray()) : L("Stopped", o.Name));
-            Refresh();
         }
 
         // ------------------------------------------------------------------ MCP (reflect_invoke static:Homestead.Yard.YardWindow)
@@ -1069,11 +898,12 @@ namespace Homestead.Yard
                 case "down": w.Move(id, false); break;
                 case "refuelauto":
                 case "refuel":
-                    if (!w.pourFields.TryGetValue(id, out var pf) || !w.flowFields.TryGetValue(id, out var ff)) return "no ship in the roster " + id;
-                    if (what == "refuel") w.Refuel(id, pf, ff);
-                    else w.RefuelAutoFields(id, pf, ff);
+                case "stop":
+                    if (!w.tables.TryGetValue(id, out var table)) return "no ship in the roster " + id;
+                    if (what == "refuel") table.Refuel();
+                    else if (what == "stop") table.StopAll();
+                    else table.Auto();
                     break;
-                case "stop": w.StopAll(id); break;
                 case "cancel": w.AskCancel(id); break;
                 case "scrap": w.AskScrap(id); break;
                 case "launch": w.AskLaunch(id); break;
@@ -1089,7 +919,7 @@ namespace Homestead.Yard
                 if (group.Item2.TryGetValue(id ?? "", out var fs))
                     foreach (var kv in fs)
                         sb.Append($"\n{group.Item1}:{kv.Key} = «{kv.Value.Text}»" +
-                                  (group.Item1 != "pour" && w.terms.TryGetValue(id + "|" + kv.Key, out var t) ? $", term «{t.text}»" : ""));
+                                  (group.Item1 != "pour" && (w.terms.TryGetValue(id + "|" + kv.Key, out var t) || w.tables.TryGetValue(id, out var ft) && ft.Terms.TryGetValue(kv.Key, out t)) ? $", term «{t.text}»" : ""));
             return sb.ToString();
         }
 

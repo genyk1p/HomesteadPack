@@ -19,6 +19,8 @@ namespace Homestead
     [KSPModule("Surveyor")]
     public class Homestead_SurveyModule : Homestead_DepotModule
     {
+        protected override bool Founds => false;
+
         private static string SURVEY_GUI_NAME = "#LOC_Homestead_SURVEY_GUI_NAME"; // "Survey biome.";
 
         /// <summary>п. 1: game hours a survey takes (the part's config; TweakScale does not know this field).</summary>

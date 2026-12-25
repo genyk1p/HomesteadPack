@@ -271,6 +271,7 @@ namespace Homestead.Finance
             LoadQueues(node);
             LoadRecords(node);
             LoadColonies(node);
+            LoadContractMonth(node);
             LoadWages(node);
             LoadAevumin(node);
         }
@@ -308,6 +309,7 @@ namespace Homestead.Finance
             SaveQueues(node);
             SaveRecords(node);
             SaveColonies(node);
+            SaveContractMonth(node);
             SaveWages(node);
             SaveAevumin(node);
             SaveShips(node);
@@ -345,6 +347,7 @@ namespace Homestead.Finance
                 wasOn = on;
                 KerbalismPenalties.Apply(on);   // Ф30 А: a loss costs only ФН23 while the module is on
             }
+            WatchContracts(now);   // the module or their own switch: what has run belongs to the switch as it was
             if (!on)
             {
                 // Off: no payday, and none piles up. The clock moves on without paying; the departments stand. The running colony
@@ -415,6 +418,7 @@ namespace Homestead.Finance
                 {
                     Grow(when);
                     BookWolf(when);   // В1: the running lines up to this payday, each month its own (a catch-up too)
+                    BookContracts(when);   // ЗК3: and what Kerbin's contracts have earned (never throws)
                     LookAtBookings(when);
                     RunPayday(when);
                 }
@@ -548,6 +552,7 @@ namespace Homestead.Finance
                 Funds = funds, WolfDebt = WolfDebt, Reputation = rep,
                 Upkeep = upkeep, Wages = wages, Evumin = evumin, Bonuses = bonuses, LaunchFees = LaunchFeesMonth,
                 WolfLines = WolfMonthTotal,   // Ф-10, ФН19: after everything, below zero too
+                Contracts = ContractMonthTotal,   // ЗК3: they pay the lines first, the rest is income of the day
             };
             foreach (var d in Depts) input.Sums[(int)d.Kind] = d.Sum;
             // СЕР28: the lack of money cuts the ship sum only to the routes' reserve floor — by the reserve after BookWolf
@@ -577,6 +582,7 @@ namespace Homestead.Finance
                 AddJournal(l);
             }
             Line("income", r.Income, rep.ToString("F1", CultureInfo.InvariantCulture));
+            foreach (var c in ContractMonth.OrderBy(kv => kv.Key)) Line("contract", c.Value, c.Key);
             foreach (var b in byBuilding) Line("upkeep", -b.Value, b.Key);
             Line("wages", -wages);
             Line("evumin", -evumin);
@@ -628,10 +634,11 @@ namespace Homestead.Finance
             Bookings.NewMonth();
             ScienceMonth = 0;
             WolfMonth.Clear();
+            ContractMonth.Clear();
             Reports.Add(report);
             Diagnostics.CareerEvents.Fire("payday", () => Diagnostics.CareerEvents.F(
                 "number", r.Number, "base", r.Base,   // money-Cr2-10: the change of the base seen in the log itself
-                "funds_before", report.FundsBefore, "funds_after", report.FundsAfter, "income", r.Income,
+                "funds_before", report.FundsBefore, "funds_after", report.FundsAfter, "income", r.Income, "contracts", input.Contracts,
                 "rep_before", report.RepBefore, "rep_after", report.RepAfter,
                 "wolf_debt_before", report.WolfDebtBefore, "wolf_debt_after", report.WolfDebtAfter,
                 "expenses", r.Expenses, "sums", r.SumsTotal, "cuts", r.CutsTotal, "severance", r.Severance,
@@ -657,7 +664,7 @@ namespace Homestead.Finance
         {
             var sb = new StringBuilder();
             sb.Append($"[Homestead] payday UT {report.Time:F0}: funds {report.FundsBefore:F0} -> {report.FundsAfter:F0}, ");
-            sb.Append($"income {r.Income:F0}, step 2 {r.Expenses:F0}, sums {r.SumsTotal:F0}, cuts {r.CutsTotal:F0}, ");
+            sb.Append($"income {r.Income:F0}, contracts {report.Lines.Where(l => l.Article == "contract").Sum(l => l.Amount):F0}, step 2 {r.Expenses:F0}, sums {r.SumsTotal:F0}, cuts {r.CutsTotal:F0}, ");
             sb.Append($"severance {r.Severance:F0}, WOLF debt {report.WolfDebtBefore:F0} -> {report.WolfDebtAfter:F0}, ");
             sb.Append($"reputation {report.RepBefore:F3} -> {report.RepAfter:F3}");
             if (r.CloseFacilities) sb.Append(", Astronaut Complex, SPH and VAB closed until the next payday");

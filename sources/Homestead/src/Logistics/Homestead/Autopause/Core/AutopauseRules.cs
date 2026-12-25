@@ -4,7 +4,7 @@ using System.Collections.Generic;
 // The autopauses' rules without KSP or Unity types (todo/autopause-tz.md): compiled into the tests too.
 namespace Homestead.Autopause.Core
 {
-    /// <summary>The events that may stop the time warp (todo/autopause-tz.md, table «Что нужно», rows 1–9).</summary>
+    /// <summary>The events that may stop the time warp (todo/autopause-tz.md, table «Что нужно», rows 1–9, and row 10 of todo/training-tz.md).</summary>
     public enum AutopauseKind
     {
         /// <summary>1: a ship of the queue is built (or its maintenance done) and waits in the store.</summary>
@@ -25,6 +25,8 @@ namespace Homestead.Autopause.Core
         Retired,
         /// <summary>9: a field trial is passed.</summary>
         TrialPassed,
+        /// <summary>10: a course is over (at a base also each star of a resident; rules_training.txt ТУ21).</summary>
+        CourseDone,
     }
 
     /// <summary>

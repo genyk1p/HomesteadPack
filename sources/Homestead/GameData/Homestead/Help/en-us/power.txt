@@ -1,0 +1,21 @@
+# Power
+Power is what a base is short of most often. Begin with it and keep some to spare.
+
+## Solar stations
+- Simple, and they leave no waste.
+- Their power depends on the place. Night, hills and the distance to the star make it less.
+- The mod counts the light of your place itself. The poles of the Mun and Minmus are the best.
+
+## Nuclear stations
+- The small nuclear plant is good for a first base where there is little sun.
+- Big stations open after a trial. The same reactor has to work in space first. Send the data about it home by antenna. See the window «Field trials», tab «Licenses».
+- Nobody can live next to a reactor. With the setting «Radiation at bases» the mod keeps it away from the houses by itself.
+
+## Waste
+A big nuclear station needs a place for its waste. Set up the module «Waste Repository» at this base, or at one that a route goes to. Without it the station does not connect. A repository cannot stand in orbit. The small nuclear plant does not need one.
+
+## A line between bases
+Two bases on one planet can be joined by a cable. One line carries {line_kw} kW. Bring the part «Power Line Kit», a crew does the rest. The button is «Power lines» on the tab «Warehouse».
+
+## On Kerbin
+Common reactors may not stand on Kerbin's surface. Solar stations work there.

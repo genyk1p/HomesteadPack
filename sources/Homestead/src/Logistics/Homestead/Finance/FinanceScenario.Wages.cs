@@ -74,7 +74,8 @@ namespace Homestead.Finance
             switch (fin.CanTakeObligation(add, out double allowed, out double taken, leaves, !polled))
             {
                 case Obligations.Refusal.Minus: return Localizer.Format("#LOC_Homestead_Wages_Minus", F(add));
-                case Obligations.Refusal.AboveThreshold: return Localizer.Format("#LOC_Homestead_Wages_Threshold", F(add), F(taken + add), F(allowed));
+                case Obligations.Refusal.AboveThreshold: return Localizer.Format("#LOC_Homestead_Wages_Threshold", F(add), F(taken + add), F(allowed))
+                    + FirstContractHint(allowed, taken + add, leaves) + Training.TrainingScenario.PromisedText();
                 case Obligations.Refusal.Unknown: return Localizer.Format("#LOC_Homestead_Wages_Unknown");
                 default: return null;
             }
@@ -90,7 +91,7 @@ namespace Homestead.Finance
             double inflow = o.RepInflowMonths > 0 ? o.RepInflowSum / o.RepInflowMonths : 0;
             var i = new ColonyForecastInput
             {
-                Funds = o.Funds, WolfDebt = WolfDebt, Reputation = Reputation.CurrentRep, Costs = costs, Lines = lines, NextPaydayNumber = NextPaydayNumber,
+                Funds = o.Funds, WolfDebt = WolfDebt, Reputation = Reputation.CurrentRep, Costs = costs, Lines = lines, Contracts = o.Contracts, NextPaydayNumber = NextPaydayNumber,
             };
             foreach (var d in Depts)
             {
@@ -100,7 +101,7 @@ namespace Homestead.Finance
             return new ColonyLines
             {
                 Lines = lines, Added = Math.Max(0, add), Allowed = o.Allowed, Inflow = inflow, Minus = o.Funds < 0,
-                NeedInflow = ColonyForecast.NeedInflow(Model, costs, o.Sums, lines),
+                NeedInflow = ColonyForecast.NeedInflow(Model, costs, o.Sums, lines, o.Contracts),
                 MinusNoInflow = ColonyForecast.MinusMonth(Model, i, 0), MinusNow = ColonyForecast.MinusMonth(Model, i, inflow),
             };
         }

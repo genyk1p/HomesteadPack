@@ -52,9 +52,8 @@ namespace Homestead.Passengers
                 return null;
             if (vessel != null && vessel.mainBody.isHomeWorld && !string.IsNullOrEmpty(vessel.landedAt))
                 return null;
-            if (PassengersScenario.PadOf(body, biome) != null)
-                return null;
-            return Localizer.Format("#LOC_Homestead_PAX_TERMINAL_NEEDS_PAD", $"{body}:{biome}");
+            string noPad = PassengersScenario.NoPadReason(body, biome);
+            return noPad == null ? null : Localizer.Format("#LOC_Homestead_PAX_TERMINAL_NEEDS_PAD", $"{body}:{biome}", noPad);
         }
 
         /// <summary>The terminals joined the node: recorded with their F and Q. Called after Poof: a vessel still in the game
@@ -120,12 +119,12 @@ namespace Homestead.Passengers
             if (vessel.mainBody.isHomeWorld && !string.IsNullOrEmpty(vessel.landedAt))
                 result = TerminalRules.AtStockSite(onPad, vessel.landedAt);
             else
-                result = TerminalRules.AtPad(onPad, PassengersScenario.PadOf(body, biome), vessel.latitude, vessel.longitude,
+                result = TerminalRules.AtPad(onPad, PassengersScenario.ReadyPads(body, biome), vessel.latitude, vessel.longitude,
                     vessel.mainBody.Radius, out distance);
             switch (result)
             {
                 case Landing.NoPad:
-                    why = Localizer.Format("#LOC_Homestead_PAX_LANDING_NO_PAD", $"{body}:{biome}");
+                    why = Localizer.Format("#LOC_Homestead_PAX_LANDING_NO_PAD", $"{body}:{biome}", PassengersScenario.NoPadReason(body, biome) ?? "");
                     break;
                 case Landing.OffPad:
                     why = Localizer.Format("#LOC_Homestead_PAX_LANDING_OFF_PAD", Meters(distance));
@@ -156,7 +155,7 @@ namespace Homestead.Passengers
                 return "no active vessel";
             var biome = Homestead_AbstractPartModule.GetVesselBiome(v);
             var r = Check(v, v.mainBody.name, biome, out var why);
-            var pad = PassengersScenario.PadOf(v.mainBody.name, biome);
+            var pad = TerminalRules.Nearest(PassengersScenario.PadsOf(v.mainBody.name, biome), v.latitude, v.longitude, v.mainBody.Radius);
             string offset = "";
             if (pad != null)
             {
@@ -167,19 +166,20 @@ namespace Homestead.Passengers
         }
     }
 
-    /// <summary>П13: «Цель посадки» — a waypoint on a pad's centre and, if MechJeb is installed, its landing target. One such
+    /// <summary>П13: «Цель посадки» — a waypoint on a landing place (Construction/LandingPlaces picks it) and, if MechJeb is installed, its landing target. One such
     /// waypoint at a time: the stock custom waypoints are saved with the game and made anew at every load, so the earlier ones
     /// are found by their name (<see cref="WaypointPrefix"/>), not kept.</summary>
     public static class PadTarget
     {
         const string WaypointPrefix = "Homestead: ";
 
-        /// <summary>Sets the target on <paramref name="pad"/> for <paramref name="vessel"/>; the text for the player.</summary>
-        public static string Set(Vessel vessel, Pad pad)
+        /// <summary>Sets the target on a place of the node for <paramref name="vessel"/>; the text for the player: <paramref name="what"/> it is, where, and
+        /// what was not set.</summary>
+        public static string Set(Vessel vessel, string bodyName, string biome, double lat, double lon, string what)
         {
-            var body = FlightGlobals.GetBodyByName(pad.Body);
+            var body = FlightGlobals.GetBodyByName(bodyName);
             if (body == null)
-                return Localizer.Format("#LOC_Homestead_PAX_TARGET_NO_BODY", pad.Body);
+                return Localizer.Format("#LOC_Homestead_PAX_TARGET_NO_BODY", bodyName);
             string waypoint = null;
             try
             {
@@ -192,10 +192,10 @@ namespace Homestead.Passengers
                     ScenarioCustomWaypoints.RemoveWaypoint(w);
                 var wp = new FinePrint.Waypoint
                 {
-                    name = WaypointPrefix + pad.Biome,
+                    name = WaypointPrefix + biome,
                     celestialName = body.name,
-                    latitude = pad.Latitude,
-                    longitude = pad.Longitude,
+                    latitude = lat,
+                    longitude = lon,
                     altitude = 0,
                     navigationId = Guid.NewGuid(),
                 };
@@ -204,13 +204,12 @@ namespace Homestead.Passengers
             }
             catch (Exception e)
             {
-                Debug.LogError($"[Homestead] passengers: the waypoint of the pad {pad.Body}:{pad.Biome} failed: {e}");
+                Debug.LogError($"[Homestead] passengers: the waypoint of {bodyName}:{biome} failed: {e}");
             }
-            var mechJeb = Bases.MechJebBridge.SetLandingTarget(vessel, body, pad.Latitude, pad.Longitude);
-            Debug.Log($"[Homestead] passengers: landing target {pad.Body}:{pad.Biome} ({pad.Latitude:F5}, {pad.Longitude:F5}), " +
+            var mechJeb = Bases.MechJebBridge.SetLandingTarget(vessel, body, lat, lon);
+            Debug.Log($"[Homestead] passengers: landing target {bodyName}:{biome} ({lat:F5}, {lon:F5}), " +
                       $"waypoint {(waypoint ?? "failed")}, MechJeb {(mechJeb == null ? "set" : "not set")}");
-            var text = Localizer.Format("#LOC_Homestead_PAX_TARGET_SET", $"{pad.Body}:{pad.Biome}",
-                pad.Latitude.ToString("F4"), pad.Longitude.ToString("F4"));
+            var text = what + " " + Localizer.Format(mechJeb == null ? "#LOC_Homestead_PAX_TARGET_SET" : "#LOC_Homestead_PAX_TARGET_POINT", lat.ToString("F4"), lon.ToString("F4"));
             if (waypoint == null)
                 text += "\n" + Localizer.Format("#LOC_Homestead_PAX_TARGET_NO_WAYPOINT");
             if (mechJeb != null)

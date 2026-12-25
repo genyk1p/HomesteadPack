@@ -110,6 +110,9 @@ namespace Homestead.Construction
             ScenarioPersister.ParcelsState = Parcels.HoldState;
             ScenarioPersister.ParcelsWorse = Parcels.WorseRefusal;
             ScenarioPersister.RouteClosed = Parcels.RouteClosed;
+            // Ф2 (todo/freight-tz.md): when the cargo of a route comes; Update brings it
+            Route.CargoArrives = Routes.CargoCarriers.Arrives;
+            Route.Clock = Finance.FinanceScenario.Now;
             // Р20: a kerbal leaving a seat of a brigade disconnects it at once — the check runs on these, and every second
             GameEvents.onCrewTransferred.Add(OnCrewTransferred);
             GameEvents.onCrewOnEva.Add(OnCrewOnEva);
@@ -160,6 +163,19 @@ namespace Homestead.Construction
 
         void Update()
         {
+            // the cargo of the routes that has come, before all that looks at the depots' streams (Ф2-5)
+            try
+            {
+                Routes.CargoArrivals.Tick();
+            }
+            catch (Exception e)
+            {
+                if (_cargoFailed != e.Message)
+                {
+                    _cargoFailed = e.Message;
+                    Debug.LogError($"[Homestead] routes: the cargo on the way failed to come: {e}");
+                }
+            }
             // the brigades first: their CP of the second go to the queues, which then end, start and pause their works. Each on
             // its own: a failure of one must not stop the other (said once a message — it would repeat every second)
             try
@@ -230,11 +246,12 @@ namespace Homestead.Construction
             }
         }
 
-        string _brigadesFailed, _distributorsFailed, _cranesFailed, _jobsFailed, _parcelsFailed;
+        string _cargoFailed, _brigadesFailed, _distributorsFailed, _cranesFailed, _jobsFailed, _parcelsFailed;
 
         public override void OnLoad(ConfigNode node)
         {
             base.OnLoad(node);
+            Homestead.Saves.ConfigSaveNode.Convert(node, "construction", Homestead.Saves.Core.HydrazineSave.Booked);
             _places.Clear();
             _broken.Clear();
             _brigades.Clear();
@@ -589,12 +606,24 @@ namespace Homestead.Construction
         public static JobRecord Job(int id) => Instance?._jobs.FirstOrDefault(j => j.Id == id);
 
         /// <summary>A new work at the end of its node's queue (its id given here); false — the scenario is not loaded.</summary>
-        internal static bool AddJob(JobRecord job)
+        internal static bool AddJob(JobRecord job) => InsertJob(job, null);
+
+        /// <summary>Where the end of the queue is for this work (ТС11): any work but a road goes before the roads of its node that give way — those the player did not move up —, else
+        /// all queued after a road would wait for it most of a year. A road — at the very end.</summary>
+        static int EndOfQueue(JobRecord job)
         {
-            if (Instance == null || job == null) return false;
-            job.Id = Instance._nextJob++;
-            Instance._jobs.Add(job);
-            return true;
+            int at = job.IsRoad ? -1 : Instance._jobs.FindIndex(j => j.IsRoad && !j.Way.Raised && j.Body == job.Body && j.Biome == job.Biome);
+            return at < 0 ? Instance._jobs.Count : at;
+        }
+
+        /// <summary>The pieces of road the works name, those that did not read among them (RoadsScenario.Add).</summary>
+        internal static IEnumerable<int> RoadPiecesOfJobs()
+        {
+            if (Instance == null) yield break;
+            foreach (var j in Instance._jobs)
+                if (j.IsRoad) yield return j.Way.PieceId;
+            foreach (var n in Instance._brokenJobs)
+                if (n.GetValue("kind") == JobRecord.Road && int.TryParse(n.GetValue("piece"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int id)) yield return id;
         }
 
         /// <summary>A JOB of the save that did not read (kept as it is) is of <paramref name="kind"/> with <paramref name="key"/> =
@@ -614,15 +643,14 @@ namespace Homestead.Construction
             return true;
         }
 
-        /// <summary>A new work of its node's queue right before <paramref name="before"/> (its id given here; null — at the end):
-        /// false — the scenario is not loaded.</summary>
+        /// <summary>A new work of its node's queue right before <paramref name="before"/> (its id given here; null — at the end,
+        /// <see cref="EndOfQueue"/>): false — the scenario is not loaded.</summary>
         internal static bool InsertJob(JobRecord job, JobRecord before)
         {
             if (Instance == null || job == null) return false;
             int at = before == null ? -1 : Instance._jobs.IndexOf(before);
             job.Id = Instance._nextJob++;
-            if (at < 0) Instance._jobs.Add(job);
-            else Instance._jobs.Insert(at, job);
+            Instance._jobs.Insert(at < 0 ? EndOfQueue(job) : at, job);
             return true;
         }
 
@@ -824,6 +852,10 @@ namespace Homestead.Construction
             _savedGame = HighLogic.CurrentGame;
             return _saved;
         }
+
+        /// <summary>The parcels over the roads of a body that did not read (their nodes are kept).</summary>
+        internal static IEnumerable<ConfigNode> BrokenRoadParcels(string body) =>
+            (Instance?._brokenParcels ?? new List<ConfigNode>()).Where(n => n.GetValue("from_body") == body && string.Equals(n.GetValue("road"), "True", StringComparison.OrdinalIgnoreCase));
 
         internal static ParcelRecord Parcel(int id) => Instance?._parcels.FirstOrDefault(p => p.Id == id);
 

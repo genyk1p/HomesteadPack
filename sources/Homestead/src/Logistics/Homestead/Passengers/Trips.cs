@@ -79,11 +79,12 @@ namespace Homestead.Passengers
             return roster == null || string.IsNullOrEmpty(name) ? null : roster[name];
         }
 
-        /// <summary>A guest who can fly: still a crew kerbal standing Available (not seated in a vessel by another way since he came).</summary>
+        /// <summary>A guest who can fly: still a crew kerbal standing Available (not seated in a vessel by another way since he came), and not tied to the base by a course (ТУ11).</summary>
         internal static bool Free(Guest g)
         {
             var k = Kerbal(g.Name);
-            return k != null && k.type == ProtoCrewMember.KerbalType.Crew && k.rosterStatus == ProtoCrewMember.RosterStatus.Available;
+            return k != null && k.type == ProtoCrewMember.KerbalType.Crew && k.rosterStatus == ProtoCrewMember.RosterStatus.Available
+                   && Training.TrainingScenario.BusyAt(g.Body, g.Biome, g.Name) == null;
         }
 
         /// <summary>The registry of depots, loaded; null — not (nothing is booked or released then).</summary>
@@ -117,69 +118,8 @@ namespace Homestead.Passengers
 
         // ------------------------------------------------------------ the launch window (П35)
 
-        sealed class WindowState
-        {
-            public double At, Opens, Closes;
-            public bool Found;
-        }
-
-        /// <summary>The windows worked out, by ship and leg: valid from when worked out until that opening closes (the bodies are
-        /// on rails, the same times come again); one not found — for a step of the search.</summary>
-        static readonly Dictionary<string, WindowState> _windows = new Dictionary<string, WindowState>();
-
-        static readonly HashSet<string> _windowFailed = new HashSet<string>();
-
-        /// <summary>
-        /// П35: the ship's leg from <paramref name="fromBody"/>:<paramref name="fromBiome"/> waits for a launch window (true), and
-        /// when it is next open from <paramref name="now"/>: <paramref name="opens"/> (≤ now — open now) and <paramref name="closes"/>
-        /// (+∞ — every day), UT; NaN both — not found (no such bodies, the search failed: logged once). The window is the arc of
-        /// phases of its two bodies around the sample's own phase at the start of that leg (FleetShip.ArcBehind / ArcAhead).
-        /// False — a leg without a window (no window pair, «без окон»): it leaves any day.
-        /// </summary>
-        public static bool WindowOf(FleetShip s, string fromBody, string fromBiome, double now, out double opens, out double closes)
-        {
-            opens = closes = double.NaN;
-            if (s == null || s.NoWindow || string.IsNullOrEmpty(s.WindowA) || string.IsNullOrEmpty(s.WindowB) || !(s.SynodicDays > 0))
-                return false;
-            bool outbound = s.HomeBody == fromBody && s.HomeBiome == fromBiome;
-            int leg = outbound ? 0 : 1;
-            string key = s.Id + (outbound ? ">" : "<");
-            double periodS = s.SynodicDays * DaySeconds;
-            if (_windows.TryGetValue(key, out var st) && st.At <= now
-                && (st.Found ? now < st.Closes : now - st.At < periodS / LaunchWindow.StepsAPeriod))
-            {
-                opens = st.Opens;
-                closes = st.Closes;
-                return true;
-            }
-            st = new WindowState { At = now, Opens = double.NaN, Closes = double.NaN };
-            try
-            {
-                var a = FlightGlobals.GetBodyByName(outbound ? s.WindowA : s.WindowB);
-                var b = FlightGlobals.GetBodyByName(outbound ? s.WindowB : s.WindowA);
-                if (a?.orbit == null || b?.orbit == null)
-                    throw new InvalidOperationException($"no bodies {s.WindowA} and {s.WindowB} with orbits");
-                double t0 = outbound ? s.StartUT : s.ArriveUT;
-                double sample = Homestead_TransporterModule.PhaseAt(a, b, t0);
-                LaunchWindow.Arc(s.ArcBehind[leg], s.ArcAhead[leg], out double behind, out double ahead);
-                st.Found = LaunchWindow.Next(ut => Homestead_TransporterModule.PhaseAt(a, b, ut), now, periodS, sample, behind, ahead,
-                    out st.Opens, out st.Closes);
-                if (!st.Found && _windowFailed.Add(key))
-                    Debug.LogError($"[Homestead] passengers: the window of «{s.Name}» from {Node(fromBody, fromBiome)} ({s.WindowA}–{s.WindowB}, " +
-                                   $"every {s.SynodicDays:F2} d) not found in one and a half periods — its flights wait");
-            }
-            catch (Exception e)
-            {
-                st.Found = false;
-                st.Opens = st.Closes = double.NaN;
-                if (_windowFailed.Add(key))
-                    Debug.LogError($"[Homestead] passengers: the window of «{s.Name}» from {Node(fromBody, fromBiome)} not worked out — its flights wait: {e}");
-            }
-            _windows[key] = st;
-            opens = st.Opens;
-            closes = st.Closes;
-            return true;
-        }
+        static bool WindowOf(FleetShip s, string fromBody, string fromBiome, double now, out double opens, out double closes) =>
+            ShipWindow.Of(s, fromBody, fromBiome, now, out opens, out closes);
 
         /// <summary>For the routes window: the window of a flight from this end now (the ship that would fly it): «open for N
         /// more days» or «opens in N days for M days»; null — no window on this leg.</summary>
@@ -230,13 +170,8 @@ namespace Homestead.Passengers
             ship == null ? TripRules.MinTripDays : TripRules.TripDays(LegDays(ship, fromBody, fromBiome));
 
         /// <summary>The ship's sample leg leaving <paramref name="fromBody"/>:<paramref name="fromBiome"/>, days: from its home — A -> B,
-        /// else B -> A.</summary>
-        static double LegDays(FleetShip s, string fromBody, string fromBiome)
-        {
-            bool fromHome = s.HomeBody == fromBody && s.HomeBiome == fromBiome;
-            double span = fromHome ? s.ArriveUT - s.StartUT : s.EndUT - s.ArriveUT;
-            return span / DaySeconds;
-        }
+        /// else B -> A; from the departure (ГМ20а).</summary>
+        static double LegDays(FleetShip s, string fromBody, string fromBiome) => s.LegDays(ShipWindow.Outbound(s, fromBody, fromBiome), DaySeconds);
 
         /// <summary>A flight leaving the node now, as planned: its guests (in the order they came), the other end, its way in the
         /// fleet's paid flights, the ship, the limits — or why not (<see cref="Refusal"/>, null — it can go).</summary>
@@ -380,7 +315,8 @@ namespace Homestead.Passengers
                     if (g == null)
                     {
                         p.Code = TripRefusal.NotWaiting;
-                        p.Refusal = !ticketed && Tickets.Holds(n) ? Localizer.Format("#LOC_Homestead_PAX_TRIP_HAS_TICKET", Kerbal(n)?.displayName ?? n)
+                        p.Refusal = Training.TrainingScenario.BusyAt(fromBody, fromBiome, n) is string course ? $"{Kerbal(n)?.displayName ?? n}: {course}"
+                            : !ticketed && Tickets.Holds(n) ? Localizer.Format("#LOC_Homestead_PAX_TRIP_HAS_TICKET", Kerbal(n)?.displayName ?? n)
                             : p.FromHome
                             ? Localizer.Format("#LOC_Homestead_PAX_TRIP_NOT_FREE", Kerbal(n)?.displayName ?? n)
                             : Localizer.Format("#LOC_Homestead_PAX_TRIP_NOT_GUEST", Kerbal(n)?.displayName ?? n, Node(fromBody, fromBiome));
@@ -677,6 +613,7 @@ namespace Homestead.Passengers
                         RouteCrew.OffAssignment(k);
                         if (KerbalismHealth.Present)
                             KerbalismHealth.Restore(name, null, true);
+                        Passengers.Guests.CloseJournal(k);
                     }
                 }
                 else
@@ -835,40 +772,13 @@ namespace Homestead.Passengers
             var ship = Flier(fleet, fromBody, fromBiome, now, out bool open, out double opens, out double closes);
             if (!WindowOf(ship, fromBody, fromBiome, now, out _, out _))
                 return $"«{ship.Name}»: no window";
-            bool outbound = ship.HomeBody == fromBody && ship.HomeBiome == fromBiome;
-            var a = FlightGlobals.GetBodyByName(outbound ? ship.WindowA : ship.WindowB);
-            var b = FlightGlobals.GetBodyByName(outbound ? ship.WindowB : ship.WindowA);
-            string phases = a == null || b == null ? "no bodies" : $"phase now {Homestead_TransporterModule.PhaseAt(a, b, now) * 180 / Math.PI:F2}°, " +
-                $"sample {Homestead_TransporterModule.PhaseAt(a, b, outbound ? ship.StartUT : ship.ArriveUT) * 180 / Math.PI:F2}°";
-            int leg = outbound ? 0 : 1;
-            return $"«{ship.Name}» {(open ? "OPEN" : "closed")}: opens in {(opens - now) / DaySeconds:F3} d, closes in {(closes - now) / DaySeconds:F3} d; " +
-                   $"{phases}; arc −{ship.ArcBehind[leg] * 180 / Math.PI:F1}° +{ship.ArcAhead[leg] * 180 / Math.PI:F1}°; note «{WindowNote(lead, fromBody, fromBiome)}»";
+            return $"{ShipWindow.McpText(ship, fromBody, fromBiome, now)}; note «{WindowNote(lead, fromBody, fromBiome)}»";
         }
 
-        /// <summary>Tests (MCP): give every ship of the passenger fleet a window — the bodies, the period (days), the arc of each leg
-        /// (degrees; below 0 — not known); "" bodies — none. «ok».</summary>
+        /// <summary>Tests (MCP): <see cref="ShipWindow.McpSet"/> for the pair's passenger fleet.</summary>
         public static string McpSetWindow(string aBody, string aBiome, string bBody, string bBiome, string windowA, string windowB,
-                                          double synodicDays, double behindDeg, double aheadDeg)
-        {
-            var fleet = Fleets.Registry?.SeatRoute(aBody, aBiome, bBody, bBiome)?.Fleet;
-            if (fleet == null)
-                return "no passenger fleet";
-            foreach (var s in fleet.Ships)
-            {
-                s.NoWindow = false;
-                s.WindowA = string.IsNullOrEmpty(windowA) ? null : windowA;
-                s.WindowB = string.IsNullOrEmpty(windowB) ? null : windowB;
-                s.SynodicDays = synodicDays;
-                for (int leg = 0; leg < 2; leg++)
-                {
-                    s.ArcBehind[leg] = behindDeg < 0 ? double.NaN : behindDeg * Math.PI / 180;
-                    s.ArcAhead[leg] = aheadDeg < 0 ? double.NaN : aheadDeg * Math.PI / 180;
-                }
-            }
-            _windows.Clear();
-            _windowFailed.Clear();
-            return "ok";
-        }
+                                          double synodicDays, double behindDeg, double aheadDeg) =>
+            ShipWindow.McpSet(Fleets.Registry?.SeatRoute(aBody, aBiome, bBody, bBiome)?.Fleet, windowA, windowB, synodicDays, behindDeg, aheadDeg);
 
         /// <summary>Tests (MCP): put an item in a kerbal's personal inventory — a part <paramref name="part"/> holding
         /// <paramref name="amount"/> of <paramref name="resource"/> (marked, for <see cref="McpClearItems"/>). «ok» or why not.</summary>

@@ -25,6 +25,14 @@ namespace Homestead.Finance
             return Math.Max(0, limit - roster.GetActiveCrewCount());
         }
 
+        /// <summary>More crew than the Complex holds already: a guest counts in it, so his coming home asks this, not for a free place (rules_training.txt ТУ15, Br2-6).</summary>
+        public static bool ComplexOver()
+        {
+            var roster = HighLogic.CurrentGame?.CrewRoster;
+            return roster != null && GameVariables.Instance != null
+                   && roster.GetActiveCrewCount() > GameVariables.Instance.GetActiveCrewLimit(ScenarioUpgradeableFacilities.GetFacilityLevel(SpaceCenterFacility.AstronautComplex));
+        }
+
         /// <summary>What «перевести в космос» would do now for this department (the window's grey button and its tip).</summary>
         public TransferResult TransferCheck(Dept d) =>
             Transfers.Check(Model, State(d), ComplexRoom(), Funding.Instance?.Funds ?? 0, WolfDebt, d == Dept.Ship ? ShipReserve() : 0);

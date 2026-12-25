@@ -307,6 +307,9 @@ namespace Homestead.Surveys
             if (pooled == null)
                 depot.NegotiateProvider(abundance);
             reg.ShareVeins(depot, veinKey);
+            // the biome was surveyed before some vein came to the mod, and none of its bases had coordinates (КТР-2): this one has
+            if (pooled != null)
+                Homestead.Prospect.LateVeins.Add(reg, veinKey);
             return pooled;
         }
 

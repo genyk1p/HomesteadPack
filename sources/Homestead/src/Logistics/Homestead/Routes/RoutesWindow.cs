@@ -587,24 +587,9 @@ namespace Homestead.Routes
             });
 
             // the money (В1, Б9): only a fleet whose samples took off from Kerbin's surface costs launch fees
-            if (lead.Fleet.Ships.Any(s => FleetMath.Fee(s) > 0))
-            {
-                var fee = HsUi.Text(box, "", HsStyle.SizeLabel, HsStyle.Lichen);
-                fee.enableWordWrapping = true;
-                refreshers.Add(() =>
-                {
-                    if (lead.Fleet == null) return;
-                    double month = Finance.FinanceScenario.MonthSeconds / Fleets.DaySeconds;
-                    double now = FleetMath.FeePerDay(lead.Fleet) * month;
-                    var max = new RouteFleet { Share = FleetMath.MaxShare };
-                    max.Ships.AddRange(lead.Fleet.Ships);
-                    // rewritten by the refresh: HsHint.Set keeps the «?» mark and the hint
-                    string text = lead.Fleet.Share <= 0 ? L("FeeZero", Fleets.Funds(FleetMath.FeePerDay(max) * month))
-                        : Finance.Finances.Enabled ? L("Fee", Fleets.Funds(now))
-                        : L("FeeOff", Fleets.Funds(now));   // the routes cost nothing while the finances are off
-                    HsHint.Set(fee, UI.Core.TextLayout.Indented("  " + text), "Routes_Fee");
-                });
-            }
+            // and one with an end on it — maintenance (ГМ14): a line each
+            MoneyLine(lead, box, "Fee", FleetMath.Fee, FleetMath.LaunchPerDay);
+            MoneyLine(lead, box, "Service", FleetMath.ServiceFee, FleetMath.ServicePerDay);
 
             // what the depots give this fleet a day
             HsUi.Gap(box, HsStyle.Step * 2);
@@ -631,6 +616,26 @@ namespace Homestead.Routes
             if (!lead.Seats)
                 PiecesPart(p, box);
             ShipsPart(p, box);
+        }
+
+        /// <summary>A line of the fleet's money: <paramref name="key"/> with «Zero» at the intensity 0 (what it would be at 100 %) and «Off» while the finances are
+        /// off; none if no flight of it costs any (<paramref name="ofShip"/>).</summary>
+        void MoneyLine(Route lead, Transform box, string key, Func<FleetShip, double> ofShip, Func<RouteFleet, double> perDay)
+        {
+            if (!lead.Fleet.Ships.Any(s => ofShip(s) > 0)) return;
+            var line = HsUi.Text(box, "", HsStyle.SizeLabel, HsStyle.Lichen);
+            line.enableWordWrapping = true;
+            refreshers.Add(() =>
+            {
+                if (lead.Fleet == null) return;
+                double month = Finance.FinanceScenario.MonthSeconds / Fleets.DaySeconds;
+                var max = new RouteFleet { Share = FleetMath.MaxShare };
+                max.Ships.AddRange(lead.Fleet.Ships);
+                // rewritten by the refresh: HsHint.Set keeps the «?» mark and the hint
+                string text = lead.Fleet.Share <= 0 ? L(key + "Zero", Fleets.Funds(perDay(max) * month))
+                    : L(Finance.Finances.Enabled ? key : key + "Off", Fleets.Funds(perDay(lead.Fleet) * month));   // the routes cost nothing while the finances are off
+                HsHint.Set(line, UI.Core.TextLayout.Indented("  " + text), "Routes_Fee");
+            });
         }
 
         /// <summary>СЕР21 (Cr2-4): the intensity of a one-way fleet in trips a month, a fraction (step 0.01).</summary>
@@ -759,6 +764,8 @@ namespace Homestead.Routes
                 info += "; " + L("ShipHomePays", ship.Home);
             if (FleetMath.Fee(ship) > 0)
                 info += "; " + L("ShipFee", Fleets.Funds(FleetMath.Fee(ship)));
+            if (FleetMath.ServiceFee(ship) > 0)
+                info += "; " + L("ShipService", Fleets.Funds(FleetMath.ServiceFee(ship)));
             // the crew on assignment with the ship (4-3б); its life support — LifeSupport of depot A
             if (ship.CrewNames.Count > 0)
                 info += "; " + L("ShipCrew", string.Join(", ", ship.CrewNames), ship.Home);

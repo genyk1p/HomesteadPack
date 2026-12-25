@@ -1,0 +1,20 @@
+# Kerbals: hiring and training
+A kerbal helps with their profession. More stars mean more help and higher wages.
+
+## Whom to hire
+Hire in the Astronaut Complex. Besides pilots, engineers and scientists there are professions for bases: mechanic, technician, miner, quartermaster, medic, biologist and others.
+- Look whom a module asks for. Its description in the VAB names the profession.
+- Kerbals do not serve forever, they retire. The Astronaut Complex shows when.
+
+## How much they help
+- A kerbal without stars gives 1 point of their profession.
+- With stars they give 2 points for each star.
+
+## How to get stars
+- Fly. New places and landings give experience.
+- Learn at the space center. Window «Colonies», tab «Training». It costs money.
+- Learn at a base. That takes the module «Academy». It cannot stand on Kerbin or in its orbit. It costs no money, but takes a part of what the base makes.
+
+## The teacher
+A kerbal of the same profession with more stars teaches. The first star needs a teacher with two, the second with three, the third with five.
+A guest of a base learns twice as fast as a resident: a resident works too.

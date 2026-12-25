@@ -6,7 +6,7 @@
     <LangVersion>8.0</LangVersion>
     <AssemblyName>FlightSheet</AssemblyName>
     <RootNamespace>FlightSheet</RootNamespace>
-    <Version>0.4.3</Version>
+    <Version>0.4.4</Version>
     <Product>Flight Sheet</Product>
     <Description>Kerbalism science planner: best orbits and landing biomes for the experiments on board, landing target for MechJeb.</Description>
     <Copyright>Copyright (c) 2026 Geny, GPL-3.0</Copyright>

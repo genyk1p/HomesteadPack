@@ -44,7 +44,7 @@ namespace Homestead
         /// (<see cref="ParcelsWorse"/>) — they go back home once the ships are out.</summary>
         internal readonly HashSet<Route> Cancelling = new HashSet<Route>();
 
-        /// <summary>Funds a day all fleets' virtual launch fees cost at their intensities (Б9, В1).</summary>
+        /// <summary>Funds a day all fleets cost at their intensities: virtual launch fees and maintenance on Kerbin (Б9, В1, ГМ14).</summary>
         public double FleetFeesPerDay() => FleetRoutes().Sum(r => FleetMath.FeePerDay(r.Fleet)) + OneWayCostPerDay();
 
         /// <summary>Funds a month of the finance module (ФН20 «занято»): a day of the home world × the month's days.</summary>
@@ -59,22 +59,20 @@ namespace Homestead
         {
             kgPerDay = 0;
             feesPerMonth = 0;
-            var cargo = Routes.OfType<Route>().Where(r => !r.Closed && !r.Seats).ToList();
             var fleets = new HashSet<RouteFleet>();
-            foreach (var r in cargo.Where(r => r.DestinationBody == body && r.DestinationBiome == biome))
+            foreach (var r in Routes.OfType<Route>().Where(r => !r.Closed && !r.Seats && r.DestinationBody == body && r.DestinationBiome == biome))
             {
                 kgPerDay += Math.Max(0, r.Payload);
-                var f = r.Fleet ?? cargo.FirstOrDefault(x => x.Fleet != null && x.OriginBody == r.DestinationBody && x.OriginBiome == r.DestinationBiome
-                                                            && x.DestinationBody == r.OriginBody && x.DestinationBiome == r.OriginBiome)?.Fleet;
+                var f = PairFleet(r);
                 if (f != null) fleets.Add(f);
             }
             feesPerMonth = fleets.Sum(f => FleetMath.FeePerDay(f)) * Finance.FinanceScenario.MonthSeconds / RouteFleets.DaySeconds;
         }
 
         /// <summary>
-        /// В1: what the fleets owe for their launch fees from the clock to <paramref name="upTo"/> — an integral of the intensity
+        /// В1: what the fleets owe for their launch fees and maintenance on Kerbin from the clock to <paramref name="upTo"/> — an integral of the intensity
         /// (the numbers stand between two bookings: every change of a fleet books first). <paramref name="book"/>: charge it as a
-        /// colony line of the month (FinanceScenario.AccrueWolf; while the finances are off it charges nothing and says so) and
+        /// colony line of the month each (FinanceScenario.AccrueWolf; while the finances are off it charges nothing and says so) and
         /// then move the clock; a charge that did not land leaves the clock, the next booking tries again. No clock yet — it starts
         /// at <paramref name="upTo"/> with nothing owed. A time before the clock (it never goes back within one loaded game) —
         /// nothing, the clock stays.
@@ -107,7 +105,10 @@ namespace Homestead
                 }
                 return 0;
             }
-            double funds = _fees.Owed(FleetRoutes().Select(r => r.Fleet), upTo, RouteFleets.DaySeconds);
+            var fleets = FleetRoutes().Select(r => r.Fleet).ToList();
+            double launches = _fees.Owed(fleets, upTo, RouteFleets.DaySeconds, FleetMath.LaunchPerDay);
+            double service = _fees.Owed(fleets, upTo, RouteFleets.DaySeconds, FleetMath.ServicePerDay);
+            double funds = launches + service;
             // the one-way routes' trips (СЕР19, СЕР20) over the same span of the clock
             double days = (upTo - _fees.UT) / RouteFleets.DaySeconds;
             if (!book)
@@ -124,15 +125,28 @@ namespace Homestead
                         Debug.LogError("[Homestead] routes: the finances are on, but their scenario is not loaded — launch fees not charged");
                     }
                 }
-                else if (!fin.AccrueWolf(RouteFleets.FeesLine, funds))
+                else
                 {
-                    if (!_feesFailedWarned)
+                    // two lines of one clock: the first charged — the clock moves whatever the second does (it must not be charged twice)
+                    var lines = new[]
                     {
-                        _feesFailedWarned = true;
-                        Debug.LogError($"[Homestead] routes: launch fees {funds} up to UT {upTo:F0} not charged (not a sum?) — the clock " +
-                                       $"stays at UT {_fees.UT:F0}, the next booking tries again (said once)");
+                        new KeyValuePair<string, double>(RouteFleets.FeesLine, launches), new KeyValuePair<string, double>(RouteFleets.ServiceLine, service),
+                    }.Where(l => l.Value > 0).ToList();
+                    for (int i = 0; i < lines.Count; i++)
+                    {
+                        if (fin.AccrueWolf(lines[i].Key, lines[i].Value))
+                            continue;
+                        if (!_feesFailedWarned)
+                        {
+                            _feesFailedWarned = true;
+                            Debug.LogError($"[Homestead] routes: {lines[i].Key} {lines[i].Value} up to UT {upTo:F0} not charged (not a sum?) — " +
+                                           (i == 0 ? $"the clock stays at UT {_fees.UT:F0}, the next booking tries again" : "the rest is, this span of it goes uncounted") +
+                                           " (said once)");
+                        }
+                        if (i == 0)
+                            return 0;
+                        funds -= lines[i].Value;
                     }
-                    return 0;
                 }
             }
             // the launch fees are charged: the clock moves whatever the trips do (a failure there must not charge them twice)
@@ -302,6 +316,7 @@ namespace Homestead
                 ship.SetValue("fuelKg0", "", true);
                 ship.SetValue("fuelKg1", "", true);
                 ship.SetValue("launchFee", "0", true);
+                ship.RemoveValues("serviceFunds");
             }
             Route route;
             try
@@ -403,6 +418,20 @@ namespace Homestead
             }
             return null;
         }
+
+        /// <summary>Some route's cargo has come by <paramref name="ut"/> (asked every frame: no lists made).</summary>
+        internal bool CargoDue(double ut)
+        {
+            for (int i = 0; i < Routes.Count; i++)
+                if (Routes[i] is Route r && r.OnWay.Count > 0 && r.OnWay.NextUT <= ut)
+                    return true;
+            return false;
+        }
+
+        /// <summary>The cargo on its way to the depot, by arrival, with the route or the road haul it comes by (ГМ9: the depot does not have it yet).</summary>
+        public List<KeyValuePair<Homestead.Routes.ICargoWay, CargoOrder>> CargoOnWayTo(string body, string biome) =>
+            Routes.OfType<Homestead.Routes.ICargoWay>().Concat(Homestead.Roads.RoadsScenario.Hauls).Where(r => r.DestinationBody == body && r.DestinationBiome == biome)
+                .SelectMany(r => r.OnWay.All.Select(o => new KeyValuePair<Homestead.Routes.ICargoWay, CargoOrder>(r, o))).OrderBy(p => p.Value.ArrivesUT).ToList();
 
         /// <summary>The fleet's part of every route's capacity: each fleet gives its capacity to its route and the reverse one.</summary>
         public void RefreshFleetPayloads()
@@ -897,6 +926,21 @@ namespace Homestead
             }
         }
 
+        /// <summary>The reserves of an older save went down to whole steps of MonoPropellant (HydrazineSave), what a fleet needs goes up to one: the missing steps are taken now, where a
+        /// depot has them free — nothing takes them later, and the ships would fly for less than they burn. What is still missing — as <paramref name="missing"/> was.</summary>
+        private Dictionary<string, Dictionary<string, int>> TopUpFuel(Dictionary<string, Dictionary<string, int>> missing)
+        {
+            foreach (var p in missing.OrderBy(p => p.Key, StringComparer.Ordinal).ToList())
+            {
+                if (!p.Value.TryGetValue(Homestead.Saves.Core.ReplacedResource.To, out int more) || more <= 0) continue;
+                var one = new Dictionary<string, Dictionary<string, int>> { [p.Key] = new Dictionary<string, int> { [Homestead.Saves.Core.ReplacedResource.To] = more } };
+                bool taken = Reserve(one, out string failure);
+                if (taken) _fleetReserves = FleetMath.Plus(_fleetReserves, one);
+                Debug.Log($"[Homestead] routes: the fleets' fuel turned over: {Describe(one)} more {(taken ? "reserved" : "NOT reserved — " + failure)}");
+            }
+            return FleetMath.Diff(_fleetReserves, FleetNeeds());
+        }
+
         private void LoadFleetReserves(ConfigNode node)
         {
             _fleetReserves = new Dictionary<string, Dictionary<string, int>>();
@@ -953,6 +997,7 @@ namespace Homestead
             // ship or a route not read. Only said — the depots keep what they reserved (a ship not read may come back with a fixed
             // version), and a change reserves only its own difference (TryChangeFleets).
             var mismatch = FleetMath.Diff(_fleetReserves, FleetNeeds());
+            if (_turnedOver) mismatch = TopUpFuel(mismatch);
             if (mismatch.Count > 0)
                 Debug.LogWarning($"[Homestead] routes: the depots reserve for the fleets not what the fleets need now (needed − reserved: " +
                                  $"{Describe(mismatch)}) — kept as reserved");

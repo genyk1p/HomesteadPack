@@ -39,6 +39,12 @@ namespace Homestead.UI
                     return new object[] { Number(m => m.FeeAvgMonths.ToString("0")) };
                 case "Fin_Col_Allowed":
                     return new object[] { Number(m => (m.PayoutShare * 100).ToString("0.##")) };
+                case "Fin_Sum_Contracts":   // ЗК22: the contracts against the colonies' lines, as they are now
+                {
+                    var fin = Homestead.Finance.FinanceScenario.Instance;
+                    double contracts = fin?.ContractRate() ?? 0, lines = fin?.WolfRate() ?? 0;
+                    return new object[] { Homestead.Finance.FinanceScenario.Money(contracts), Homestead.Finance.FinanceScenario.Money(lines), Homestead.Finance.FinanceScenario.Money(contracts - lines) };
+                }
                 case "Fin_Rep_Decay":   // Ф37: the share of the reputation a payday takes (ФН22)
                     return new object[] { Number(m => (m.RepDecay * 100).ToString("0.##")) };
                 case "Fin_Sum_Income":   // ДН-К2: the base and the grace of the start (ДН14)
@@ -51,6 +57,8 @@ namespace Homestead.UI
                     return new object[] { Number(m => UI.Core.NumberFormat.Number(m.ScanMilestoneCoverage,
                         System.Math.Abs(m.ScanMilestoneCoverage - System.Math.Round(m.ScanMilestoneCoverage)) < 1e-9 ? 0 : 1,
                         KSP.Localization.Localizer.CurrentLanguage != null && KSP.Localization.Localizer.CurrentLanguage.StartsWith("ru"))) };
+                case "Comm":   // СВЗ-7: the least signal of a hop that counts
+                    return new object[] { Number(m => UI.Core.NumberFormat.Number(m.Comm.MinSignal, 1, Localizer.CurrentLanguage != null && Localizer.CurrentLanguage.StartsWith("ru"))) };
                 default:
                     return new object[0];
             }

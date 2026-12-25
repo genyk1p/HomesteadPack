@@ -456,8 +456,9 @@ namespace Homestead.HomeSites
             if (p.Closed) return p;
             var option = p.Pair.Option;
             var node = Snapshot(part, key);
-            p.Banned = option != null && (option.NotOnKerbinSurface || !option.WorksOn(body))
-                       || JoiningModule.FromSnapshot(node)?.Recipe is IRecipe r && Yard.Shipyard.DeployRefusal(r, body, biome, Registry) != null;
+            p.Banned = option != null && (option.NotOnKerbinSurface || option.SpotRefusal(body, biome) != null)
+                       || JoiningModule.FromSnapshot(node)?.Recipe is IRecipe r
+                          && (Yard.Shipyard.DeployRefusal(r, body, biome, Registry) ?? Roads.RoadSites.YardRefusal(r, body, biome) ?? Training.AcademyRules.DeployRefusal(r, body)) != null;
             var alone = Check(body, biome, new[] { node }, "");
             p.MassT = alone.MassT;
             p.Recipe = alone.Recipes.FirstOrDefault();

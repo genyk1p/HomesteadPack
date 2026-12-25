@@ -11,8 +11,8 @@ using UnityEngine;
 namespace Homestead.Construction
 {
     /// <summary>
-    /// What is seen round the buildings of the bases in flight (todo/look-around-tz.md): the landing pads — laid on the ground as a cloth,
-    /// for a vessel stands on the ground itself —, the floodlight towers, the four nearest to the vessel with real light in the dark; and where
+    /// What is seen round the buildings of the bases in flight (todo/look-around-tz.md): the landing pads that are not hard (yet) — laid on the
+    /// ground as a cloth, for a vessel stands on the ground itself there; the hard ones — <see cref="SitePads"/> —, the floodlight towers, the four nearest to the vessel with real light in the dark; and where
     /// there is room for the depot, which <see cref="SitePlanes"/> shows as a building (<see cref="DepotPlot"/>). The rules of the places —
     /// <see cref="AroundRules"/>. Only a look: no collider, nothing in the save. Lives with <see cref="SitePlanes"/>.
     /// </summary>
@@ -55,7 +55,7 @@ namespace Homestead.Construction
         sealed class Towers
         {
             public HashSet<GridCell> Cells, Fields;
-            public List<(double E, double N)> Pads;
+            public List<(double E, double N, double Reach)> Pads;
             public CampNet Net;
             public List<Tower> All = new List<Tower>();
         }
@@ -70,12 +70,39 @@ namespace Homestead.Construction
         readonly List<(Vector3d At, bool Still)> _parts = new List<(Vector3d, bool)>();
         int _padFrom;
 
-        internal SiteAround(SiteBuildings buildings) => _buildings = buildings;
+        /// <summary>The landing pads of concrete being built.</summary>
+        readonly SitePadWorks _works;
+
+        internal SiteAround(SiteBuildings buildings)
+        {
+            _buildings = buildings;
+            _works = new SitePadWorks(buildings, this);
+        }
+
+        /// <summary>The four stakes of a mark of a landing place (rules_pad.txt ПЛ1) or of a pad of concrete that is ordered and not begun, at the corners of its
+        /// square, each on the ground.</summary>
+        sealed class Stakes
+        {
+            /// <summary>The mark (PadMark) or the work (JobRecord).</summary>
+            public object Of;
+            public CelestialBody Body;
+            public bool Lit;
+            /// <summary><see cref="Model"/> — the mod's model in each, null — a plain post.</summary>
+            public GameObject[] Go = new GameObject[4], Model = new GameObject[4];
+            public double[] Lat = new double[4], Lon = new double[4], Alt = new double[4], NorthLat = new double[4], NorthLon = new double[4];
+        }
+
+        readonly Dictionary<string, Stakes> _stakes = new Dictionary<string, Stakes>(StringComparer.Ordinal);
+        /// <summary>The post and the head of a plain stake.</summary>
+        static Material _post, _head;
 
         internal void Clear()
         {
             foreach (var p in _pads.Values) TakeAway(p);
             _pads.Clear();
+            foreach (var g in _stakes.Values.SelectMany(s => s.Go)) UnityEngine.Object.Destroy(g);
+            _stakes.Clear();
+            _works.Clear();
             foreach (var t in _towers.Values.SelectMany(t => t.All)) UnityEngine.Object.Destroy(t.Go);
             _towers.Clear();
             _depots.Clear();
@@ -93,6 +120,9 @@ namespace Homestead.Construction
         internal void Place()
         {
             foreach (var p in _pads.Values) Place(p);
+            foreach (var s in _stakes.Values)
+                for (int i = 0; i < 4; i++) SitePlanes.Place(s.Go[i], s.Body, s.Lat[i], s.Lon[i], s.Alt[i], s.NorthLat[i], s.NorthLon[i]);
+            _works.Place();
             foreach (var t in _towers.Values)
                 foreach (var one in t.All) Place(one);
         }
@@ -139,6 +169,10 @@ namespace Homestead.Construction
         internal bool Stands(CelestialBody b, BaseSite site, double east, double north, double within, bool moving) =>
             PartsRound(b, site).Any(p => (p.Still || moving) && (p.E - east) * (p.E - east) + (p.N - north) * (p.N - north) < within * within);
 
+        /// <summary>The same for a place of the scene, <paramref name="up"/> — out of the body there.</summary>
+        internal bool Stands(Vector3d at, Vector3d up, double within, bool moving) =>
+            _parts.Any(p => (p.Still || moving) && Vector3d.Exclude(up, p.At - at).sqrMagnitude < within * within);
+
         /// <summary>The cells of a field that are not shown, for a vessel stands there; once so — until it is gone, not only moves.</summary>
         internal HashSet<GridCell> Under(CelestialBody b, BaseSite field)
         {
@@ -168,10 +202,11 @@ namespace Homestead.Construction
             return plot;
         }
 
-        /// <summary>The middles of the body's pads on the plan of the base, m.</summary>
-        static List<(double E, double N)> PadsRound(CelestialBody b, BaseSite site) =>
-            PassengersScenario.AllPads.Where(p => p.Body == b.name).Select(p => PlanGrid.Local(site.Latitude, site.Longitude, p.Latitude, p.Longitude, b.Radius))
-                .Where(p => !double.IsNaN(p.East) && Math.Abs(p.East) < site.Radius + 100 && Math.Abs(p.North) < site.Radius + 100).ToList();
+        /// <summary>The middles of the body's pads on the plan of the base and how far their ramps go from the square, m.</summary>
+        internal static List<(double E, double N, double Reach)> PadsRound(CelestialBody b, BaseSite site) =>
+            PassengersScenario.AllPads.Where(p => p.Body == b.name).Select(p => (At: PlanGrid.Local(site.Latitude, site.Longitude, p.Latitude, p.Longitude, b.Radius), p.ReachM))
+                .Where(p => !double.IsNaN(p.At.East) && Math.Abs(p.At.East) < site.Radius + 100 && Math.Abs(p.At.North) < site.Radius + 100)
+                .Select(p => (p.At.East, p.At.North, p.ReachM)).ToList();
 
         // ------------------------------------------------------------------ a look
 
@@ -181,6 +216,9 @@ namespace Homestead.Construction
         internal void Refresh(Vessel v, double reachM, Dictionary<BaseSite, (HashSet<GridCell> Cells, HashSet<GridCell> Fields, CampNet Net)> built, CelestialBody star)
         {
             Pads(v, reachM, star);
+            var works = SitePadWorks.Near(v, reachM);
+            Marks(v, reachM, works, star);
+            _works.Refresh(v.mainBody, works);
             var look = SiteBuildings.Tower;
             foreach (var site in _towers.Keys.Where(s => look == null || !built.ContainsKey(s)).ToList())
             {
@@ -264,6 +302,71 @@ namespace Homestead.Construction
             }
         }
 
+        // ------------------------------------------------------------------ the marks of landing places
+
+        void Marks(Vessel v, double reachM, List<SitePadWorks.Seen> works, CelestialBody star)
+        {
+            var b = v.mainBody;
+            var want = PassengersScenario.AllMarks.Where(m => m.Body == b.name
+                && (b.GetWorldSurfacePosition(m.Latitude, m.Longitude, b.TerrainAltitude(m.Latitude, m.Longitude, true)) - v.GetWorldPos3D()).magnitude < reachM)
+                .ToDictionary(m => $"mark {m.Id}", m => (Of: (object)m, Lat: m.Latitude, Lon: m.Longitude));
+            foreach (var w in works.Where(w => w.Stage == PadStage.Staked)) want[$"work {w.Pour.Id}"] = (w.Pour, w.Pour.PadLat, w.Pour.PadLon);
+            foreach (string key in _stakes.Keys.Where(k => !want.TryGetValue(k, out var m) || m.Of != _stakes[k].Of).ToList())
+            {
+                foreach (var g in _stakes[key].Go) UnityEngine.Object.Destroy(g);
+                _stakes.Remove(key);
+            }
+            foreach (var kv in want)
+            {
+                var (of, lat, lon) = kv.Value;
+                if (!_stakes.TryGetValue(kv.Key, out var s))
+                {
+                    _stakes[kv.Key] = s = new Stakes { Of = of, Body = b };
+                    for (int i = 0; i < 4; i++)
+                    {
+                        double e = (i < 2 ? 1 : -1) * AroundRules.PadHalfM, n = (i % 2 == 0 ? 1 : -1) * AroundRules.PadHalfM;
+                        (s.Lat[i], s.Lon[i]) = PlanGrid.At(lat, lon, e, n, b.Radius);
+                        (s.NorthLat[i], s.NorthLon[i]) = PlanGrid.At(lat, lon, e, n + 1, b.Radius);
+                        s.Alt[i] = b.TerrainAltitude(s.Lat[i], s.Lon[i], true);
+                        s.Go[i] = Stake(out s.Model[i]);
+                    }
+                }
+                for (int i = 0; i < 4; i++)
+                {
+                    SitePlanes.Place(s.Go[i], b, s.Lat[i], s.Lon[i], s.Alt[i], s.NorthLat[i], s.NorthLon[i]);
+                    float ground = SitePlanes.GroundAt(s.Go[i].transform.position, s.Go[i].transform.up, out _);
+                    if (!float.IsNaN(ground) && Math.Abs(ground) > SitePlanes.OffM) s.Alt[i] += ground;
+                }
+                bool lit = star != null && BuildingRules.Lit(s.Lit, SitePlanes.HeightOf(star, b, lat, lon, s.Alt[0]));
+                if (lit == s.Lit) continue;
+                s.Lit = lit;
+                // a plain post has no lamp
+                foreach (var stake in s.Model.Where(x => x != null)) _buildings.Light(stake, SiteBuildings.Stake.Model, lit);
+            }
+        }
+
+        /// <summary>A stake: the model of the mod (<paramref name="model"/>), or a post a man high with an orange head.</summary>
+        GameObject Stake(out GameObject model)
+        {
+            var go = new GameObject("HomesteadStake");
+            model = SiteBuildings.Stake is BuildingLook look ? _buildings.Make(look.Model, go.transform, false) : null;
+            if (model != null) return go;
+            if (_post == null) _post = new Material(Shader.Find("KSP/Diffuse") ?? Shader.Find("Diffuse")) { color = new Color(0.75f, 0.75f, 0.72f) };
+            if (_head == null) _head = new Material(_post) { color = new Color(0.95f, 0.42f, 0.08f) };
+            void Bar(float y, float height, float width, Material of)
+            {
+                var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                UnityEngine.Object.DestroyImmediate(bar.GetComponent<Collider>());
+                bar.transform.SetParent(go.transform, false);
+                bar.transform.localPosition = new Vector3(0, y + height / 2, 0);
+                bar.transform.localScale = new Vector3(width, height, width);
+                bar.GetComponent<Renderer>().sharedMaterial = of;
+            }
+            Bar(-0.3f, 1.7f, 0.07f, _post);
+            Bar(1.4f, 0.35f, 0.16f, _head);
+            return go;
+        }
+
         // ------------------------------------------------------------------ the landing pads
 
         void Pads(Vessel v, double reachM, CelestialBody star)
@@ -274,7 +377,8 @@ namespace Homestead.Construction
             if (look != null)
                 foreach (var p in PassengersScenario.AllPads)
                 {
-                    if (p.Body != b.name) continue;
+                    // a hard one is dressed by SitePads
+                    if (p.Body != b.name || SitePads.IsHard(p)) continue;
                     var at = b.GetWorldSurfacePosition(p.Latitude, p.Longitude, b.TerrainAltitude(p.Latitude, p.Longitude, true));
                     if ((at - v.GetWorldPos3D()).magnitude < reachM) want[$"{p.Biome}|{p.Latitude:R}|{p.Longitude:R}"] = p;
                 }
@@ -379,6 +483,10 @@ namespace Homestead.Construction
             foreach (var p in _pads.Values)
                 yield return $"pad of {p.Pad.Body}:{p.Pad.Biome} at {p.Pad.Latitude:0.######}, {p.Pad.Longitude:0.######}: the ground {p.Alt + p.Net.Min():0.##} to {p.Alt + p.Net.Max():0.##} m " +
                              $"{(p.Felt ? "as it is drawn" : "by the formula")}, {p.Meshes.Count} meshes of {p.Meshes.Sum(m => m.Own.Length)} points laid {p.Shaped} times; {(p.Sunk ? "under the sea, " : "")}{(p.Lit ? "lit" : "dark")}";
+            foreach (var kv in _stakes)
+                yield return $"stakes of {kv.Key} of {kv.Value.Body.name} at {string.Join(", ", kv.Value.Alt.Select(a => a.ToString("0.##")).ToArray())} m, " +
+                             $"{kv.Value.Model.Count(m => m != null)} models, {(kv.Value.Lit ? "lit" : "dark")}";
+            foreach (string w in _works.McpState()) yield return w;
             foreach (var kv in _towers)
                 yield return $"towers of {kv.Key.Name}: {kv.Value.All.Count}, {kv.Value.All.Count(t => t.Lit)} lit, {kv.Value.All.Count(t => t.Shines)} shine: " +
                              string.Join("; ", kv.Value.All.Select(t => $"{t.Place.E:0.#},{t.Place.N:0.#} alt {t.Alt:0.##}{(t.Felt ? "" : " by the formula")}{(t.Seen ? "" : " not seen")}" +

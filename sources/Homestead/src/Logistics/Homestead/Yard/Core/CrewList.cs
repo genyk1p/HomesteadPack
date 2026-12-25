@@ -10,6 +10,8 @@ namespace Homestead.Yard.Core
         NotGuest,
         /// <summary>A guest holding a ticket: the ticket took him already.</summary>
         Ticket,
+        /// <summary>A guest who learns or teaches at the base (rules_training.txt ТУ11).</summary>
+        Course,
     }
 
     /// <summary>
@@ -41,7 +43,7 @@ namespace Homestead.Yard.Core
 
         /// <summary>РС20: everyone of <paramref name="listed"/> who cannot board now, with why; empty — all board.</summary>
         public static List<KeyValuePair<string, CrewMissing>> Missing(IEnumerable<string> listed, ICollection<string> guests,
-                                                                     ICollection<string> withTicket)
+                                                                     ICollection<string> withTicket, ICollection<string> onCourse = null)
         {
             var missing = new List<KeyValuePair<string, CrewMissing>>();
             foreach (var n in (listed ?? Enumerable.Empty<string>()).Where(n => !string.IsNullOrEmpty(n)).Distinct())
@@ -50,6 +52,8 @@ namespace Homestead.Yard.Core
                     missing.Add(new KeyValuePair<string, CrewMissing>(n, CrewMissing.NotGuest));
                 else if (withTicket != null && withTicket.Contains(n))
                     missing.Add(new KeyValuePair<string, CrewMissing>(n, CrewMissing.Ticket));
+                else if (onCourse != null && onCourse.Contains(n))
+                    missing.Add(new KeyValuePair<string, CrewMissing>(n, CrewMissing.Course));
             }
             return missing;
         }

@@ -66,6 +66,8 @@ namespace Homestead.ColonyUI
             public bool Terminal, Residents, Modules;
             public int BrigadeCount;
             public List<IResourceStream> Resources;
+            /// <summary>Ф2: the cargo of routes on its way here (not in the streams yet).</summary>
+            public List<KeyValuePair<Homestead.Routes.ICargoWay, Homestead.Routes.Core.CargoOrder>> OnWay = new List<KeyValuePair<Homestead.Routes.ICargoWay, Homestead.Routes.Core.CargoOrder>>();
             public List<KeyValuePair<int, string>> Brigades;
         }
 
@@ -155,11 +157,13 @@ namespace Homestead.ColonyUI
                 var g = new Group { Depot = d, Key = d.Body + ":" + d.Biome, Resources = res };
                 if (!veins)
                 {
+                    if (reg is ScenarioPersister routes)
+                        g.OnWay = routes.CargoOnWayTo(d.Body, d.Biome).Where(p => f.ShowsResource(p.Value.Resource, conf)).ToList();
                     g.Terminal = Passengers.PassengersScenario.HasTerminal(d.Body, d.Biome);
                     g.Brigades = BrigadeLines(d, out g.BrigadeCount);
                     if (!editor && d is Depot node)
                     {
-                        g.Residents = node.Residents.Count > 0 || Unsettling.AtHome(node);
+                        g.Residents = node.Residents.Count > 0 || Unsettling.AtHome(node) || Passengers.Guests.At(node.Body, node.Biome).Count > 0;
                         g.Modules = node.Modules.Count > 0;
                     }
                 }
@@ -180,6 +184,8 @@ namespace Homestead.ColonyUI
                   .Append('b').Append(g.BrigadeCount);
                 if (!opened) continue;
                 foreach (var r in g.Resources) sb.Append(',').Append(r.ResourceName);
+                foreach (var p in g.OnWay) sb.Append('>').Append(p.Value.Resource);
+                if (Training.TrainingScenario.Instance?.At(g.Depot.Body, g.Depot.Biome).Any() ?? false) sb.Append('C');
                 if (g.Depot.Residents != null)
                     foreach (var p in g.Depot.Residents) sb.Append(";").Append(p.Name).Append(p.Level);
                 if (g.Brigades != null)
@@ -318,6 +324,19 @@ namespace Homestead.ColonyUI
             }
 
             if (veins) return;
+            // Ф2: the cargo of routes that has not come yet — of a resource the depot may not have at all so far
+            for (int oi = 0; oi < g.OnWay.Count; oi++)
+            {
+                int oIndex = oi;
+                var line = HsUi.Text(Indented(lt, 0), "", HsStyle.SizeLabel, HsStyle.Lichen);
+                refreshers.Add(sh =>
+                {
+                    var p = sh.Groups[index].OnWay[oIndex];
+                    string said = L("OnWayFrom", ResourceTitle(p.Value.Resource), Routes.CargoArrivals.Text(p.Value), p.Key.OriginBody + ":" + p.Key.OriginBiome);
+                    HsUi.Set(line, said);
+                    state.Add("  " + said);
+                });
+            }
             // Ф-18 (ФН50): who settled here
             var residents = g.Depot.Residents;
             if (residents != null && residents.Count > 0)
@@ -332,6 +351,19 @@ namespace Homestead.ColonyUI
                     string said = line.text;
                     refreshers.Add(_ => state.Add("  resident " + said));
                 }
+            }
+            // ТУ13: what the courses of the base hold of its streams
+            if (Training.TrainingScenario.Instance?.At(g.Depot.Body, g.Depot.Biome).Any() ?? false)
+            {
+                HsUi.Gap(lt, HsStyle.Step);
+                var line = HsUi.Text(lt, "", HsStyle.SizeLabel, HsStyle.Lichen);
+                string body = g.Depot.Body, biome = g.Depot.Biome;
+                refreshers.Add(_ =>
+                {
+                    string said = Training.TrainingScenario.Instance?.HoldsText(body, biome) ?? "";
+                    HsUi.Set(line, said);
+                    state.Add("  courses " + said);
+                });
             }
             // 7-1в-3: the brigades connected here — their state, power and kits, the lift (Р26); the node's cranes (7.3)
             if (g.Brigades != null && g.Brigades.Count > 0)

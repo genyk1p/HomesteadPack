@@ -14,6 +14,7 @@ namespace Homestead.Finance
     /// </summary>
     public class SummaryTab : FinTab
     {
+        public override string Id => "summary";
         public override string Name => L("Tab_Summary");
 
         TextMeshProUGUI main, explain, payday;
@@ -76,6 +77,9 @@ namespace Homestead.Finance
             if (o.OtherAvg > 0) month.Row(L("RowOtherAvg", N(m.FeeAvgMonths, 0)), F(-o.OtherAvg), hint: "Fin_Sum_Other");
             month.Row(L("RowDepartments"), F(-o.Sums));
             if (o.WolfLines > 0) month.Row(L("RowColonies"), F(-o.WolfLines), hint: "Fin_Sum_Colonies");
+            double promised = Training.TrainingScenario.Instance?.PromisedPerMonth() ?? 0;   // ТУ14: in «колонии» and in «занято»
+            if (promised > 0) month.Row(L("RowPromised"), F(-promised), hint: "Fin_Sum_Promised");
+            if (o.Contracts > 0) month.Row(L("RowContracts"), F(o.Contracts), hint: "Fin_Sum_Contracts");   // ЗК22: next to the lines they pay for first; what is left of the two — in the hint
             changed |= month.End();
             month.Total(L("RowLeft"), F(o.Balance), o.Balance < 0 ? HsStyle.Ember : HsStyle.Birch, "Fin_Sum_Left");
 
@@ -89,8 +93,10 @@ namespace Homestead.Finance
 
             colonies.Begin();
             colonies.Row(L("ColAllowed"), F(o.Allowed), hint: "Fin_Col_Allowed");
+            if (o.AllowedByContracts > 0.5) colonies.Row(L("ColByContracts"), F(o.AllowedByContracts), hint: "Fin_Sum_Contracts");
             var money = s.ColonyMoney();   // В5
             colonies.Row(L("ColTaken"), F(o.Taken), hint: "Fin_Sum_Colonies");
+            if (promised > 0) colonies.Row(L("RowPromised"), F(promised), hint: "Fin_Sum_Promised");
             colonies.Row(L("ColLeft"), money.LeftText, hint: "Fin_Col_Left");
             if (o.Sums > 0) colonies.Row(L("ColZero", F(o.SeveranceAtZeroSums)), F(o.AllowedAtZeroSums));
             colonies.Row(L("ColNeed"), money.NeedText, money.Short && o.Taken > 0 ? HsStyle.Ember : (Color?)null, hint: "Fin_Col_Need");

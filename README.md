@@ -1,9 +1,9 @@
-# Homestead pack 0.10.0 (beta)
+# Homestead pack 0.11.0 (beta)
 
 ![A probe in orbit of Duna](images/duna.jpg)
 
-**Download:** the [latest release](https://github.com/genyk1p/HomesteadPack/releases): the pack `HomesteadPack-0.10.0.zip`, the list for CKAN
-`HomesteadPack-0.10.0.ckan` and the sources. Not the green «Code» button: that is only the source. What is new: [CHANGELOG.md](CHANGELOG.md).
+**Download:** the [latest release](https://github.com/genyk1p/HomesteadPack/releases): the pack `HomesteadPack-0.11.0.zip`, the list for CKAN
+`HomesteadPack-0.11.0.ckan` and the sources. Not the green «Code» button: that is only the source. What is new: [CHANGELOG.md](CHANGELOG.md).
 
 A career of colonies for Kerbal Space Program 1.12.5: you found bases, they mine and build for good, ships fly your routes by
 themselves, and everything costs money, people and time. The planets are 2.7 times larger (JNSQ), life support, radiation and
@@ -30,15 +30,23 @@ tell us what went wrong.
 1. Copy the whole folder of the game to a new place, for example `C:\KSP_Homestead`. If it had mods, then in the copy keep only `Squad`
    and `SquadExpansion` in `GameData`, and delete the folder `CKAN`: it lists the old mods as installed, and CKAN would skip them. Start the game once and quit: it must reach the main menu.
 2. In CKAN add this folder as a game instance (File, Manage game instances) and choose it. Refresh the list of mods.
-3. File, *Install from .ckan...*, choose `HomesteadPack-0.10.0.ckan` from the download. Do **not** tick recommended or suggested mods. From a
-   command line: `ckan install --no-recommends -c HomesteadPack-0.10.0.ckan`.
-4. Unpack `HomesteadPack-0.10.0.zip` into the folder of the game, so that `GameData` lies over `GameData`. Agree to replace files: they are the
+3. File, *Install from .ckan...*, choose `HomesteadPack-0.11.0.ckan` from the download. Do **not** tick recommended or suggested mods. From a
+   command line: `ckan install --no-recommends -c HomesteadPack-0.11.0.ckan`.
+4. Unpack `HomesteadPack-0.11.0.zip` into the folder of the game, so that `GameData` lies over `GameData`. Agree to replace files: they are the
    changed files listed in `HomesteadPack/KSPIE-CHANGES.md` and two fixes listed in `HomesteadPack/CREDITS.md`.
 5. Start the game. The first start is long and **stops for a question**: KSP Community Fixes asks whether to keep a cache of converted
    textures. Press *Yes* (0.3 GB on the disk, faster starts); until you answer, the loading bar stands still. Then Module Manager applies
    some 65 000 patches. On a fast computer (Ryzen 5 9600X, NVMe disk) the first start takes about two minutes, the next ones one.
 
 Do not update the mods in CKAN afterwards: the pack is made for these versions. If CKAN did replace something, unpack the archive again.
+
+## Updating from 0.10.0
+
+1. Copy your save (its folder in `saves`): the update converts it, and a converted save does not go back to the old version.
+2. Quit the game and unpack the new `HomesteadPack-0.11.0.zip` over the old one, agree to replace files. CKAN has nothing to do: its mods are the same.
+3. Start the game and load the career. Ships and bases are converted when they are loaded; what changes for them is at the top of `HomesteadPack/CHANGELOG.md`.
+
+From 0.9.4 install the pack anew, by the steps above.
 
 ## Before the first flight
 
@@ -61,7 +69,8 @@ And two things to set:
 ## Good to know
 
 - Your ships are built by the ships department: «Launch» puts a ship in a queue, it needs money and days. Flown ships come back to the list.
-- Homestead's windows are on the toolbar of the Space Center. A «?» beside a caption explains it when the mouse is over it.
+- Homestead's windows are on the toolbar of the Space Center. A «?» beside a caption explains it when the mouse is over it,
+  a «?» in the title of a window opens the help about that window. New here? Open the help and begin with «Where to start».
 - **If you change the language of the game**, delete `ModuleManager.ConfigCache`, `ModuleManager.ConfigSHA`, `ModuleManager.Physics` and
   `ModuleManager.TechTree` in `GameData`: they keep the names of the old language, and some field trials would not count.
 - Texts are in English and Russian.
@@ -113,10 +122,10 @@ And patches: folders `zzz_*` (balance, missing numbers, parts hidden because the
 ## Licenses and credits
 
 See [CREDITS.md](CREDITS.md), [KSPIE-CHANGES.md](KSPIE-CHANGES.md) and [Licenses](Licenses). The sources of our mods are in [sources](sources), the changed KSP Interstellar
-Extended has a repository of its own: https://github.com/genyk1p/KSP-Interstellar-Extended. All of them together, as this version was built, are in `HomesteadPack-0.10.0-source.zip` of the release. The pack is not affiliated with the authors of the mods it stands on, nor with the
+Extended has a repository of its own: https://github.com/genyk1p/KSP-Interstellar-Extended. All of them together, as this version was built, are in `HomesteadPack-0.11.0-source.zip` of the release. The pack is not affiliated with the authors of the mods it stands on, nor with the
 makers of Kerbal Space Program.
 
 ## AI disclosure
 
-Homestead, our mods, the patches and these texts are written together with Claude Code (Anthropic), model Claude Opus 5.5: the AI wrote the
-code, the author set the design, decided the rules and tested in game.
+Homestead, our mods, the patches and these texts are written together with Claude Code (Anthropic), models Claude Opus 5.5 and 5.6: the AI wrote the
+code and made the models of the buildings, after sketches drawn with ChatGPT; the author set the design, decided the rules and tested in game.

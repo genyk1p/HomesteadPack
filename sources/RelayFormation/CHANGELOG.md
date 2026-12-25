@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 — unreleased
+
+- A long tooltip stays on the screen: near an edge it moves to where there is room for it.
+
 ## 0.3.0 — unreleased
 
 - Several planes (stage 2 of the author's plan): the field «Planes» with the angle between their nodes (empty — 180° / planes

@@ -10,14 +10,14 @@ using UnityEngine;
 namespace Homestead.ColonyUI
 {
     /// <summary>
-    /// The tab «Обучение» of the colonies window at the space center (the old window's Training.TrainingTab; roadmap item 18): the
+    /// The tab «Обучение» of the colonies window: the place on top — the space center (in its scene, this file) or a base with an academy (TrainingTab.Bases.cs). The space center: the
     /// rules (a star's price and time), the teachers of the Space Center — the level each teaches to, when he retires, «Снять»
     /// (or «ведёт занятия» while a course runs) — and «Назначить учителя...» with the free kerbals who may teach a profession with no
     /// teacher yet; the courses running (who, from and to which star, the teacher, the time left and its end); and for each free
     /// teacher the kerbals he may teach, with a button for each level up to his cap (its price and time). The answer of the last
     /// button is the Wheat line under the rules. Rebuilt when who teaches, studies or may study changes; the times are written in place.
     /// </summary>
-    public class TrainingTab : ColonyTab
+    public partial class TrainingTab : ColonyTab
     {
         const string Zone = TrainingRules.ZONE_KSC;
         // a course's row: the teacher's name keeps about 150 (250 for the student left it 80 and «учитель: ...»)
@@ -41,6 +41,7 @@ namespace Homestead.ColonyUI
         public override void Build(Transform body)
         {
             var t = Section(body);
+            BuildPlace(t);
             rules = HsUi.Text(t, "", HsStyle.SizeLabel, HsStyle.Lichen);
             message = HsUi.Text(t, "", HsStyle.SizeLabel, HsStyle.Wheat);
             HsUi.Show(message, false);
@@ -72,6 +73,9 @@ namespace Homestead.ColonyUI
             var scenario = TrainingScenario.Instance;
             var roster = HighLogic.CurrentGame?.CrewRoster;
             bool off = scenario == null || roster == null;
+            string zone = off ? null : Place();
+            off |= zone == null;
+            HsUi.Set(none, scenario == null || roster == null ? T("NotAvailable") : C("NoPlacesTip"));
             bool changed = false;
             if (none.gameObject.activeSelf != off)
             {
@@ -85,6 +89,8 @@ namespace Homestead.ColonyUI
                 state.Add("none: " + none.text);
                 return changed;
             }
+            state.Add("place: " + zone);
+            if (zone != Zone) return RefreshBase(scenario, zone) || changed;
             HsUi.Set(rules, HsText.Format("#LOC_Homestead_Training_Rules",
                 HomesteadUnits.Format(TrainingRules.Fee), KSPUtil.PrintDateDeltaCompact(TrainingRules.HalfYear, false, false)));
             if (message.gameObject.activeSelf) state.Add("message: " + message.text);
@@ -129,14 +135,7 @@ namespace Homestead.ColonyUI
         void Rebuild(TrainingScenario scenario, List<TrainingTeacher> teachers, List<ProtoCrewMember> candidates,
                      List<TrainingCourse> courses, List<TrainingTeacher> free, Dictionary<string, List<ProtoCrewMember>> students)
         {
-            refreshers.Clear();
-            built.Clear();
-            for (int i = content.childCount - 1; i >= 0; i--)
-            {
-                var child = content.GetChild(i).gameObject;
-                child.SetActive(false);
-                UnityEngine.Object.Destroy(child);
-            }
+            Clear();
             var t = content.transform;
 
             // the teachers of the Space Center
@@ -275,6 +274,7 @@ namespace Homestead.ColonyUI
             var scenario = TrainingScenario.Instance;
             var roster = HighLogic.CurrentGame?.CrewRoster;
             if (scenario == null || roster == null) return "no training here";
+            if (what == "base" || place != Zone) return PressBase(what, arg);
             switch (what)
             {
                 case "candidates":

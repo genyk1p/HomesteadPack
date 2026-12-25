@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Homestead.Colonies.Core;
+using Homestead.Milestones.Core;
 
 // Pure logic of the finance module (todo/finance-module-tz.md, step 1; rules — tools/wolf_economy/economy/rules_finance.txt,
 // ФН1–ФН30). No KSP or Unity types here: these files are also compiled into Homestead.Tests and tested without the game.
@@ -83,6 +84,9 @@ namespace Homestead.Finance.Core
         /// <summary>SCANsat survey milestones (todo/scan-milestones-tz.md, СВ-6; rules_scan.txt СК9): coverage of each scan, %, and
         /// points per unit of the body's recoveryValue of the milestones «map» and «resources».</summary>
         public double ScanMilestoneCoverage, ScanMapPointsPerRv, ScanResourcesPointsPerRv;
+        /// <summary>Milestones of relay networks (todo/comm-milestones-tz.md СВЗ-6; balance.toml comm_milestones). Read by Milestones/, not by the
+        /// finance module.</summary>
+        public readonly CommNumbers Comm = new CommNumbers();
         public double RetireTermMinYears, RetireTermMaxYears;
         /// <summary>Long-flight bonus, funds per whole day and per whole year of a flight; the term grows by this share of
         /// a flight's time (ФН30).</summary>
@@ -250,6 +254,33 @@ namespace Homestead.Finance.Core
             }
             m.SerialPayloadModules = Names("serial_payload_modules");
             m.SerialFairingModules = Names("serial_fairing_modules");
+            string OneName(string key)
+            {
+                var r = Names(key);
+                if (r.Length > 1) missing.Add(key + " (one name)");
+                return r.FirstOrDefault();
+            }
+            int Whole(string key)
+            {
+                double v = D(n, key);
+                if (double.IsNaN(v)) return 0;
+                if (v >= 1 && v == Math.Floor(v) && v <= 1e6) return (int)v;
+                missing.Add(key + ": a whole number >= 1");
+                return 0;
+            }
+            m.Comm.PointsPerRv = D(n, "comm_points_per_rv");
+            m.Comm.Level1Share = D(n, "comm_level1_share");
+            m.Comm.Level2Share = D(n, "comm_level2_share");
+            m.Comm.MinSignal = D(n, "comm_min_signal");
+            m.Comm.HorizonDays = D(n, "comm_horizon_days");
+            m.Comm.TimeSamples = Whole("comm_time_samples");
+            m.Comm.SurfacePoints = Whole("comm_surface_points");
+            m.Comm.RecheckDays = D(n, "comm_recheck_days");
+            m.Comm.MaxWarp = D(n, "comm_max_warp");
+            m.Comm.HintRadii = D(n, "comm_hint_radii");
+            m.Comm.HintSoiShare = D(n, "comm_hint_soi_share");
+            m.Comm.PointAntenna = OneName("comm_point_antenna");
+            m.Comm.HintAntenna = OneName("comm_hint_antenna");
             var term = List(n, "retire_term_years");
             if (term.Length == 2)
             {
@@ -322,6 +353,16 @@ namespace Homestead.Finance.Core
                 if (m.SerialScaleUnits <= 0) missing.Add("serial_scale_units > 0");
                 if (m.SerialResetPerShare < 0) missing.Add("serial_reset_per_share >= 0");
                 if (m.SerialFpTol < 0 || m.SerialFpTol >= 1) missing.Add("serial_fp_tol in [0, 1)");
+                var c = m.Comm;
+                if (c.PointsPerRv < 0) missing.Add("comm_points_per_rv >= 0");
+                if (c.Level1Share <= 0 || c.Level2Share > 1 || c.Level2Share < c.Level1Share)
+                    missing.Add("0 < comm_level1_share <= comm_level2_share <= 1");
+                if (c.MinSignal <= 0 || c.MinSignal >= 1) missing.Add("comm_min_signal in (0, 1)");
+                if (c.HorizonDays <= 0) missing.Add("comm_horizon_days > 0");
+                if (c.RecheckDays <= 0) missing.Add("comm_recheck_days > 0");
+                if (c.MaxWarp < 1) missing.Add("comm_max_warp >= 1");
+                if (c.HintRadii <= 1) missing.Add("comm_hint_radii > 1");
+                if (c.HintSoiShare <= 0 || c.HintSoiShare >= 1) missing.Add("comm_hint_soi_share in (0, 1)");
                 foreach (var (name, row) in new[] { ("depot_first", m.DepotFirst), ("depot_repeat", m.DepotRepeat),
                              ("depot_home_surface", m.DepotHomeSurface), ("depot_home_orbit", m.DepotHomeOrbit) })
                     if (row.Funds < 0 || row.Rep < 0 || row.Science < 0) missing.Add(name + "_funds, _rep, _science >= 0");

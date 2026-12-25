@@ -50,7 +50,7 @@ namespace Homestead.Construction
     /// The plan of a base (ECONOMY_draft.txt 24.11, Р87–Р90; stage 7, portion 7.2) as the game sees it: the base's circle cut into 10 m
     /// cells round its centre (Core/PlanGrid), the ground under a cell's slab (25 points, Core/SlabRules — a cell's tonnes, or that its
     /// ground did not read, are kept for the session: the ground does not change), what holds a cell — a module or a slab of the plan (PlanCell), a work's square, the
-    /// depot's zone, the pad, a vessel (loaded — by its parts, unloaded — by its place and the size recorded while it was loaded, Р89;
+    /// depot's zone, the landing pads, a vessel (loaded — by its parts, unloaded — by its place and the size recorded while it was loaded, Р89;
     /// flags and kerbals on EVA do not count),
     /// and the squares a batch gets (Р33 «партия одной кнопкой»; the player moves them in the plan's window, BasePlanWindow). A node with no base of coordinates has no plan: its squares have no cell.
     /// </summary>
@@ -200,7 +200,7 @@ namespace Homestead.Construction
 
         // ------------------------------------------------------------------ what holds the cells
 
-        /// <summary>What holds the cells of a base: modules, slabs, works, the depot's zone and the pad (<see cref="Held"/>), the
+        /// <summary>What holds the cells of a base: modules, slabs, works, the depot's zone and the pads (<see cref="Held"/>), the
         /// slabs no module stands on and no work holds (<see cref="EmptySlabs"/>), the vessels (<see cref="Vessels"/>, a cell — the
         /// first vessel's name).</summary>
         internal sealed class Taken
@@ -208,6 +208,9 @@ namespace Homestead.Construction
             public readonly HashSet<GridCell> Held = new HashSet<GridCell>();
             public readonly Dictionary<GridCell, PlanCell> EmptySlabs = new Dictionary<GridCell, PlanCell>();
             public readonly Dictionary<GridCell, string> Vessels = new Dictionary<GridCell, string>();
+            /// <summary>The cells of the marks of landing places. They hold nothing — a building or a pad may be set there and the mark goes —;
+            /// only what the mod sets by itself goes round them.</summary>
+            public readonly HashSet<GridCell> Marks = new HashSet<GridCell>();
             /// <summary>8.5: the reactors' zones round the base; null — not in force.</summary>
             public ZoneMap Zones;
 
@@ -223,14 +226,16 @@ namespace Homestead.Construction
             t.Zones = BaseZones.MapOf(site, b);
             Hold(t, body, biome, site, b);
             if (b != null)
+                foreach (var m in Passengers.PassengersScenario.MarksOf(body, biome)) t.Marks.UnionWith(SquareOf(site, b, m.Latitude, m.Longitude));
+            if (b != null)
                 foreach (var v in VesselsOn(b, site, except))
                     foreach (var c in v.Cells)
                         if (!t.Vessels.ContainsKey(c)) t.Vessels[c] = v.Name;
             return t;
         }
 
-        /// <summary>The cells something of the base's own holds — modules with their fields, slabs, works, the pad —, without the depot's
-        /// square: a power line goes over none of them (SiteLines).</summary>
+        /// <summary>The cells something of the base's own holds — modules with their fields, slabs, works, the pads with their ramps —, without the
+        /// depot's square: a power line goes over none of them (SiteLines). Not the marks: a line may go over one.</summary>
         internal static HashSet<GridCell> BuiltCells(string body, string biome, BaseSite site, CelestialBody b)
         {
             var t = new Taken();
@@ -238,6 +243,47 @@ namespace Homestead.Construction
             t.Held.UnionWith(t.EmptySlabs.Keys);
             t.Held.RemoveWhere(PlanGrid.DepotZone);
             return t.Held;
+        }
+
+        /// <summary>The middles of the landing places of a base on its plan, m: the pads, those being built, the marks.</summary>
+        internal static List<(double E, double N)> PlacesOf(BaseSite site, CelestialBody b) =>
+            Passengers.PassengersScenario.PadsOf(site.Body, site.Name).Select(p => (p.Latitude, p.Longitude))
+                .Concat(ConstructionScenario.JobsOf(site.Body, site.Name).Where(j => j.IsPadPour).Select(j => (j.PadLat, j.PadLon)))
+                .Concat(Passengers.PassengersScenario.MarksOf(site.Body, site.Name).Select(m => (m.Latitude, m.Longitude)))
+                .Select(p => PlanGrid.Local(site.Latitude, site.Longitude, p.Item1, p.Item2, b.Radius)).Where(p => !double.IsNaN(p.East)).Select(p => (p.East, p.North)).ToList();
+
+        /// <summary>The cells of the plan under the square of a landing place.</summary>
+        internal static List<GridCell> SquareOf(BaseSite site, CelestialBody b, double lat, double lon)
+        {
+            var (e, n) = PlanGrid.Local(site.Latitude, site.Longitude, lat, lon, b.Radius);
+            return double.IsNaN(e) ? new List<GridCell>() : PadPlaces.SquareCells(e, n);
+        }
+
+        /// <summary>How far the north at a place of the base is turned to the east from the plan's, degrees — nothing but near a pole.</summary>
+        internal static double TurnAt(BaseSite site, CelestialBody b, double lat, double lon)
+        {
+            var (e, n) = PlanGrid.Local(site.Latitude, site.Longitude, lat, lon, b.Radius);
+            var (la, lo) = PlanGrid.At(lat, lon, 0, 100, b.Radius);
+            var (e1, n1) = PlanGrid.Local(site.Latitude, site.Longitude, la, lo, b.Radius);
+            return double.IsNaN(e) || double.IsNaN(e1) ? 0 : Math.Atan2(e1 - e, n1 - n) * 180 / Math.PI;
+        }
+
+        /// <summary>ПЛ2: something is set on <paramref name="cells"/> — the marks of landing places there go, and the player is told.</summary>
+        internal static void DropMarks(string body, string biome, IEnumerable<GridCell> cells)
+        {
+            var marks = Passengers.PassengersScenario.MarksOf(body, biome);
+            var site = marks.Count == 0 ? null : SiteOf(body, biome);
+            var b = FlightGlobals.GetBodyByName(body);
+            if (site == null || b == null) return;
+            var set = new HashSet<GridCell>(cells);
+            // the names first: they are by the order among those that are there
+            var gone = marks.Where(m => SquareOf(site, b, m.Latitude, m.Longitude).Any(set.Contains)).Select(m => (Mark: m, Name: Passengers.PassengersScenario.NameOf(m))).ToList();
+            foreach (var (mark, name) in gone)
+            {
+                if (!Passengers.PassengersScenario.RemoveMark(mark)) continue;
+                Debug.Log($"[Homestead] pads: mark #{mark.Id} of {body}:{biome} goes: something is set in its square");
+                Messenger.DisplayMessage(Localizer.Format("#LOC_Homestead_Pad_MarkDropped", name, site.Name));
+            }
         }
 
         /// <summary>What is the base's own put in <paramref name="t"/>: all but the vessels and the zones.</summary>
@@ -250,6 +296,7 @@ namespace Homestead.Construction
             foreach (var j in ConstructionScenario.JobsOf(body, biome))
             {
                 if (j.IsSlab && j.HasCell) t.Held.Add(j.Cell);
+                t.Held.UnionWith(j.PadCells);
                 foreach (var q in j.Squares)
                 {
                     foreach (var c in q.Cells) t.Held.Add(c);
@@ -263,18 +310,10 @@ namespace Homestead.Construction
                 if (c.HasModule || heldSlabs.Contains(c.Id)) t.Held.Add(c.Cell);
                 else if (c.HasSlab && !t.Held.Contains(c.Cell)) t.EmptySlabs[c.Cell] = c;
             }
-            var pad = Passengers.PassengersScenario.PadOf(body, biome);
-            if (pad != null && b != null)
-            {
-                var (pe, pn) = PlanGrid.Local(site.Latitude, site.Longitude, pad.Latitude, pad.Longitude, b.Radius);
-                double half = Passengers.Core.TerminalRules.PadHalfSideM;
-                if (!double.IsNaN(pe))
-                    foreach (var c in PlanGrid.Covered(pe, pn, half * Math.Sqrt(2)))
-                    {
-                        var (mx, my) = PlanGrid.Middle(c);
-                        if (Math.Abs(mx - pe) < half + PlanGrid.CellM / 2 && Math.Abs(my - pn) < half + PlanGrid.CellM / 2) t.Held.Add(c);
-                    }
-            }
+            if (b != null)
+                foreach (var pad in Passengers.PassengersScenario.PadsOf(body, biome))
+                    if (pad.Cells.Count > 0) t.Held.UnionWith(pad.Cells);
+                    else t.Held.UnionWith(SquareOf(site, b, pad.Latitude, pad.Longitude));   // its ground was not felt yet: the square alone
         }
 
         /// <summary>A vessel on the ground of a base (VesselsOn): its id and name, the cells it holds; whether kerbals are aboard, it
@@ -285,6 +324,14 @@ namespace Homestead.Construction
             public string Name = "";
             public List<GridCell> Cells = new List<GridCell>();
             public bool Crewed, Loaded, Active, Splashed;
+            public double Lat, Lon;
+
+            /// <summary>ПЛ16: its box comes into the very square of 20 × 20 m of a landing place there (not into the cells round it).</summary>
+            public bool Takes(CelestialBody b, double lat, double lon)
+            {
+                Passengers.Core.TerminalRules.Offset(lat, lon, Lat, Lon, b.Radius, out double n, out double e);
+                return ConstructionScenario.SizeOf(Id) is Footprint f ? PadPlaces.InSquare(e, n, f) : PadPlaces.InSquare(e, n, UnloadedM);
+            }
         }
 
         /// <summary>Р89: the vessels on the ground of the base and the cells each holds — an unloaded one by its place (the live
@@ -322,7 +369,7 @@ namespace Homestead.Construction
                 }
                 list.Add(new PlanVessel
                 {
-                    Id = v.id, Name = v.vesselName ?? "", Cells = cells.ToList(), Crewed = v.GetCrewCount() > 0, Loaded = true, Active = v == active,
+                    Id = v.id, Name = v.vesselName ?? "", Lat = v.latitude, Lon = v.longitude, Cells = cells.ToList(), Crewed = v.GetCrewCount() > 0, Loaded = true, Active = v == active,
                     Splashed = v.Splashed,
                 });
             }
@@ -337,7 +384,7 @@ namespace Homestead.Construction
                     if (double.IsNaN(e) || e * e + n * n > reach) continue;
                     list.Add(new PlanVessel
                     {
-                        Id = v.id, Name = v.vesselName ?? "", Cells = HeldUnloaded(e, n, v.id), Crewed = (v.protoVessel?.GetVesselCrew()?.Count ?? 0) > 0,
+                        Id = v.id, Name = v.vesselName ?? "", Lat = v.latitude, Lon = v.longitude, Cells = HeldUnloaded(e, n, v.id), Crewed = (v.protoVessel?.GetVesselCrew()?.Count ?? 0) > 0,
                         Active = v == active, Splashed = v.situation == Vessel.Situations.SPLASHED,
                     });
                 }
@@ -352,7 +399,7 @@ namespace Homestead.Construction
                 if (double.IsNaN(e) || e * e + n * n > reach) continue;
                 list.Add(new PlanVessel
                 {
-                    Id = pv.vesselID, Name = pv.vesselName ?? "", Cells = HeldUnloaded(e, n, pv.vesselID), Crewed = (pv.GetVesselCrew()?.Count ?? 0) > 0,
+                    Id = pv.vesselID, Name = pv.vesselName ?? "", Lat = pv.latitude, Lon = pv.longitude, Cells = HeldUnloaded(e, n, pv.vesselID), Crewed = (pv.GetVesselCrew()?.Count ?? 0) > 0,
                     Splashed = pv.situation == Vessel.Situations.SPLASHED,
                 });
             }
@@ -425,17 +472,45 @@ namespace Homestead.Construction
             return VesselsOn(b, site).FirstOrDefault(v => v.Cells.Any(want.Contains));
         }
 
-        /// <summary>Р91, Р92: the cells of the works of body:biome — their squares and their slabs' («за стройкой» from the
-        /// queueing).</summary>
+        /// <summary>Р91, Р92: the cells of the works of body:biome — their squares, their slabs' and those under the landing pads («за стройкой» from
+        /// the queueing).</summary>
         public static HashSet<GridCell> WorkCells(string body, string biome)
         {
             var cells = new HashSet<GridCell>();
             foreach (var j in ConstructionScenario.JobsOf(body, biome))
             {
                 if (j.IsSlab && j.HasCell) cells.Add(j.Cell);
+                cells.UnionWith(j.PadCells);
                 foreach (var q in j.Squares) cells.UnionWith(q.Cells);
             }
             return cells;
+        }
+
+        /// <summary>ПЛ16: the vessel is where the brigades carry vessels from — in the cells of a work, or in the square of a landing pad or of a mark.</summary>
+        internal static bool InTheWay(string body, string biome, PlanVessel v)
+        {
+            if (v.Cells.Any(WorkCells(body, biome).Contains)) return true;
+            var b = FlightGlobals.GetBodyByName(body);
+            return b != null && Passengers.PassengersScenario.PadsOf(body, biome).Select(p => (p.Latitude, p.Longitude))
+                .Concat(Passengers.PassengersScenario.MarksOf(body, biome).Select(m => (m.Latitude, m.Longitude))).Any(p => v.Takes(b, p.Item1, p.Item2));
+        }
+
+        /// <summary>A flag or a kerbal outside on the ground within <paramref name="reach"/> m of the square of a landing place, loaded or not (its name);
+        /// null — none. They do not take a cell (<see cref="VesselsOn"/> passes them by), but a hard pad would come out round them.</summary>
+        internal static string LooseOn(CelestialBody b, double lat, double lon, double reach)
+        {
+            if (b == null) return null;
+            bool Near(double la, double lo)
+            {
+                Passengers.Core.TerminalRules.Offset(lat, lon, la, lo, b.Radius, out double n, out double e);
+                return PadPlaces.InSquare(e, n, 1 + reach);
+            }
+            bool Loose(VesselType t) => t == VesselType.Flag || t == VesselType.EVA;
+            if (LiveVessels)
+                return FlightGlobals.Vessels.Where(v => v != null && v.mainBody == b && (Loose(v.vesselType) || v.isEVA) && v.state != Vessel.State.DEAD
+                                                        && (v.loaded ? v.LandedOrSplashed : OnGround(v.situation)) && Near(v.latitude, v.longitude)).Select(v => v.vesselName ?? "").FirstOrDefault();
+            return (HighLogic.CurrentGame?.flightState?.protoVessels ?? new List<ProtoVessel>())
+                .Where(p => p != null && Loose(p.vesselType) && OnGround(p.situation) && BodyOf(p) == b && Near(p.latitude, p.longitude)).Select(p => p.vesselName ?? "").FirstOrDefault();
         }
 
         /// <summary>
@@ -499,7 +574,9 @@ namespace Homestead.Construction
         /// point and the corners of its recorded size, or of a disc of 5 m: no part of it goes into the ground on another slope) and
         /// <see cref="CarryLiftM"/> more; its turn on the ground the same. Unloaded: its place — the snapshot's first (it is what a
         /// save keeps), then the live Vessel's; loaded (not the active one): put on rails and moved — it comes off them where it stands
-        /// now, as a landed vessel does that the player comes near. False with <paramref name="why"/> — nothing moved.
+        /// now, as a landed vessel does that the player comes near. The height is by the formula of the ground, up to 2 m off the ground as it
+        /// is drawn and off the top of a pad: the game is let to set the vessel itself, by a ray, on what is under it when it comes off the rails
+        /// (<see cref="SettleItself"/>). False with <paramref name="why"/> — nothing moved.
         /// </summary>
         internal static bool Carry(Vessel v, ProtoVessel pv, BaseSite site, CelestialBody b, GridCell shift, out double lat, out double lon, out string why)
         {
@@ -552,8 +629,10 @@ namespace Homestead.Construction
                 v.longitude = lon;
                 v.altitude = alt;
                 Place(v, b, lat, lon, alt);
+                SettleItself(v, pv);
                 return true;
             }
+            SettleItself(v, pv);
             if (pv != null)
             {
                 pv.latitude = lat;
@@ -568,6 +647,20 @@ namespace Homestead.Construction
                 if (HighLogic.LoadedSceneIsFlight) Place(v, b, lat, lon, alt);
             }
             return true;
+        }
+
+        /// <summary>The detail of the ground the vessel stood on is forgotten: coming off the rails the game puts it on what is under it — the ground or a pad
+        /// (Vessel.GoOffRails, CheckGroundCollision; so the stock sets its ground experiments).</summary>
+        static void SettleItself(Vessel v, ProtoVessel pv)
+        {
+            if (v != null)
+            {
+                v.PQSminLevel = v.PQSmaxLevel = 0;
+                v.skipGroundPositioning = false;
+            }
+            if (pv == null) return;
+            pv.PQSminLevel = pv.PQSmaxLevel = 0;
+            pv.skipGroundPositioning = false;
         }
 
         /// <summary>A moved vessel's transform put where its latitude, longitude and altitude now say (they are set already: a failure
@@ -668,6 +761,17 @@ namespace Homestead.Construction
                    ?? PickInOrder(site, b, takenNow(), modules, rest.Concat(cores), false, out refusal);
         }
 
+        /// <summary>
+        /// ПЛ14: a building with people keeps off the landing places by the advice (100 m) and nothing is set on a mark — first; no such cell — nearer to them;
+        /// none either — on the marks (they go when the batch is queued: <see cref="DropMarks"/>). An empty slab is taken as before: it lies there already.
+        /// </summary>
+        enum Pass
+        {
+            Advice,
+            OffMarks,
+            Any,
+        }
+
         /// <paramref name="fields"/> false — without the modules' fields (7.5): they stand all the same, their cells alone on the plan.
         static List<PickedSquare> PickInOrder(BaseSite site, CelestialBody b, Taken taken, IList<SquareWant> modules, IEnumerable<int> order,
                                               bool coresAtEdge, out string refusal, bool fields = true)
@@ -677,19 +781,29 @@ namespace Homestead.Construction
             var ring = PlanGrid.ByDistance(site.Radius);
             var zones = taken.Zones;
             int people = (zones?.People.Count ?? 0) + modules.Count(m => m.Kind?.People == true);
-            foreach (int at in order)
+            var places = CampSites.Pads == null ? new List<(double E, double N)>() : PlacesOf(site, b);
+            double advice = CampSites.Pads?.AdviceM ?? 0;
+            // null — a square found; else why not on this pass
+            string Set(int at, Pass pass)
             {
                 var want = modules[at];
                 string title = want.Title;
                 bool slab = want.Slab;
                 var sq = new PickedSquare { Title = title, NeedsSlab = slab, HasCell = true, Key = want.Key, Kind = want.Kind };
                 bool Allowed(GridCell c) => zones == null || zones.Allows(c, want.Kind, site.Radius);
+                bool Open(GridCell c) => taken.Free(c) && (pass == Pass.Any || !taken.Marks.Contains(c));
+                bool OffPlaces(GridCell c)
+                {
+                    if (pass != Pass.Advice || places.Count == 0 || want.Kind?.People != true || BaseZones.IsTerminal(want.Key)) return true;
+                    var (ce, cn) = PlanGrid.Middle(c);
+                    return places.All(p => PadPlaces.EdgeM(p, ce, cn) >= advice - 1e-6);
+                }
                 // 7.5: the cells of its field round the cell, of the free ones
                 int cells = fields ? FieldCells(site, want.Key) : 0;
                 bool noField = false;
                 bool Room(GridCell c)
                 {
-                    sq.Field = AreaRules.Field(c, cells, f => PlanGrid.Inside(f, site.Radius) && taken.Free(f));
+                    sq.Field = AreaRules.Field(c, cells, f => PlanGrid.Inside(f, site.Radius) && Open(f));
                     if (sq.Field.Count == cells) return true;
                     noField = true;
                     return false;
@@ -704,24 +818,20 @@ namespace Homestead.Construction
                 // a reactor at the edge: the buildings with people of the batch still to place; -1 — another module
                 int left = coresAtEdge && zones != null && want.Kind?.Zone != null
                     ? modules.Where((m, i) => picked[i] == null && m.Kind?.People == true).Count() : -1;
-                var empty = slab ? taken.EmptySlabs.Where(kv => Allowed(kv.Key) && (left < 0 || zones.LeavesRoom(ring, taken.Free, kv.Key, want.Kind, left))
+                var empty = slab ? taken.EmptySlabs.Where(kv => Allowed(kv.Key) && (left < 0 || zones.LeavesRoom(ring, Open, kv.Key, want.Kind, left))
                                                                 && Room(kv.Key)).ToList() : null;
                 if (left >= 0 && (empty == null || empty.Count == 0))
                 {
-                    var edge = zones.AtEdge(ring, taken.Free, want.Kind, site.Radius, left);
+                    var edge = zones.AtEdge(ring, Open, want.Kind, site.Radius, left);
                     // on a slab — the flattest of them (Р90)
                     if (slab)
                         edge = edge.Select(c => (C: c, T: SlabTonnes(b, site, c))).Where(x => !double.IsNaN(x.T)).OrderBy(x => x.T).Select(x => x.C).ToList();
                     int fits = edge.FindIndex(Room);
-                    if (fits < 0)
-                    {
-                        refusal = noField ? NoField(site, title, cells) : BaseZones.Refusal(site, title, want.Kind, people);
-                        return null;
-                    }
+                    if (fits < 0) return noField ? NoField(site, title, cells) : BaseZones.Refusal(site, title, want.Kind, people);
                     sq.Cell = edge[fits];
                     if (slab) CountSlab(sq, b, site);
                     Take(sq.Cell);
-                    continue;
+                    return null;
                 }
                 if (empty != null && empty.Count > 0)
                 {
@@ -732,13 +842,13 @@ namespace Homestead.Construction
                     Room(best.Key);
                     taken.EmptySlabs.Remove(best.Key);
                     Take(best.Key);
-                    continue;
+                    return null;
                 }
                 bool found = false, barred = false;
                 if (!slab)
                     foreach (var c in ring)
                     {
-                        if (!taken.Free(c)) continue;
+                        if (!Open(c) || !OffPlaces(c)) continue;
                         if (!Allowed(c))
                         {
                             barred = true;
@@ -756,7 +866,7 @@ namespace Homestead.Construction
                     bool unread = false;
                     foreach (var c in ring)
                     {
-                        if (!taken.Free(c)) continue;
+                        if (!Open(c) || !OffPlaces(c)) continue;
                         if (!Allowed(c))
                         {
                             barred = true;
@@ -774,11 +884,7 @@ namespace Homestead.Construction
                         }
                         if (last) break;
                     }
-                    if (!found && unread)
-                    {
-                        refusal = Localizer.Format("#LOC_Homestead_Slab_GroundUnread", title);
-                        return null;
-                    }
+                    if (!found && unread) return Localizer.Format("#LOC_Homestead_Slab_GroundUnread", title);
                     if (found)
                     {
                         Room(sq.Cell);   // the last cell looked at may be another
@@ -786,13 +892,38 @@ namespace Homestead.Construction
                     }
                 }
                 if (!found)
-                {
-                    refusal = noField ? NoField(site, title, cells) : barred ? BaseZones.Refusal(site, title, want.Kind, people) : Localizer.Format("#LOC_Homestead_Slab_NoRoom", title, site.Name);
-                    return null;
-                }
+                    return noField ? NoField(site, title, cells) : barred ? BaseZones.Refusal(site, title, want.Kind, people) : Localizer.Format("#LOC_Homestead_Slab_NoRoom", title, site.Name);
                 Take(sq.Cell);
+                return null;
+            }
+            // no places at the base — one pass, as ever
+            var passes = places.Count == 0 ? new[] { Pass.Any } : new[] { Pass.Advice, Pass.OffMarks, Pass.Any };
+            foreach (int at in order)
+            {
+                foreach (var pass in passes)
+                {
+                    refusal = Set(at, pass);
+                    if (refusal == null) break;
+                }
+                if (refusal != null) return null;
             }
             return picked.ToList();
+        }
+
+        /// <summary>ПЛ14: a building with people set by the player nearer to a landing place than the advice — a word, not a refusal; null — none is.</summary>
+        internal static string NearPlaces(string body, string biome, IEnumerable<PickedSquare> squares)
+        {
+            var n = CampSites.Pads;
+            var site = SiteOf(body, biome);
+            var b = FlightGlobals.GetBodyByName(body);
+            if (n == null || site == null || b == null) return null;
+            var places = PlacesOf(site, b);
+            var near = squares.Where(q => q.HasCell && q.Kind?.People == true && !BaseZones.IsTerminal(q.Key)).Select(q =>
+            {
+                var (e, no) = PlanGrid.Middle(q.Cell);
+                return (q.Title, M: places.Select(p => PadPlaces.EdgeM(p, e, no)).DefaultIfEmpty(double.PositiveInfinity).Min());
+            }).Where(x => x.M < n.AdviceM - 1e-6).OrderBy(x => x.M).ToList();
+            return near.Count == 0 ? null : Localizer.Format("#LOC_Homestead_Pad_NearPlaces", near[0].Title, PadTexts.M(Math.Floor(near[0].M)), PadTexts.M(n.AdviceM));
         }
 
         /// <summary>Р88 «доцентровка»: how far round a wanted cell the nearest fitting one is looked for, cells (решено разработчиком,
@@ -966,6 +1097,7 @@ namespace Homestead.Construction
                     if (ConstructionScenario.AddCell(cell)) Valve.DebtValve.Stood(body, biome, sq.Title, cell.Id);
                     placed.Add($"{sq.Title} {sq.Cell}");
                 }
+                DropMarks(body, biome, squares.SelectMany(q => new[] { q.Cell }.Concat(q.Field)));
                 if (placed.Count > 0)
                     Debug.Log($"[Homestead] plan: {body}:{biome} — at once on the plan: {string.Join(", ", placed.ToArray())}");
             }

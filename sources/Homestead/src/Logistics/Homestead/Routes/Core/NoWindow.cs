@@ -65,7 +65,7 @@ namespace Homestead.Routes.Core
     /// <summary>A leg of a sample against all days of departure (ECONOMY.md 8.4, Б4–Б5).</summary>
     public sealed class NoWindowLeg
     {
-        /// <summary>The leg's time, s (connection to connection, as the sample flew it).</summary>
+        /// <summary>The leg's time, s (from its departure to its arrival, as the sample flew it).</summary>
         public double TofS;
         /// <summary>Ideal Δv of the sample's own day of departure (its phase), m/s; NaN — no Lambert solution that day.</summary>
         public double IdealSample = double.NaN;

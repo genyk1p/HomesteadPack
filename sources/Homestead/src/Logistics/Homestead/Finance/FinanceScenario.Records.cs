@@ -249,7 +249,7 @@ namespace Homestead.Finance
                 Now = Now(), MonthSeconds = MonthSeconds,
                 Funds = Funding.Instance?.Funds ?? 0, WolfDebt = WolfDebt, Reputation = Reputation.CurrentRep,
                 NextPaydayNumber = NextPaydayNumber,   // ДН14: the next payday's income, the end of the grace
-                Upkeep = UpkeepTotalNow(), Wages = Math.Max(0, wages - leaves), Evumin = Math.Max(0, evumin - left), WolfRate = WolfRate(),
+                Upkeep = UpkeepTotalNow(), Wages = Math.Max(0, wages - leaves), Evumin = Math.Max(0, evumin - left), WolfRate = WolfRate(), ContractRate = ContractRate(),
                 RepInflow = RepInflow, FeesPaid = PaidByArticle("launch_fee"), OtherPaid = PaidByArticle("bonus"),
                 Launches = Launches,
             };

@@ -4,7 +4,7 @@ A continuation of a colony and logistics package for Kerbal Space Program 1.12: 
 
 Based on the code of Robert Palmer (RoverDude), GPL v3. Not affiliated with the original authors.
 
-Status: beta (0.9.32). It is made to be played inside a pack of other mods with a new career; see the pack's README.
+Status: beta (0.9.51). It is made to be played inside a pack of other mods with a new career; see the pack's README.
 
 ## What is different
 
@@ -30,6 +30,20 @@ loaded. What the crew eats, drinks and breathes is the ship's own and goes off i
   energy is the recipe's or the measured one (KSPIE's refineries, Kerbalism's processes, the stock converters, the liquefying tanks), the
   larger: a plant whose product another one aboard drank is paid for by it; from the declared power first. A process of no recipe, or of one closed by a field
   trial, is refused.
+- **What the model has no vein of** (0.9.34; Alumina, Borate, Spodumene of KSPIE's drill): the vein of Minerals pays for it, by what the plants aboard ate of it (dug less what is
+  left in the tanks), so many t a t by the product made of it (`RAW` in `Economy/Acceptance.cfg`, `JoinRules.MineralsFor`); no stream of Minerals comes of it. A battery of
+  KSPIE loses charge by itself, past its tank's arrow (`FNRadioactiveDecay`): that loss is not «lives by its reserve»
+  (`KspieSide.Fades`). The arrow does not stop its generator either: closed or open, such a tank is watched the same way, by what it lost over the whole count.
+- **Hydrazine is MonoPropellant** (0.9.50; `Homestead/Saves`): one substance, one resource. Both plants stay (`REFINERY_HYDRAZINE` keeps its key and makes MonoPropellant of ammonia). A save of an
+  older version turns over once, before a scenario reads its node (`ConfigSaveNode.Convert`, by a copy — whole or not at all): depots, modules, hoppers, routes and their ships, reserves, supplies; the
+  hauls by road; the ships of yards; the refuelling at ports; bookings. Steps × 0.251 down to a whole one (`ReplacedResource`), what the fleets lack of a step after it is reserved at once
+  (`TopUpFuel`). A sample flight on Hydrazine breaks. A hopper remembers the name of its cargo beside the number of USITools (`HopperLoadout`); one its depot has no record of pours nothing and
+  gives nothing back. The tanks themselves are the fork's work (`IFS_RESOURCE_REPLACEMENT`).
+- **A gas scoop** (0.9.49; the mode «Collect gas» of KSPIE's big dish, `ScoopOrbitKeeping` of the pack's fork, read by name — `KspieSide.Scoop`): one recipe a body, `SCOOP_<BODY>`,
+  the measure of a real scoop with its tanks, coolers and radiators (`Economy/Acceptance.cfg`). The ship's mass holds so much of it as it weighs, whatever the ship collects. The energy is the
+  measure's: from the node, from the ship's own reactor (its real mass is taken off the ship's), or from both — the tab shows what each way gives and costs before the measurement, and declares
+  the least power itself (`JoinRules.ScoopPower`, `ScoopOption`). Only the gases the ship has tanks for are given. For the measurement full tanks do not make the scoop wait (`ScoopMeasure`);
+  a scoop that stops ends it with its own reason. Refused: a scoop switched off, stopped or waiting for a docked ship; one that collects without an engine; an older KSPIE; Nara.
 - **A reactor on the ground** (0.9.25) joins only from where every building with people on a plan — the base's and its neighbours' — is out
   of its danger zone, the one the reactor's recipe has on a plan (with the zones in force; asked once, nothing is kept).
 - **The node** holds what the ship will take for the time of the measurement. «Accept» joins it for good: the price of the model's modules
@@ -38,6 +52,72 @@ loaded. What the crew eats, drinks and breathes is the ship's own and goes off i
 
 The numbers and the tables «reactor, process — recipe» are the economy model's: `Economy/Acceptance.cfg`. Switch: «Ship acceptance»
 (Homestead: colonies). Without Kerbalism there is no acceptance.
+
+### Kerbin's contracts (since 0.9.44)
+
+A base **on Kerbin's surface** signs a standing contract for a rare good: so many grams a day leave its stream for ever, and funds come for them every payday. Three goods: helium-3 (a drill of
+the regolith), platinum metals (the new «meteoric metal» of the craters of the Mun, Moho and Duna) and protein crystals (a laboratory in any orbit).
+
+- **The pay:** shelf × kg ÷ (kg + shelf ÷ first price), one curve for all the bases and every place of mining: the more is brought in all, the less a kilogram pays, and the whole pay still
+  grows. A contract only grows: it cannot be lowered, cancelled or moved, and the route that brings the good cannot be taken off.
+- **The money:** the payday covers the colonies' lines with it first, the rest is income of the day. It raises the limit of obligations by the same share as the payout, and has its own row in the
+  summary and in the report. Not a contract of the stock game: no reputation, no term.
+- **The window «Kerbin's contracts»** (colonies window, tab «Routes»; space center, tracking station, flight): what all contracts pay, what ONE MORE module of each good would bring on top of
+  everything mined already, how much may be signed (not at a loss: the last stage must pay for its way), what comes and what lies elsewhere, what to keep for a fusion plant. The same number stands
+  in the planner of the editor and in «Build a module on the spot».
+- **Meteoric metal** is on the map of resources (SCANsat, tab «Prospecting»). Biomes surveyed before the update get their vein at the load (`Prospect/LateVeins.cs`).
+- **A recipe «only in orbit»** (`OrbitOnly`), and a refusal before the money: «Build a module on the spot» asks the body and the place of the recipe as the deployment does.
+- **Numbers** — `Economy/Contracts.cfg` and `ResourceMaps/MeteoricMetal.cfg` (`tools/gen_contracts.py`), the recipes — `tools/gen_economy.py`. Rules without the game — `Exports/Core/`
+  (tests: `Homestead.Tests/Exports`); the record — `KERBIN_CONTRACT` in the registry of the depots.
+- **Switch:** «Kerbin's contracts» (Homestead: finances). Off: nothing is paid for that time and nothing can be signed; the streams stay taken.
+
+### Training at bases (since 0.9.43)
+
+Kerbals learn away from Kerbin. An **academy** (a module of a colony, 8 t, 4 places) gives its base places for pupils; not on Kerbin and not in its orbit, the Space Center teaches there. The
+tab «Training» of the colonies window (space center, flight, tracking station) picks the place and shows the courses going and whom to teach.
+
+- **Who:** a resident or a guest of the base learns from a resident or a guest of the same profession. Star 1 needs a teacher of 2 stars, star 2 — 3, star 3 — 5 (the real stars, flights
+  and training together); one course of a profession at a time.
+- **What it takes:** no money. The course holds a part of the base's free output (MaterialKits; from star 2 also Machinery, Chemicals or fuel by the profession; star 3 — Robotics or
+  Electronics) and one place, and gives all of it back at the end. A guest learns twice as fast as a resident, who keeps working.
+- **Result:** the training's experience adds to that of the flights. A resident's new star gives the base crew points at once, and the wage of the star; the wages promised by the courses count
+  in the colonies' threshold from the first day.
+- **Tied to the base:** the pupil and the teacher do not leave it while the course goes (no ticket, no boarding, no ship of the yard); «Break off» frees them, the star begun is lost.
+- **A guest settles** with a button of the window «Residents»: he keeps his bed, the base gets his points. The same questions as for a ship's crew: the term, the money, the needs of the settlement.
+- **By road:** a guest goes over the ready roads and ropeways to any base of the network, or home to the Space Center, at once and for nothing.
+- **Numbers** — `Economy/Training.cfg` and the recipe of the part, generated from the economy model. Rules without the game — `Training/Core/` (tests: `Homestead.Tests/Training`);
+  the record — `TrainingScenario.Bases.cs`: a COURSE with the base as its zone.
+- **Switch:** «Training at bases» (Homestead: colonies). Off: no new academies and courses, those going go to their end.
+- The end of a course is an event of the autopauses (its own switch), at the Space Center too.
+
+### Roads and ropeways between bases (since 0.9.42)
+
+Bases of one body haul cargo to each other without ships. A **freight yard** (a module of a colony, two variants: trucks — roads, a ropeway
+station — ropeways) gives its base ton-kilometres a day; the yards of all the bases joined by ways haul for all of them. A way is planned in
+the tab «Roads» of the colonies window (flight and tracking station): a map of the body by the real heights of its ground — no pictures of
+the game are read, and what SCANsat has not surveyed is grey — with the bases, the ways, the ship routes and the power lines. Pick two bases
+and the kind; the path is searched over the ground (slopes, water, short tunnels and bridges; up to three points of the player's), then the
+window shows its length, materials, days and shifts, and a brigade of a base builds it like any other work of its queue. A way half built
+stays half built and can be finished later. A ready way takes one lane more for the same work and materials.
+
+- **Where:** a road needs 0.09 g at least, below 0.22 g its yard hauls less in the same ratio; a ropeway works on any body with ground. The
+  longest way between two bases is 500 km; a base in the middle where ways meet needs a yard or 3 kW for a recharging post.
+- **How much:** a lane carries 40 t a day each way (15 over 250 km), a ropeway 100; the cargo goes 150 or 250 km a day. The yards are
+  charged for the busier side of each way: what goes back the other way is free up to that.
+- **What:** resources, in the window «Transfers» beside the ship routes; parcels from the warehouse, several one after another, with no
+  landing pad at the other end; the waste of a reactor to the repository of another base.
+- **Numbers** — `Economy/Roads.cfg` and the recipes of the part, generated from the economy model. Rules without the game —
+  `Roads/Core/` (tests: `Homestead.Tests/Roads`); the record — `RoadsScenario`: pieces, works, hauls.
+- **Switch:** «Roads between bases» (Homestead: colonies). Off: nothing new is built or hauled, what is hauled already goes on and can be taken off, parcels
+  on their way arrive.
+
+- **Seen on the ground** (since 0.9.45), near a vessel only and with no colliders (`Roads/SiteWays.cs`, `SiteRoad.cs`, `SiteRopeway.cs`; the rules — `Roads/Core/WayLine.cs`, `RopeRules.cs`,
+  `MastRules.End`; the models — ROAD and ROPEWAY of `Buildings.cfg`). A road: a gate past the last building on its way, a marker every 500 m within 1.5 km, the strip itself within 300 m, laid on
+  the drawn ground point by point, portals of tunnels, bridges. Trucks go by it only farther than 500 m from the camera (they come back at 600); nearer only the ones parked in the yard are seen.
+  A ropeway: masts set by the ground, not at equal steps — no span over 600 m, the empty rope 10 m over the ground at least, a loaded car, which bends the rope by 30 m in the middle of the
+  longest span, clear of it; 40 m high where they can, up to 130 —, a tension station every 5 km and at the turns, cars. It begins at the front of a rope yard, which turns to it, if nothing
+  stands in the way, else at a station of its own. Ways that go out of a base side by side stand apart, and off the power line. A way being built is seen as far as it stands. A base with a
+  recharging post has the post in the depot's yard, its lamp lit in the dark. How many trucks and cars go, says the flow; how often one comes by is for the eye.
 
 ### Vein prospecting (since 0.9.22)
 
@@ -51,6 +131,13 @@ time, never the truth in the middle; a biome with none shows «0 – a little».
 exactly. The home world, a game without SCANsat or with the scan admission off — the narrow range without a scan. The veins of the
 whole body (air, regolith gases) — a line of their own, exact. The shares of the ranges — `GameData/Homestead/Prospect.cfg`; the
 setting «Vein prospecting» (Homestead: colonies) switches the tab off.
+
+### A hopper keeps to its depot
+
+A connected hopper loses the depot, and stops, when its vessel leaves it: a node's band (Б16), and since 0.9.36 the ground of a base or a
+biome too — 100 m up, or driven out of the base's circle, at two looks a second apart (Colonies/Core/HopperPlace). Before, a ship that took
+off kept filling its tanks from the base until it was loaded again. Docked to a heavier vessel it stops as well (its own vessel is gone,
+the share given back; it used to go on pouring for nothing).
 
 ### A hopper on a route's ship (since 0.9.20)
 
@@ -319,7 +406,7 @@ connected with the author or his publisher.
   11.5 t on flat ground, 22 t on a slope of 2°). The concrete's source is picked in the Warehouse tab: «from tanks» (the vessels
   at the base — taken at once), «by the stream» (the node's free concrete: a slab books it all and gathers its tonnes, then gives
   it back; one slab after another), «tanks and stream». A slab is a work of the queue before the works not begun (0.2 CP·day a
-  tonne once its concrete is in), then it sets 3 days; the batch begins only on set slabs. A vessel in a square pauses the work,
+  tonne once its concrete is in), then it sets 6 days (3 before 0.9.48); the batch begins only on set slabs. A vessel in a square pauses the work,
   the batch stands up only with its squares free; the plan keeps the slabs and the modules on them. Cancelling a slab loses its
   concrete and sends its batch back to the warehouse; cancelling a batch leaves its slabs to be cast for a later one.
 - The base plan window (since 0.8.92): «Base plan» in the Warehouse tab shows the base's circle from above, a 10 m cell a dot —
@@ -353,10 +440,9 @@ connected with the author or his publisher.
   fields are in `Buildings.cfg`; small and large drills have the same recipes and are told apart by the mass in the module's record.
 - Round the buildings (since 0.9.30; `Construction/SiteAround.cs`, the rules — `Core/AroundRules.cs`): the depot of a base with the player's flag, in
   the cell north of the middle — the middle is the yard where ships land; a vessel that stands in its cell, a landing pad or the sea sends
-  it to another cell of the depot's square, it does not come back by itself. The landing pad of a base: 20 × 20 m, laid on the drawn ground as a cloth, for a
-  vessel stands on the ground itself (no collider). Floodlight towers: four in the depot's square, then at corners between buildings, 12 a
+  it to another cell of the depot's square, it does not come back by itself. The landing pads — «Landing places» below. Floodlight towers: four in the depot's square, then at corners between buildings, 12 a
   base at most; in the dark all their lamps glow and the four nearest to the vessel give real light. A tower is not shown under a vessel that
-  stands on its place. The models — DEPOT, PAD, TOWER of `Buildings.cfg`.
+  stands on its place. The models — DEPOT, PAD, CONCRETE_PAD, MARK, TOWER of `Buildings.cfg`.
 - Power lines and the fields of solar stations away from a base (since 0.9.31). A line (`Construction/SiteLines.cs`, the rules — `Core/MastRules.cs`): one row of
   masts with two wires a pair of places, however many lines lie between them, the shortest way over the ground, a mast every 50 m at most; only within 1.5 km along it
   of the point nearest to the vessel, so a line of three thousand kilometres costs no more than a short one. At a base it ends with a station on legs past the last building on
@@ -409,9 +495,20 @@ connected with the author or his publisher.
 - Since 0.8.21 every colony text is in Russian too: buttons of the part menus (depot, hopper, route, recipe), screen messages, the module lines of the part tooltip, the filters of the colony windows, the seats of the crew transfer window; the colony professions (Colonist, Miner, Technician and the others) have their own titles and descriptions in both languages. 54 keys left from removed parts and functions are gone, and the texts no longer use the dash and arrow signs the game font does not have. Since 0.8.97 the old colony windows too: the tabs (Depots, Harvestable Resources, Routes, Planner), the column headers, the route list, the transfer window and the route-cancel dialog; the labels and buttons of the filter row take the width of their text, so the longer Russian words are no longer wrapped or cut.
 - Since 0.4.0 the internal names follow: parts `Homestead_*` (in saves and craft files `Homestead.*`), part modules, scenarios and the difficulty settings class `Homestead_*`, config node `HOMESTEAD_CONFIGURATION`, localization keys `#LOC_Homestead_*`, log prefix `[Homestead]`. A save or craft from 0.3.0 or older loses its Homestead vessels, depots and settings unless carried over first, with the game closed: `python tools/rename_save.py --backup <folder for originals> <save folder>`. (The `WOLFUI` assembly of the crew transfer window kept its name until both went in 0.8.67.)
 
+### Help (since 0.9.47; `Help/`)
+- The window «Help»: a guide «Where to start» of eight steps and twenty pages about the mod, in plain words, Russian and English. The «?» in the title of every window opens the page about it (of its open tab: the table is
+  `Help/Core/HelpPlaces.cs`), the button «Help» of a part's menu — the page about the part (`Patches/Help.cfg`), «Where to start» of the start window and of Finances, «Settings» — the guide.
+- The mod marks the steps of the guide done by itself, at every scene load and while the guide is open (`HelpScenario.cs`); a step once done stays done in the save. No rewards, no messages. A career begun before gets
+  everything it has done at once.
+- The pages are text files, `GameData/Homestead/Help/{ru,en-us}/*.txt`, in a light markup (`Help/Core/HelpText.cs`): `# title`, `## subheading`, `- item`, `[[page|link]]`, `![[picture]]` (`Help/pics/picture.png`; no
+  file — no line), `{number}` — taken from the mod's own configs (`HelpNumbers.cs`), `@step` / `@page` of the guide. `_contents.txt` is the list. Another mod or a pack adds its own section with a folder
+  `GameData/<any>/HomesteadHelp/{ru,en-us}/` of the same make.
+- `tools/check_help.py` checks the names of windows, tabs, buttons and parts in the pages against the localization, in both languages; the unit tests — that every window and tab has its page, every number its source.
+
 ### Finances (since 0.5.0, in progress)
 - Replaces the mod Bureaucracy (the modpack's finance rules): a payday every 30 days of the home planet with income from reputation, building upkeep, wages and the sums of three departments (ships, science, construction) that grow their staff over time; reputation decays 2 % a month; the account may go below zero.
 - SCANsat survey milestones (since 0.8.49; `Milestones/`): two per body with a surface — «map» (high-resolution altimetry and biomes) and «resources» (high-resolution resources) — taken by themselves at the model's coverage of each scan (`scan_milestone_coverage` of `Finance/Model.cfg`), reputation = points per recoveryValue × the body's recoveryValue, once, with the stock curve; whatever the finance switch. The SCANsat contract pack is removed (`Milestones/NoScanSatContracts.cfg`). Tab «Milestones» of the Homestead window (space center, flight, tracking station): every body known, coverage, state, points.
+- Milestones of relay networks (since 0.9.46; `Milestones/`, todo/comm-milestones-tz.md): three levels per body with a surface — a link to Kerbin from any place of the surface at least half of the time, 95 % of it, and 95 % of it without any one satellite — taken by themselves, reputation = points per recoveryValue × the body's recoveryValue for each, once, with the stock curve. Counted a year ahead on the orbits as they are (`Core/CommCover.cs`: 250 places and both poles × 1000 moments, the game's own occlusion and ranges), a hop of the way counts with a signal of at least 0.9 — below it Kerbalism passes hardly any data; the body needs a working relay of its own. The game's network is read after a scene loads and once a day (`CommSnapshot.cs`), the bodies are counted 1 ms a frame, not above ×1000, and again only when the network has changed or after 30 days (`CommWatch.cs`, `Core/CommPrint.cs`). Kerbin counts only without its ground stations. Tab «Comms» of the Homestead window: a map of the body coloured by the share of the time, the worst place, the levels, why the next one is not held and what to do (`Core/CommStudy.cs`), every satellite with its state. Needs CommNet, not SCANsat and not the finance switch; difficulty setting «Link milestones». Numbers: `comm_*` of `Finance/Model.cfg`. Tests count against the economy's own program (`tools/gen_comm_fixture.py`).
 - Building upgrades go into the construction department's queue (the upgrade button of a building's menu), science from flights into the science department's queue, contract money becomes reputation. A failed contract's penalty (since 0.8.47) is what the failure would cost in money in stock — the failure money less the advance it already holds; before, the advance was counted into it twice.
 - Model numbers come from `GameData/Homestead/Finance/Model.cfg`, generated by `tools/gen_finance.py`; switch: difficulty settings, Homestead, Finances. Third-party parts: `GameData/Homestead/Finance/NOTICE.txt`.
 - Launch fee per takeoff from Kerbin (rollout deposit, paid on payday; since 0.5.1, moved from BureaucracyFix); Astronaut Complex labels: wage and time to retirement.
@@ -423,7 +520,7 @@ connected with the author or his publisher.
   the finance window, tab «Departments», and by the warehouse tab of a depot on Kerbin). It founds a depot at a point — the Space Center, a flat site found in a biome, or
   coordinates — and puts up any module that may stand on Kerbin's surface at a depot there. The price is the VAB's, with the experience of the part, taken when the job is
   queued and given back whole by a cancel; the work is the mass, from the same pool as the building upgrades and in the same queue (`Finance/Core/BuildingQueue.cs`,
-  `SiteJob`). With «Base construction» on, a module that stands on a slab gets one: the concrete at the VAB's price, its work, 3 days to set while the department does the
+  `SiteJob`). With «Base construction» on, a module that stands on a slab gets one: the concrete at the VAB's price, its work, 6 days to set while the department does the
   next job. The depot gets the veins of its biome at once and no reward. A module the depot's sums do not close for is built and waits; modules that feed each other stand
   together. What stands counts for the experience of its part as a flown one does. A base on Kerbin needs no SCANsat coverage, founded by a ship too.
 - **Residents leave a node, and settle into one on Kerbin without a ship** (since 0.9.7; `Colonies/Unsettling.cs`, window `Colonies/ResidentsWindow.cs`, button «Residents» of a node
@@ -508,7 +605,7 @@ connected with the author or his publisher.
   before gets the license by the journal. Configs: `Trials/Trials.cfg` (LICENSE), `Trials/Experiments.cfg` (generated).
 - Field trials' processes from the model (since 0.8.43): the generator takes the processes that pass a group from the model's
   column `processes` («kind:name[@Resource]»), not from its own list. A process with «@Resource» counts that resource: the KSPIE
-  alternatives of Hydrazine (Peroxide Process — Hydrazine) and Sabatier (Sabatier Process — Methane gas) now pass their groups
+  alternative of Sabatier (Sabatier Process — Methane gas) passes its group
   with the same kg. The trials window names the resources counted and says it of such a process.
 - Reactions of the trials (since 0.8.44, field trials Т3): the chemical plant offers three Kerbalism processes the model adds —
   solid fuel production, fertilizer from gypsum, alloy smelting — at 1 % of the colony module's recipe; Kerbalism's supply
@@ -540,6 +637,12 @@ connected with the author or his publisher.
   - The table of nodes — `Service/Nodes.cfg`, written by `tools/gen_service.py` from the model (`kits_r2_parts_out.csv` with `tools/parts_registry/maintenance.csv` over it): node, step, place (kit, shop, yard), a sample part where the node is an accessory of a heavy part. The mass a node is a share of is the table's (the part's config mass, × TweakScale), not the game's, which changes with the seats' kerbals and Kerbalism's setups.
   - The materials' tanks — `Service/Materials.cfg`: Kerbalism's supply containers get a tank of each material and the mixed one (`HsServiceMix`, the proportion of a usual session; Alloys is `HsAlloys` of the field trials). `Service/RepairKit.cfg`: 50 repair kits in a slot (a stack stored before keeps its 4).
   - In the editor «Maintenance materials» (a supply container, a pod, a probe core): what one maintenance takes against what the ship carries, and «Fill» of those containers for N of them (`Core/FillPlan.cs`; a hopper's cargo is not touched).
+  - **Batteries** (since 0.9.34, todo/battery-tz.md Т-Б4б; only with our mod BatteryAging 0.2.0 or newer): the battery of a part is a node of its own, simple work, one kit, in all
+    places of the maintenance. Its mass: a part that is a battery — its own, with its size and the cells chosen; a battery inside a part — the block `BATTERIES` of
+    `Service/Nodes.cfg`, × the part's size (142 parts, hidden ones too: `gen_service.py` counts them from the game's final config by the model's formula). Up to 155 kg a kerbal outside changes
+    it, a heavier one — a workshop or a yard: the place is of the copy (`LiveNode.Place`), not of the table. Materials: the larger of 10 % and the wear (`ModuleBatteryAging.Worn`: aging and
+    failed cells) × that mass, of what the Z-4K is built of. Marked by itself from 10 % on. The other nodes of the part cost as before; a yard renews the battery with the
+    part and counts it only where it is the part's one node. BatteryAging's own free «Replace battery» is hidden on these parts (`ServiceElsewhere`). On Kerbin nothing changes.
 - **Maintenance of a ship at a node and in a workshop on board** (since 0.9.5, todo/eng-tz.md Э9г, Э9д; the same switch and the same window, `Service/ServiceModes.cs`):
   - **The node's yard**: the button «Maintenance by the node's yard» of a pod of a loaded ship standing at the node. Whole parts, critical failures
     too: money — the share worn (at least 10 %) × the work in the part's price × the experience; the materials gather from the node's free
@@ -615,7 +718,7 @@ connected with the author or his publisher.
   balance.toml [service]): service between flights = the class's base days + 0.02 days a tonne of dry mass; a launch window
   when the bodies of A and B are in different branches (lifted to the children of their common ancestor: Mun–Minmus,
   Kerbin–Duna, Kerbin orbit–Laythe), then the cycle — flight + service — is rounded up to whole synodic periods; what the ship
-  carries each way (its containers once a cycle) and its MaterialKits a flight (the class's share of the dry mass). The summary
+  carries each way (its containers once a cycle) and its MaterialKits a flight (until 0.9.39 the class's share of the dry mass, since — by its wear, below). The summary
   of a scored sample shows them; the fleet runs on them.
 - **The fleet of a route** (since 0.8.55, portion 4-2б): a scored ship leaves the game for its route — the game saves and goes
   to the Space Center, where the vessel is removed (as the tracking station's «Terminate») and the summary is shown. Its route
@@ -632,6 +735,48 @@ connected with the author or his publisher.
   capacity. Since 0.8.145 a ship of a surface depot comes back too: from the home world's ground — into the list of ships (its craft
   is made when its sample is scored; without one it stands on the ground), elsewhere — onto the ground where it was scored, or beside
   it, up to 500 m, if a base or a vessel stands there now (`Routes/SurfaceReturn.cs`).
+  Since 0.9.36 it comes back with its parts of the same calendar age as on the day it was scored (ГМ19, Routes/Core/NodeTimes): its snapshot
+  keeps the time stamps of that day, and Kerbalism broke every node overdue by then at the first load. The stamps are moved by the time in
+  the route (from «Score the round trip», `scoredUT`), with those by which other modules make up for time not loaded. Not zeroed: scoring
+  a ship and taking it out at once would be a free maintenance.
+- **From the departure to the arrival** (since 0.9.37; todo/freight-tz.md Ф1, ГМ2, ГМ15а): a leg of the sample counts from when the ship last was at
+  its depot (on the base's ground or in the node's band; for a pair with a launch window — or last stood on the body it leaves, or went round it
+  without thrust for six hours: a window is waited for in an orbit too) to when it came to the other depot and stayed; not from button to button.
+  The flight is the way out, the stay at B as a ship of the route would have it — what it stood, but at most half a day (`stayMaxDays`,
+  Economy/Routes.cfg), or with a window up to the day its own window back first opens — and the way back; waiting at A for a bed, for fuel or
+  for the scoring is no part of it. The phase of the launch window is that of the departure. The recorder is `Routes/Core/SampleFlight`
+  (Departure, Place), the flight `RouteCycle.FlightDays`, the ship's window `Routes/ShipWindow` (the passengers' flights ask there too; parcels
+  take the way from it). Ships scored before, and samples begun before, count as they did.
+- **A parcel of an advanced module needs a landing pad** (since 0.9.41; Р37): `Parcels.SendRefusal` refuses a new parcel by a cargo route with a module of a colony of no
+  camp type, or one inside, to a surface base off Kerbin without a pad — as the unloading always did. Parcels on their way and places in warehouses stay.
+- **Fuel port** (since 0.9.40; todo/freight-tz.md Ф4, ГМ21–ГМ27): a surface-attached part of 0.1 t that fills a visiting ship once from the free stream of the base
+  it is at — a node's band, or a base's circle on the ground; never on Kerbin's surface. `Ports/PortFills`: the reserve is a guest's and always comes back —
+  poured, stopped, the ship left (two looks a second apart, `HopperPlace.Left`), the part gone (`Brigades.GoneKey`), the ship scored into its route
+  (`Fleets.Leave`), the depot gone (kept to give back). It runs by the game's clock wherever the player is; what is poured (`PortTank.Tank`'s Got) and not in
+  the tanks yet (`Applied`) goes in when the ship is loaded. Not on a warp above 1000: Kerbalism takes a resource that comes past its books there for an error and stops
+  the warp, so it waits. The order goes by the port's flightID (docking changes the vessel's id); one order a ship, two docked ships keep theirs. Tanks: open ones
+  of what the hoppers carry, no waste, no solid fuel, no cabin nitrogen. In a route's sample it is refuelling on the way: the legs are paid by their depots, the
+  stay at B does not count over its limit. No refuelling while the ship is measured, and no measurement while it is refuelled. `Yard/TankOrders` (the reserves,
+  «Auto», the clock) and `Yard/FuelTable` (the window's table) are the yard's roster's and the port's alike. The model is a stand-in (our cable reel, 0.6 of its size).
+- **Maintenance by wear** (since 0.9.39; todo/freight-tz.md Ф3, ГМ13–ГМ20): the spare parts of a flight are what the ship wore in its sample, not a share of
+  its dry mass. `Core/SampleWear` adds up the shares of life its nodes lose (engines: ignitions or burn time, whichever is more; batteries, beam
+  generators, fusion ignitors, telescopes) at looks every 10 s (`WearReader`, the same code as the maintenance window); a share that falls — serviced or
+  mended anywhere — goes on from zero, so a maintenance on the way hides nothing. Nodes of the calendar take 10 % every half of their mean time between
+  failures; a critical failure in the sample is the whole node; a part that did not come back is paid whole (launch clamps are not the ship).
+  `Core/RouteService`: kg of MaterialKits from the home depot; the service lasts the class's days, but not less than the work at a workshop's pace. With an
+  end on Kerbin's surface it is money instead, as a repeat flight from the list: of every part's price 10 % or its wear if more (a battery's wear is not of the
+  price) — `FleetShip.ServiceFunds`, the colony line `route_service` beside `route_fees`, both on one clock. Materials a maintenance takes from the tanks in the
+  sample are not burned fuel (`SampleFlight.Excuse`). Ships scored before keep their numbers until a new sample.
+- **Cargo on its way** (since 0.9.38; todo/freight-tz.md Ф2, ГМ1–ГМ12): what is given to a route leaves depot A's free stream at once and joins depot B's
+  after the way of the ship's sample, and after the wait for its launch window if it needs one. Several ships: the cargo lies on them by their arrival,
+  the soonest first, and an order comes with the last one it reaches (`Routes/CargoCarriers`, `Core/CargoOrders`); the date is written into the order
+  and does not change. Orders of one resource within an hour are one. The route's own list stays the whole cargo — come and on the way — so the
+  capacity, the taking out of a ship and the cancelling count as before; nobody at B sees what has not come (recipes, works, the planner — it says it
+  apart). Taking off begins with what is on the way, the last first, and may be a part («how much» in the transfers window). The waste of stations and
+  the capacity from before the fleets have no way: at once. `Routes/CargoArrivals` brings it in flight, at the Space Center and in the tracking
+  station, first in ConstructionScenario's frame, with a message. Parcels wait for the window too (their leg = wait + way). Setting «Route cargo takes as
+  long as the ship flies», on by default; off — at once, what is on the way too. In the save: ORDER nodes of a ROUTE; a save opened with an older
+  version loses them, and with them the flow B was to get. An older save: all of its cargo has come.
 - **The routes window** (since 0.8.56, portion 4-2г; «Fleets» in the colonies window's routes tab; Space Center, tracking station,
   flight): every pair of depots — what it carries a day each way and the intensity, the cargo given each way, the intensity field,
   what the depots give the fleet a day, its ships (class, containers, cycle, service, home) with «Take out», and «Cancel route».
@@ -755,10 +900,28 @@ connected with the author or his publisher.
   terminal is a WOLF module of its node (part «Passenger Terminal», three recipes from the economy model: small F 4 / Q 8,
   medium 8 / 24, large 16 / 64 — kerbals a flight / kerbals in flight from the node; power and the pilot's and medic's points
   from the depot); a node's terminals add up. A ground terminal stands only at a landing pad — a 20 × 20 m pad laid at the node
-  from the «Landing Pad Kit» (12 t; the kit's vessel goes into the node, the pad is centred where it stood) — or, on Kerbin, at a
+  from the «Landing Pad Kit» (12 t) or cast by a brigade («Landing places» below) — or, on Kerbin, at a
   stock launch pad or runway; an orbital node needs none. A difficulty setting says where a vessel is «at the terminal»: on the
-  pad itself or within 2.5 km of it (the default). The flight recorder's «Landing target» puts a waypoint (and MechJeb's
-  landing target) on a pad of the body. A vessel carrying a pad kit does not go into a node any other way (the kit would vanish).
+  pad itself or within 2.5 km of it (the default). A vessel carrying a pad kit does not go into a node any other way (the kit would vanish).
+- **How high to found the orbital base** (since 0.9.49): a body has one, for good, and a ship with a gas scoop joins it only from its own low orbit. In orbit of a body with air the depot's menu says
+  how high such a base may be, in the warning colour when the ship is not there, and «Establish Depot» asks with that number (`SCOOP_BASE` in `Economy/Acceptance.cfg`, `ScoopAdvice`). It forbids nothing.
+- **Landing places** (since 0.9.48): a base may have any number of them — pads of a kit, pads of concrete, marks. The list «Where to land» at the top of the tab «Sites» of the
+  colonies window shows every base and surveyed site of the body in flight, each place free or taken, how far the people are, and «Landing target» (a waypoint and MechJeb's
+  target); of a base it picks a free pad, a mark, the depot's yard or a level place near.
+  - A pad is hard, level ground (`Construction/SitePads.cs`): one convex collider on the terrain's layer — a square of 20 × 20 m and ramps 1 : 4 down into the ground, their corners
+    round —, made within 3 km of the active vessel, before vessels there are loaded, and kept in place against the floating origin. Its height is written in the save once, by
+    rays over the terrain as it is drawn (`PadGround.cs`, the shape — `Core/PadRules.cs`); if the terrain detail of the game is changed, it is felt again. A vessel that stands on the
+    ground in the square is never put inside a pad. If the body does not come out, a plain box is tried, then the player is told to land beside it.
+  - A kit lies where the ground drops 0.7 m at most under the square; else, or nearer than 100 m to the people, another place in the base's circle is offered, up to a drop of 2.5 m.
+    Founding a depot where the circle has no such place asks first. The pad cannot be taken off.
+  - A concrete pad is ordered on the base plan in flight: the soil under it (0.1 CP·day a tonne), then 192 t of concrete by the stream, off the tanks, or both, in as many goes as
+    needed; slabs of buildings take the stream first. It sets for 6 days and is ready once a vessel of yours has been near it (`Construction/JobsPad.cs`).
+    While it is built it is seen (0.9.51; `SitePadWorks.cs`): four stakes, the soil that rises with the work, the forms with the rebar, the wet concrete until it has set. Only a look: the hard
+    body comes when the concrete is cast.
+  - A mark is free and only a record, four stakes on the ground, their lamps lit in the dark. Buildings with people that the mod places itself keep 100 m from the places of a base while there is room; what
+    is built on a mark takes it off.
+  - Pads of older saves become hard when nobody is in their square; on ground too steep for that they stay as they were. To go back to an older version, use a copy of the save:
+    it would call a setting pad ready and lose the marks.
 - **Guests of a node** (since 0.8.62, portion 5-2; ECONOMY.md Б13): a crew kerbal may leave a vessel standing at a node's
   terminal for the node's roster — the node needs a terminal and a free bed and life support (1 Habitation + 1 LifeSupport are
   booked for as long as he stays). Outside a vessel he is «on assignment» like a teacher of the academy: the game neither seats

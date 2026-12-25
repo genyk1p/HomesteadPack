@@ -48,6 +48,24 @@ namespace Homestead.Routes.Core
         /// before 4-3б (no crew then).</summary>
         public readonly List<string> CrewNames = new List<string>();
         public double StartUT, ArriveUT, EndUT;
+        /// <summary>When «Засчитать рейс» took it into the route: from here its time in the route counts (<see cref="NodeTimes"/>). NaN — a ship
+        /// scored before 0.9.36: <see cref="EndUT"/>, the same moment then (<see cref="InRouteSince"/>).</summary>
+        public double ScoredUT = double.NaN;
+        public double InRouteSince => double.IsNaN(ScoredUT) ? EndUT : ScoredUT;
+        /// <summary>When its sample left A and B (Ф1, SampleFlight.DepartUT): the ways, and the phase of the launch window, count from these. NaN — not
+        /// known (scored before 0.9.37, a sample begun before; [1] of a one-way ship): from the connections.</summary>
+        public readonly double[] DepartUT = { double.NaN, double.NaN };
+
+        /// <summary>The moment the phase of the leg's launch window is taken at: its departure, else the connection at its depot.</summary>
+        public double WindowFrom(bool outbound) =>
+            !double.IsNaN(DepartUT[outbound ? 0 : 1]) ? DepartUT[outbound ? 0 : 1] : outbound ? StartUT : ArriveUT;
+
+        /// <summary>The way of a leg, days of <paramref name="day"/> s; 0 — not known.</summary>
+        public double LegDays(bool outbound, double day)
+        {
+            double span = (outbound ? ArriveUT : EndUT) - WindowFrom(outbound);
+            return span > 0 && day > 0 ? span / day : 0;
+        }
         /// <summary>Days of the home world (the model's DAY_S).</summary>
         public double FlightDays, ServiceDays, CycleDays;
         /// <summary>The two bodies whose phases the window waits for and its period, days; empty and 0 — no window.</summary>
@@ -60,13 +78,16 @@ namespace Homestead.Routes.Core
         public readonly double[] FuelRatio = { 1, 1 };
         /// <summary>
         /// П35: a leg with a window leaves only in it — while the phase of the window's bodies is within this arc of its sample's
-        /// own phase at the start of that leg (rad, behind and ahead: [0] A -> B from <see cref="StartUT"/>, [1] B -> A from
-        /// <see cref="ArriveUT"/>): the phases whose transfer the ship's own Δv covers (NoWindow.OpenArc). NaN — not known (a
+        /// own phase when that leg left (<see cref="WindowFrom"/>; rad, behind and ahead: [0] A -> B, [1] B -> A): the phases whose transfer the ship's own Δv covers (NoWindow.OpenArc). NaN — not known (a
         /// ship scored before 0.8.65, a leg that could not be judged): half a step of the scan each side, the sample's own day.
         /// </summary>
         public readonly double[] ArcBehind = { double.NaN, double.NaN }, ArcAhead = { double.NaN, double.NaN };
-        /// <summary>MaterialKits a flight takes, kg (8.3, r4-Q10 B).</summary>
+        /// <summary>MaterialKits a flight takes from its home, kg: by the wear of its nodes in the sample (ГМ13, RouteService); a ship scored before 0.9.39 — a
+        /// share of its dry mass by its class, till a new sample (ГМ20).</summary>
         public double SparesKg;
+        /// <summary>Funds a flight for its maintenance, with an end of the route on Kerbin's surface (ГМ14; <see cref="SparesKg"/> is 0 then); counted also
+        /// while the finances are off. 0 — another route, or a ship scored before 0.9.39.</summary>
+        public double ServiceFunds;
         /// <summary>F: what each leg burned that a depot pays (the model has a step for it), kg a flight: [0] A -> B, [1] B -> A.</summary>
         public readonly Dictionary<string, double>[] FuelKg = { new Dictionary<string, double>(), new Dictionary<string, double>() };
         public readonly double[] DeltaV = new double[2];
@@ -107,6 +128,10 @@ namespace Homestead.Routes.Core
             // kerbal names have no '|'
             set("crewNames", string.Join("|", CrewNames));
             set("ut", string.Join(",", N(StartUT), N(ArriveUT), N(EndUT)));
+            if (!double.IsNaN(ScoredUT))
+                set("scoredUT", N(ScoredUT));
+            if (!double.IsNaN(DepartUT[0]) || !double.IsNaN(DepartUT[1]))
+                set("departUT", string.Join(",", N(DepartUT[0]), N(DepartUT[1])));
             set("flightDays", N(FlightDays));
             set("serviceDays", N(ServiceDays));
             set("cycleDays", N(CycleDays));
@@ -115,6 +140,8 @@ namespace Homestead.Routes.Core
             if (!double.IsNaN(ArcBehind[0]) || !double.IsNaN(ArcBehind[1]))
                 set("windowArc", string.Join("|", N(ArcBehind[0]), N(ArcAhead[0]), N(ArcBehind[1]), N(ArcAhead[1])));
             set("sparesKg", N(SparesKg));
+            if (ServiceFunds != 0)
+                set("serviceFunds", N(ServiceFunds));
             for (int i = 0; i < 2; i++)
             {
                 set("fuelKg" + i, string.Join(",", FuelKg[i].OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + N(p.Value))));
@@ -181,6 +208,23 @@ namespace Homestead.Routes.Core
             { }
             else
                 Error("ut");
+            ScoredUT = get("scoredUT") == null ? double.NaN : Number(get, "scoredUT");   // optional: a ship scored before 0.9.36
+            if (LoadErrors.Contains("scoredUT"))
+                ScoredUT = double.NaN;
+            DepartUT[0] = DepartUT[1] = double.NaN;
+            string left = get("departUT");   // optional: a ship scored before 0.9.37
+            if (left != null)
+            {
+                var two = left.Split(',');
+                if (two.Length == 2 && double.TryParse(two[0], NumberStyles.Float, Inv, out double out0)
+                    && double.TryParse(two[1], NumberStyles.Float, Inv, out double back0))
+                {
+                    DepartUT[0] = out0;
+                    DepartUT[1] = back0;
+                }
+                else
+                    Error("departUT");
+            }
             FlightDays = Number(get, "flightDays");
             ServiceDays = Number(get, "serviceDays");
             CycleDays = Number(get, "cycleDays");
@@ -231,6 +275,7 @@ namespace Homestead.Routes.Core
                     Error("windowArc");
             }
             SparesKg = Number(get, "sparesKg");
+            ServiceFunds = get("serviceFunds") == null ? 0 : Number(get, "serviceFunds");   // optional: only a route with an end on Kerbin has it
             for (int i = 0; i < 2; i++)
             {
                 string s = get("fuelKg" + i);
@@ -411,23 +456,54 @@ namespace Homestead.Routes.Core
         public static double Fee(FleetShip s) =>
             s == null || double.IsNaN(s.LaunchFee) || double.IsInfinity(s.LaunchFee) || s.LaunchFee <= 0 ? 0 : s.LaunchFee;
 
-        /// <summary>Funds a day the fleet's virtual launch fees cost at its intensity (В1, Б9; econ.py launch_fee_per_month =
-        /// fee a flight × flights a day × days a month): Σ flights a day × the ship's fee.</summary>
+        /// <summary>The money of the ship's maintenance a flight (ГМ14); not a number or below zero — 0.</summary>
+        public static double ServiceFee(FleetShip s) =>
+            s == null || double.IsNaN(s.ServiceFunds) || double.IsInfinity(s.ServiceFunds) || s.ServiceFunds <= 0 ? 0 : s.ServiceFunds;
+
+        /// <summary>All the money of a flight: the launch fee and the maintenance.</summary>
+        public static double FlightMoney(FleetShip s) => Fee(s) + ServiceFee(s);
+
+        /// <summary>Funds a day the fleet costs at its intensity (В1, Б9; econ.py launch_fee_per_month = fee a flight × flights a day × days a month; ГМ14):
+        /// Σ flights a day × the money of a flight. What the finances count by; its two lines — <see cref="LaunchPerDay"/>, <see cref="ServicePerDay"/>.</summary>
         public static double FeePerDay(RouteFleet f) =>
+            f == null ? 0 : f.Ships.Sum(s => FlightsPerDay(s, f.Share) * FlightMoney(s));
+
+        /// <summary>The virtual launch fees of <see cref="FeePerDay"/>.</summary>
+        public static double LaunchPerDay(RouteFleet f) =>
             f == null ? 0 : f.Ships.Sum(s => FlightsPerDay(s, f.Share) * Fee(s));
 
+        /// <summary>The maintenance on Kerbin of <see cref="FeePerDay"/>.</summary>
+        public static double ServicePerDay(RouteFleet f) =>
+            f == null ? 0 : f.Ships.Sum(s => FlightsPerDay(s, f.Share) * ServiceFee(s));
+
+        /// <summary>The same ships at another intensity (a reckoning, not the fleet itself).</summary>
+        public static RouteFleet At(RouteFleet f, double share)
+        {
+            var at = new RouteFleet { Share = share };
+            if (f != null) at.Ships.AddRange(f.Ships);
+            return at;
+        }
+
+        /// <summary>ЗК22: the least intensity the fleet carries <paramref name="kg"/> a day each way at, whole percent (the window sets them so): 1 at least, 100 at most —
+        /// also when the fleet cannot carry so much.</summary>
+        public static int LeastPercent(RouteFleet f, double kg)
+        {
+            for (int p = 1; p < 100; p++)
+                if (CapacityKg(At(f, p / 100d)) >= kg) return p;
+            return 100;
+        }
+
         /// <summary>
-        /// What the fleets owe for their launch fees from <paramref name="fromUT"/> to <paramref name="toUT"/> (В1: an integral of
+        /// What the fleets owe — <paramref name="perDay"/> of each, all their money by default — from <paramref name="fromUT"/> to <paramref name="toUT"/> (В1: an integral of
         /// the intensity over time — the numbers did not change between the two moments, every change books first).
         /// <paramref name="daySeconds"/> — a day of the home world. Nothing for a span not forward or not a number.
         /// </summary>
-        public static double FeesBetween(IEnumerable<RouteFleet> fleets, double fromUT, double toUT, double daySeconds)
+        public static double FeesBetween(IEnumerable<RouteFleet> fleets, double fromUT, double toUT, double daySeconds, Func<RouteFleet, double> perDay = null)
         {
             double span = toUT - fromUT;
             if (!(span > 0) || double.IsInfinity(span) || !(daySeconds > 0))
                 return 0;
-            double perDay = (fleets ?? Enumerable.Empty<RouteFleet>()).Sum(FeePerDay);
-            return perDay * span / daySeconds;
+            return (fleets ?? Enumerable.Empty<RouteFleet>()).Sum(perDay ?? FeePerDay) * span / daySeconds;
         }
 
         /// <summary>The capacity each way without <paramref name="ship"/> (the window greys «Снять» by it; the registry checks

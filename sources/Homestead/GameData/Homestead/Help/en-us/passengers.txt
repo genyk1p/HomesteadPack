@@ -1,0 +1,20 @@
+# Passengers
+A passenger ship flies by itself too. But first you carry the passengers once.
+
+## What you need
+- The part «Passenger Terminal» at both bases. The space center needs one too.
+- On the ground a terminal stands only at a [[pads|landing pad]], from a kit or of concrete.
+- A ship with the part «Transport Computer» and no cargo containers.
+
+## The sample flight
+It goes as with a [[routes|cargo route]]: there, back, score it. The route gets as many seats as the passengers you brought healthy. If a kerbal took too much radiation or broke down on the way, the flight does not count.
+One flight goes from a surface to the orbit of the same planet, or from orbit to orbit.
+
+## How to send
+- Window «Colonies», tab «Passengers». Tick who flies and press «Launch».
+- Is it far? Press «Buy a ticket». The kerbal changes ships by themselves.
+- From the space center you send them in the window «Passenger flights».
+
+## Guests
+A kerbal who arrives lives at the base as a guest. They need a bed and life support, but do not work. In {guest_rest} days at the base their health comes back.
+A guest can [[people|settle]], board a ship or fly on.

@@ -165,7 +165,11 @@ namespace Homestead
             // Y-4: the yard's module only at an orbital node with an anchor (D-7: of any body; Kerbin's only while the departments
             // are switched off) — here, so
             // every door asks it: the button of any module of the vessel, the brigades' work «модуль», the VAB planner
-            refusal = Homestead.Yard.Shipyard.DeployRefusal(recipe, body, biome, registry);
+            refusal = Homestead.Yard.Shipyard.DeployRefusal(recipe, body, biome, registry)
+                // ДО-6: a freight yard where it could never haul, or with the roads switched off
+                ?? Homestead.Roads.RoadSites.YardRefusal(recipe, body, biome)
+                // ШК-0: an academy on Kerbin or its orbits, or with the training at bases switched off
+                ?? Homestead.Training.AcademyRules.DeployRefusal(recipe, body);
             if (refusal != null)
                 return null;
             // Т4 б (todo/trials-tz.md): a recipe closed by a field trial — the chosen option's key, or the part's own (Т2)
@@ -182,22 +186,15 @@ namespace Homestead
             }
             if (option == null)
                 return Homestead.Aevumin.AevuminRules.LifeSupport(recipe, module.AevuminDoses, out refusal);
-            if (!option.WorksOn(body))
-            {
-                refusal = Localizer.Format("#LOC_Homestead_RECIPE_WRONG_BODY_MESSAGE", option.DisplayName, option.BodiesTitle);
+            // another body; Е4: a repository — not at an orbital depot (20.2); КТР-2: protein crystals — only there
+            refusal = option.SpotRefusal(body, biome);
+            if (refusal != null)
                 return null;
-            }
             // Е2, Д6: a depot on Kerbin's surface takes only the solar and the aneutronic power recipes (ConnectToDepot refuses
             // them on its own before; the planner asks with homeSurface)
             if (homeSurface && option.NotOnKerbinSurface)
             {
                 refusal = Localizer.Format("#LOC_Homestead_RECIPE_NOT_HOME_SURFACE_MESSAGE", option.DisplayName);
-                return null;
-            }
-            // Е4: a repository — not at an orbital depot (20.2)
-            if (option.SurfaceOnly && biome != null && biome.StartsWith("Orbit"))
-            {
-                refusal = Localizer.Format("#LOC_Homestead_RECIPE_SURFACE_ONLY_MESSAGE", option.DisplayName);
                 return null;
             }
             // Е4: a repository at the intake the player set, its packaging in the same share (20.2)

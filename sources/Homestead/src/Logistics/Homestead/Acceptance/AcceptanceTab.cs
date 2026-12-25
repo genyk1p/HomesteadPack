@@ -52,6 +52,9 @@ namespace Homestead.Acceptance
             public List<string> Why, JoinWhy;
             public float Rate;
             public List<string> Processes;
+            /// <summary>The measure for its gas scoop; null — no scoop is on. The node's power, kW, it could have.</summary>
+            public AnalogRecipe Scoop;
+            public int FreeKW;
         }
 
         TextMeshProUGUI title, powerMax;
@@ -66,6 +69,8 @@ namespace Homestead.Acceptance
         /// <summary>The ship the power field was filled for (its most power at first).</summary>
         Guid powerOf;
         bool powerAtZero;
+        /// <summary>The player wrote the power himself: a scoop's own number does not go over it.</summary>
+        bool powerTyped, declaring;
         ShipJoining.Verdict verdict;
         JoinPlan resultPlan;
         float verdictAt = -100;
@@ -78,7 +83,11 @@ namespace Homestead.Acceptance
             powerRow = new HsRow(t, false, HsStyle.FieldHeight + HsStyle.Step);
             powerRow.Label(L("Declare"), 190);
             power = HsField.Create(powerRow.T, FieldWidth);
-            power.Changed += () => look = null;
+            power.Changed += () =>
+            {
+                look = null;
+                if (!declaring) powerTyped = true;
+            };
             powerMax = powerRow.Label("", -1, HsStyle.SizeLabel, HsStyle.Lichen);
             rows = (RectTransform)HsUi.Vertical(t, "lines", 0).transform;
             HsUi.Layout(rows, -1, -1, 1);
@@ -102,7 +111,16 @@ namespace Homestead.Acceptance
 
         int DeclaredKW() => int.TryParse(UI.Core.GroupedInput.Digits(power.Text), out int kW) ? kW : 0;
 
-        void Declare(int kW) => power.Text = kW.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        void Declare(int kW)
+        {
+            declaring = true;
+            power.Text = kW.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            declaring = false;
+        }
+
+        /// <summary>СГ12: the power a node has free for the scoop; no node here — as if it had enough.</summary>
+        static int FreePower(ShipFacts f) => f.Depot == null ? int.MaxValue
+            : Waste.WasteSites.Available(f.Depot, AnalogRecipe.Power) + Roads.RoadPosts.SpareFor(f.Depot, AnalogRecipe.Power, new string[0]);
 
         Look LookAt(Vessel v)
         {
@@ -113,8 +131,19 @@ namespace Homestead.Acceptance
             {
                 l.Facts = ShipFacts.Of(v);
                 var running = AcceptanceRun.RunningNow(v);
+                l.Scoop = AcceptanceRun.ScoopOf(l.Facts);
+                if (powerOf != v.id) powerTyped = false;
+                if (l.Scoop != null)
+                {
+                    // СГ12: as little as the node leaves the ship to give; anew when the node's free power changes
+                    l.FreeKW = FreePower(l.Facts);
+                    int own = JoinRules.ScoopPower(l.Facts.DryT, l.Facts.Power?.Recipe, l.Scoop, l.Facts.Scoop.GasT, l.FreeKW);
+                    if (!powerTyped && DeclaredKW() != own) Declare(own);
+                    powerOf = v.id;
+                    powerAtZero = false;
+                }
                 // the most the ship's mass holds — but a plant aboard needs that mass itself: nothing until the player says
-                if ((powerOf != v.id || powerAtZero) && l.Facts.MaxKW > 0)
+                else if ((powerOf != v.id || powerAtZero) && l.Facts.MaxKW > 0)
                 {
                     powerOf = v.id;
                     powerAtZero = false;
@@ -174,20 +203,21 @@ namespace Homestead.Acceptance
                 if (share < 0.995) Add(Kind.Row, L("PowerShare"), Whole(100 * share) + " %");
             }
             foreach (var p in l.Processes) Add(Kind.Row, L("Process"), p);
-            if (l.KW > 0)
+            if (l.Scoop != null) FillScoop(l);
+            if (l.KW > 0 || l.Scoop != null)
             {
                 FillPlan(l.Plan, "WillTake", "WillGive");
                 FillCrew(v);
                 Add(Kind.Row, L("Pay"), Money(l.Plan.Pay), L("OfPrice", Whole(l.Plan.ModulesPrice)));
             }
-            if (l.Processes.Count > 0) Add(Kind.Note, L("ProcessNote"));
-            if (l.Processes.Count > 0 && l.KW > 0) Add(Kind.Note, L("ProcessShare", Whole(100 * Math.Max(0, 1 - l.Plan.MassT / Math.Max(1e-9, f.DryT)))));
+            if (l.Processes.Count > 0 && l.Scoop == null) Add(Kind.Note, L("ProcessNote"));
+            if (l.Processes.Count > 0 && l.Scoop == null && l.KW > 0) Add(Kind.Note, L("ProcessShare", Whole(100 * Math.Max(0, 1 - l.Plan.MassT / Math.Max(1e-9, f.DryT)))));
 
             if (l.Why.Count > 0 || l.JoinWhy.Count > 0)
             {
                 Add(Kind.Gap, "");
                 Add(Kind.Header, L("Before"));
-                foreach (var w in l.Why.Concat(l.JoinWhy)) Add(Kind.Warning, w);
+                foreach (var w in l.Why.Concat(l.JoinWhy).Distinct()) Add(Kind.Warning, w);
             }
             Add(Kind.Gap, "");
             Add(Kind.Header, L("How"));
@@ -200,6 +230,44 @@ namespace Homestead.Acceptance
             if (alarm != null) Add(Kind.Warning, L("Alarm", alarm, Hours(inSeconds)));
             if (AcceptanceConfig.ProfileGone != null) Add(Kind.Warning, L("ProfileGone", AcceptanceConfig.ProfileGone));
             Add(Kind.Note, L("HowNote"));
+        }
+
+        static string Tonnes(double t) => L("Tonnes", UI.Core.NumberFormat.Number(t, t < 10 ? 1 : 0, Ru));
+        static string MW(double kW) => UI.Core.NumberFormat.Number(kW / 1000, kW < 10000 ? 1 : 0, Ru);
+        /// <summary>Funds to three figures: «1 100 000 Кр.».</summary>
+        static string About(double v) => Money(v < 1000 ? v : Math.Round(v / Math.Pow(10, Math.Floor(Math.Log10(v)) - 2)) * Math.Pow(10, Math.Floor(Math.Log10(v)) - 2));
+
+        /// <summary>A point of a list, «• …»: its next lines go under its text.</summary>
+        static string Point(string key, params object[] args) => "•<indent=1em>" + L(key, args).Substring(2) + "</indent>";
+
+        /// <summary>СГ12, СГ21: what the node would take the scoop for, by where its energy comes from — before the time is spent on a measurement.</summary>
+        void FillScoop(Look l)
+        {
+            var f = l.Facts;
+            JoinPlan By(int kW) => AcceptanceRun.PlanBefore(f, kW);
+            double Gas(JoinPlan p) => p.Out.Sum(o => o.Value * AcceptanceRun.StepKg(o.Key)) / 1000;
+            double OfNode(JoinPlan p) => p.In.TryGetValue(AnalogRecipe.Power, out int kW) ? kW : 0;
+            Add(Kind.Gap, "");
+            Add(Kind.Text, L("ScoopCollects", Tonnes(f.Scoop.GasT)));
+            Add(Kind.Text, L("ScoopLess"));
+            Add(Kind.Gap, "");
+            Add(Kind.Text, L("ScoopReal", Tonnes(f.DryT)));
+            var node = By(0);
+            Add(Kind.Text, Point("ScoopFromNode", Tonnes(Gas(node)), MW(OfNode(node)), About(node.Pay)));
+            if (f.Power != null)
+            {
+                int kW = JoinRules.ScoopPower(f.DryT, f.Power.Recipe, l.Scoop, f.Scoop.GasT, 0);
+                double reactor = kW * f.Power.Recipe.KgPerKW / 1000;
+                var own = By(kW);
+                Add(Kind.Text, Point("ScoopOwn", Tonnes(Gas(own)), MW(kW), Tonnes(reactor), Tonnes(Math.Max(0, f.DryT - reactor)), About(own.Pay)));
+                if (l.FreeKW >= 50 && l.FreeKW < OfNode(node))   // less is «0.0 MW»
+                {
+                    var both = By(JoinRules.ScoopPower(f.DryT, f.Power.Recipe, l.Scoop, f.Scoop.GasT, l.FreeKW));
+                    Add(Kind.Text, Point("ScoopBoth", Tonnes(Gas(both)), MW(l.FreeKW), About(both.Pay)));
+                }
+            }
+            Add(Kind.Text, L("ScoopMore"));
+            if (KSP.Localization.Localizer.TryGetStringByTag("#LOC_Homestead_Accept_ScoopFor_" + f.Body, out string words)) Add(Kind.Note, words);
         }
 
         static int Crew(Vessel v) => v != null ? v.GetCrewCount() : 0;
@@ -254,7 +322,15 @@ namespace Homestead.Acceptance
             }
             var other = flows.Where(x => !x.l.Swapped && !x.l.Fuel && x.day > 0 && !AcceptanceConfig.IsCrewOnly(x.l.Name)).Select(x => AcceptanceRun.Title(x.l.Name)).ToArray();
             if (other.Length > 0) Add(Kind.Note, L("NotOfModel", string.Join(", ", other)));
-            var topped = m.Ledgers.Values.Where(l => l.Topped).Select(l => AcceptanceRun.Title(l.Name)).OrderBy(x => x, StringComparer.CurrentCulture).ToArray();
+            // a gas of the scoop held by the ship's mass and not by its tank: a bigger tank would give nothing
+            bool ByTank(ResourceLedger l)
+            {
+                if (!AcceptanceRun.IsScoopGas(l.Name)) return true;
+                if (!Result || resultPlan == null || !AcceptanceRun.InSteps(l.Name, m.PerDay(l), out string name, out double steps)) return false;
+                resultPlan.Out.TryGetValue(name, out int counted);
+                return counted >= Math.Floor(steps) - 1;
+            }
+            var topped = m.Ledgers.Values.Where(l => l.Topped && ByTank(l)).Select(l => AcceptanceRun.Title(l.Name)).OrderBy(x => x, StringComparer.CurrentCulture).ToArray();
             if (topped.Length > 0) Add(Kind.Warning, L("Topped", string.Join(", ", topped)));
         }
 
@@ -267,6 +343,9 @@ namespace Homestead.Acceptance
             if (AcceptanceRun.DeclaredKW > 0) Add(Kind.Row, L("Holds"), KW(AcceptanceRun.DeclaredKW));
             var e = m.Energy;
             if (e != null && e.Room > 0) Add(Kind.Row, L("EnergyLow"), Whole(100 * m.EnergyLow) + " %");
+            // the flows ask what of them counts; a trial measurement counts nothing
+            if (AcceptanceRun.Trial) resultPlan = null;
+            else Judge();
             FillFlows(m);
             if (AcceptanceRun.DeclaredKW <= 0 && m.Ledgers.Values.All(l => l.Energy || Math.Abs(m.PerDay(l)) < 1e-9)) Add(Kind.Note, L("NoFlows"));
             if (AcceptanceRun.Trial)
@@ -275,9 +354,13 @@ namespace Homestead.Acceptance
                 Add(Kind.Note, L("TrialNote"));
                 return;
             }
-            Judge();
             var p = resultPlan;
-            if (p.Share < 1 - 1e-6)
+            if (AcceptanceRun.ScoopOf(AcceptanceRun.Facts) != null)
+            {
+                Add(Kind.Gap, "");
+                Add(Kind.Text, L("ScoopCounted", Tonnes(AcceptanceRun.Facts.Scoop.GasT), Tonnes(p.Out.Sum(o => o.Value * AcceptanceRun.StepKg(o.Key)) / 1000)));
+            }
+            else if (p.Share < 1 - 1e-6)
             {
                 Add(Kind.Gap, "");
                 Add(Kind.Note, L("MassHolds", Whole(100 * p.Share)));
@@ -319,7 +402,7 @@ namespace Homestead.Acceptance
             HsUi.Show(powerRow.Group, before);
             if (before)
             {
-                HsUi.Set(powerMax, L("DeclareMax", Whole(look.Facts.MaxKW)));
+                HsUi.Set(powerMax, L(look.Scoop != null ? "ScoopDeclareMax" : "DeclareMax", Whole(look.Facts.MaxKW)));
                 power.SetInvalid(DeclaredKW() > look.Facts.MaxKW);
             }
             string sig = string.Join("|", lines.Select(l => l.Kind + (l.Value != null ? "v" : "") + (l.Steps != null ? "s" : "")).ToArray());
@@ -356,7 +439,7 @@ namespace Homestead.Acceptance
             }
             else
             {
-                var why = look == null ? new List<string> { L("NoShip") } : look.Why.Concat(look.JoinWhy).ToList();
+                var why = look == null ? new List<string> { L("NoShip") } : look.Why.Concat(look.JoinWhy).Distinct().ToList();
                 main.SetText(L("Start"));
                 main.SetEnabled(why.Count == 0, string.Join("\n", why.ToArray()));
                 second.SetText(L("StartTrial"));
@@ -494,6 +577,7 @@ namespace Homestead.Acceptance
             {
                 case "power":
                     Declare(int.Parse(arg));
+                    powerTyped = true;
                     look = null;
                     return null;
                 case "start": return Going ? "already measuring" : Begin(false);

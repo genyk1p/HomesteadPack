@@ -95,7 +95,7 @@ namespace Homestead.Trials.Core
         /// Kg of the group's resource the step counts (Т5): what its processes put in, less what the step threw away of that
         /// resource (all of it charged to the group — only what entered a tank counts), never below 0; mode «all» — 0 unless
         /// every process of the group put something in. The group's resource may be several («Silicon+Aluminium+…»: their kg
-        /// add up), a process may count its own (ИС-К13: kg of Hydrazine for MonoPropellant's group, the same M_min).
+        /// add up), a process may count its own (ИС-К13: kg of Methane, the gas, for LqdMethane's group, the same M_min).
         /// <paramref name="kgPerUnit"/> — the resource's density, kg a unit; a resource without one counts nothing.
         /// </summary>
         public double CreditKg(TrialGroup group, Func<string, double> kgPerUnit)
@@ -127,7 +127,7 @@ namespace Homestead.Trials.Core
         /// <item>nothing of the group's resources made (its own and its processes' own): every one of them the step knows
         /// (<see cref="SetRoom"/>; at least one) full — Full (a process without a valve, a stock converter, KSPIE stop at a full
         /// tank), else Idle. A resource the step does not know has no tank on the vessel, so no process of it can make anything
-        /// there: ГИДРАЗИН on a chemical plant with a full MonoPropellant tank and no Hydrazine tank is Full. Both known, one with
+        /// there: САБАТЬЕ on a chemical plant with a full LqdMethane tank and no Methane tank is Full. Both known, one with
         /// room — Idle: the step cannot tell which process the vessel has;</item>
         /// <item>made and anything counted — Counted, made and all of it thrown away by the clamp — Thrown.</item>
         /// </list>

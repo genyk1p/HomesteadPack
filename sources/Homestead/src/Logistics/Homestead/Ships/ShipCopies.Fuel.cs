@@ -95,7 +95,11 @@ namespace Homestead.Ships
         {
             double cost = 0;
             var s = FromNode(pn);
-            var first = ParseLevels(s.Record?.GetValue(FirstLevelKey));
+            string levels = s.Record?.GetValue(FirstLevelKey);
+            // the level of an older save (Saves/Core/ReplacedResource): the tank turns over when the ship loads, a ship still in the store holds the old resource
+            if (pn.GetNodes("RESOURCE").All(r => r.GetValue("name") != Homestead.Saves.Core.ReplacedResource.From))
+                levels = Homestead.Saves.Core.ReplacedResource.Amounts(levels, ';', Homestead.Saves.Core.ReplacedResource.Share);
+            var first = ParseLevels(levels);
             if (first.Count > 0)
             {
                 double mine = 0;

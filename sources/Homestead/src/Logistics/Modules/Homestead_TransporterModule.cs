@@ -344,7 +344,8 @@ namespace Homestead
 
             double now = Planetarium.GetUniversalTime();
             Feed();   // what this frame burned still belongs to the way out
-            Sample.ArriveAtDestination(now);
+            FeedWear(true);
+            Sample.ArriveAtDestination(now, Depot(destinationBody, destinationBiome), WindowChain(OriginBody, destinationBody));
             if (Pax.Any)
             {
                 try
@@ -362,9 +363,9 @@ namespace Homestead
             DestinationBody = destinationBody;
             DestinationBiome = destinationBiome;
             Debug.Log($"[Homestead] routes: {vessel.vesselName}: sample at B {destinationBody}:{destinationBiome} after " +
-                      $"{(now - Sample.StartUT) / DaySeconds:F2} days, burned {Burned(0)}");
+                      $"{(now - Sample.StartUT) / DaySeconds:F2} days, burned {Burned(0)}; {Way(0)}");
             string atB = UI.HsText.Format("#LOC_Homestead_ROUTE_SAMPLE_AT_B",
-                Depot(destinationBody, destinationBiome), Span(now - Sample.StartUT),
+                Depot(destinationBody, destinationBiome), Span(Sample.ArriveUT - Sample.LegFrom(0)),
                 Colonies.Units.Tonnes(Samples.Tonnes(Sample.Burned[0]) * 1000), Depot(OriginBody, OriginBiome));
             if (Pax.Any)
             {
@@ -728,6 +729,11 @@ namespace Homestead
             Samples.ReadDry(vessel, _dry);
             string planet = Samples.PlanetOf(vessel.mainBody, out _);
             Sample.Start(Planetarium.GetUniversalTime(), planet, vessel.GetCrewCount(), _dry, _tanks);
+            var names = new Dictionary<uint, string>();
+            foreach (var c in Homestead.Ships.ShipCopies.RouteCopies(vessel.BackupVessel(), names))
+                if (c.Part != 0)
+                    Sample.StartParts[c.Part] = new StartPart { Cost = c.Cost, Name = names[c.Part] };
+            FeedWear(true);
             if (!Finance.LaunchFees.Enabled)
                 Sample.FeesUntracked = true;
             SampleLaunchId = part.launchID;
@@ -759,7 +765,7 @@ namespace Homestead
 
         private static readonly Dictionary<string, string> BrokenKeys = new Dictionary<string, string>
         {
-            { "docking", "DOCKING" }, { "transfer", "TRANSFER" }, { "part", "PART" }, { "error", "ERROR" },
+            { "docking", "DOCKING" }, { "transfer", "TRANSFER" }, { "part", "PART" }, { "error", "ERROR" }, { "fuel", "FUEL" },
         };
 
         private string BrokenKey(string prefix) =>
@@ -839,6 +845,7 @@ namespace Homestead
                 return;
             }
             Feed();
+            FeedWear(true);
             Samples.ReadDry(vessel, _dry);
             var payload = CalculateRoutePayload();
             var notInModel = Samples.PropellantsNotInModel(Sample);
@@ -878,6 +885,7 @@ namespace Homestead
                 return;
             }
             double now = Planetarium.GetUniversalTime();
+            Sample.Finish(now, Depot(OriginBody, OriginBiome), WindowChain(DestinationBody, OriginBody));
             var refuelled = RefuelledOnWay();
             if (homePaysAll == true && refuelled.Count > 0)
             {
@@ -907,7 +915,7 @@ namespace Homestead
             var ship = MakeShip(now, payload, cycle);
             ship.HomePaysAll = homePaysAll == true;
             string scored = $"{OriginBody}:{OriginBiome} -> {DestinationBody}:{DestinationBiome}: " +
-                      $"out {(Sample.ArriveUT - Sample.StartUT) / DaySeconds:F3} d, back {(now - Sample.ArriveUT) / DaySeconds:F3} d, " +
+                      $"{Way(0)}, {Way(1)}, " +
                       $"burned out [{Burned(0)}], back [{Burned(1)}], filled out [{Units(Sample.Filled[0])}], back [{Units(Sample.Filled[1])}]" +
                       $"{(refuelled.Count > 0 ? ", on the way " + string.Join(" ", refuelled) : "")}, paid {(ship.HomePaysAll ? "all by A" : "by legs")}, " +
                       $"Δv {Sample.DeltaV[0]:F0} + {Sample.DeltaV[1]:F0} m/s, class {Sample.Class}, dry share {Sample.DryShare(_dry):P1}, " +
@@ -922,7 +930,9 @@ namespace Homestead
             {
                 if (!registry.AddShip(ship, null, true, out failure))
                 {
-                    DisplayMessage(Localizer.Format("#LOC_Homestead_ROUTE_FLEET_REFUSED", failure));
+                    // a refuelling of this ship holds the same streams (Ф4-4)
+                    DisplayMessage(Localizer.Format("#LOC_Homestead_ROUTE_FLEET_REFUSED", failure)
+                                   + (Homestead.Ports.PortFills.Of(vessel) != null ? "\n" + Localizer.Format("#LOC_Homestead_Port_StopIt") : ""));
                     return;
                 }
             }
@@ -1158,7 +1168,7 @@ namespace Homestead
         }
 
         /// <summary>The ship of the fleet its sample makes (Б1): depots, class, dry mass, C and the containers, F of each leg (only
-        /// what the model pays, kg), service, cycle and window, spares, the launch fee (порция 4-3 adds it to the route's money).</summary>
+        /// what the model pays, kg), service, cycle and window, spares, the launch fee and the maintenance (the route's money).</summary>
         private FleetShip MakeShip(double now, IRoutePayload payload, CycleNumbers cycle)
         {
             var ship = new FleetShip
@@ -1177,7 +1187,8 @@ namespace Homestead
                 Seats = Pax.Any ? Pax.Seats : 0,
                 StartUT = Sample.StartUT,
                 ArriveUT = Sample.ArriveUT,
-                EndUT = now,
+                EndUT = Sample.EndUT,
+                ScoredUT = now,
                 FlightDays = cycle.FlightDays,
                 ServiceDays = cycle.ServiceDays,
                 CycleDays = cycle.CycleDays,
@@ -1186,10 +1197,13 @@ namespace Homestead
                 SynodicDays = cycle.SynodicDays ?? 0,
                 NoWindow = cycle.NoWindow,
                 SparesKg = cycle.SparesKg,
+                ServiceFunds = cycle.ServiceFunds,
                 LaunchFee = Sample.LaunchFee,
                 Takeoffs = Sample.Takeoffs,
                 FeesUntracked = Sample.FeesUntracked,
             };
+            ship.DepartUT[0] = Sample.DepartUT[0];
+            ship.DepartUT[1] = Sample.DepartUT[1];
             // the route's crew: a passenger sample's marked at A and still aboard (the others leave at A, Н6); a cargo ship's — all aboard
             ship.CrewNames.AddRange(vessel.GetVesselCrew().Select(k => k.name).Where(n => !Pax.Any || Pax.Crew.Contains(n)));
             ship.Crew = ship.CrewNames.Count;
@@ -1301,7 +1315,7 @@ namespace Homestead
                     Depot(DestinationBody, DestinationBiome), payload.GetDisplayValue()));
             for (int leg = 0; leg < 2; leg++)
             {
-                double span = leg == 0 ? Sample.ArriveUT - Sample.StartUT : now - Sample.ArriveUT;
+                double span = leg == 0 ? Sample.ArriveUT - Sample.LegFrom(0) : Sample.EndUT - Sample.LegFrom(1);
                 sb.Append("\n\n").Append(UI.HsText.Format(leg == 0 ? "#LOC_Homestead_ROUTE_SAMPLE_SUMMARY_OUT" : "#LOC_Homestead_ROUTE_SAMPLE_SUMMARY_BACK",
                     Span(span)));
                 var paid = Sample.Burned[leg].Where(p => Samples.InModel(p.Key)).OrderBy(p => p.Key).ToList();
@@ -1508,6 +1522,7 @@ namespace Homestead
                 }
                 if (!Finance.LaunchFees.Enabled)
                     Sample.FeesUntracked = true;
+                FeedWear(false);
                 Samples.ReadTanks(vessel, _tanks);
                 Sample.Tanks(_tanks);
                 // 8.6: filled on the way, or still (again) at depot A
@@ -1521,6 +1536,7 @@ namespace Homestead
 
                 bool onGround = vessel.situation == Vessel.Situations.LANDED || vessel.situation == Vessel.Situations.SPLASHED
                                 || vessel.situation == Vessel.Situations.PRELAUNCH;
+                FeedPlace(onGround);
                 bool wheels = false;
                 foreach (var w in _wheels)
                     if (w != null && w.isGrounded)
@@ -1544,6 +1560,95 @@ namespace Homestead
                 Debug.LogError($"[Homestead] routes: recording the sample of {vessel?.vesselName} failed, the sample breaks: {e}");
                 BreakSample("error");
             }
+        }
+
+        private readonly WearReader _wear = new WearReader();
+
+        /// <summary>Ф3-1: a look at the wear of the ship's nodes, when it is time or <paramref name="must"/>.</summary>
+        internal void FeedWear(bool must) => _wear.Feed(vessel, Sample, must);
+
+        private double _placeLookUT = double.NaN;
+        private string _boundOf;
+        private List<string> _boundChain;
+
+        /// <summary>
+        /// Ф1 (todo/freight-tz.md): once a second of the game's time (every frame on rails) — where the ship is: at the depot its leg leaves, else
+        /// held by a body it may wait for a launch window at; the ways count from the last such moment (SampleFlight.Departure) to when it came
+        /// to the other depot (<see cref="SampleFlight.PlaceUT"/>). After this frame's thrust. A vessel not loaded gives no looks and needs none:
+        /// it leaves nowhere by itself.
+        /// </summary>
+        private void FeedPlace(bool onGround)
+        {
+            double now = Planetarium.GetUniversalTime();
+            Sample.Coast(now);
+            if (Math.Abs(now - _placeLookUT) < 1)
+                return;
+            _placeLookUT = now;
+            string body = vessel.mainBody.name, biome = GetVesselBiome();
+            if (biome.Length > 0 && !biome.EndsWith(Homestead.Colonies.Core.OrbitBand.Unknown, StringComparison.Ordinal))
+            {
+                string key = Depot(body, biome);
+                Sample.Place(key, now, onGround && key != Sample.PlaceKey && GroundRenamed(biome));
+            }
+            Sample.StoodLat = onGround ? vessel.latitude : double.NaN;
+            Sample.StoodLon = onGround ? vessel.longitude : double.NaN;
+            string depotBody = Sample.Leg == 0 ? OriginBody : DestinationBody;
+            if (body == depotBody && biome == (Sample.Leg == 0 ? OriginBiome : DestinationBiome))
+            {
+                Sample.AtDepot(now);
+                return;
+            }
+            if (_boundOf != depotBody)
+            {
+                _boundOf = depotBody;
+                _boundChain = Chain(depotBody);
+            }
+            if (_boundChain.Contains(body))
+                Sample.Bound(body, now, onGround, vessel.orbit.eccentricity, vessel.orbit.ApR, vessel.mainBody.sphereOfInfluence);
+        }
+
+        /// <summary>Where the ship stood at the last look is called <paramref name="biome"/> now: a base was founded round it (or the bases switched
+        /// on), it has not moved into one.</summary>
+        private bool GroundRenamed(string biome)
+        {
+            double lat = Sample.StoodLat, lon = Sample.StoodLon;
+            if (double.IsNaN(lat) || double.IsNaN(lon) || !string.IsNullOrEmpty(vessel.landedAt))
+                return false;
+            return Homestead.Bases.BaseLocator.Resolve(vessel.mainBody, ScienceUtil.GetExperimentBiome(vessel.mainBody, lat, lon), lat, lon) == biome;
+        }
+
+        /// <summary>ГМ25: a refuelling at the node <paramref name="body"/>:<paramref name="biome"/> counts in the way of the sample — the key of the port window's
+        /// text; null — it is an end of the route. On the way out B is not known yet.</summary>
+        internal string PortPlace(string body, string biome) =>
+            body == OriginBody && biome == OriginBiome ? null
+            : Sample.Phase == SamplePhase.Out ? "SampleOut"
+            : body == DestinationBody && biome == DestinationBiome ? null : "SampleThird";
+
+        /// <summary>The bodies a leg from <paramref name="body"/> to <paramref name="other"/> may wait for its launch window at (ГМ2): the depot's body
+        /// and its parents up to the window's; null — the pair has no window.</summary>
+        private static List<string> WindowChain(string body, string other)
+        {
+            var chain = Chain(body);
+            var pair = RouteCycle.WindowPair(chain, Chain(other));
+            return pair == null ? null : RouteCycle.UpTo(chain, pair.Item1);
+        }
+
+        /// <summary>For the log: a leg of the sample — its way, and what stood before it.</summary>
+        private string Way(int leg)
+        {
+            double from = Sample.LegFrom(leg), to = leg == 0 ? Sample.ArriveUT : Sample.EndUT, connected = leg == 0 ? Sample.StartUT : Sample.ArriveUT;
+            return $"{(leg == 0 ? "out" : "back")} {(to - from) / DaySeconds:F3} d after {(from - connected) / DaySeconds:F3} d of stay" +
+                   (double.IsNaN(Sample.DepartUT[leg]) ? " (the departure not recorded)" : "");
+        }
+
+        /// <summary>Test (MCP): what the recorder of the sample knows of its ways, days from now.</summary>
+        public string McpSample()
+        {
+            double now = Planetarium.GetUniversalTime();
+            string D(double ut) => double.IsNaN(ut) ? "—" : ((ut - now) / DaySeconds).ToString("F4", System.Globalization.CultureInfo.InvariantCulture);
+            return $"{Sample.Phase}: start {D(Sample.StartUT)}, arrive {(Sample.ArriveUT > 0 ? D(Sample.ArriveUT) : "—")}, end {D(Sample.EndUT)}; depart {D(Sample.DepartUT[0])} / " +
+                   $"{D(Sample.DepartUT[1])}; at depot {D(Sample.AtDepotUT[0])} / {D(Sample.AtDepotUT[1])}; place «{Sample.PlaceKey}» since {D(Sample.PlaceUT)}; coast since " +
+                   $"{D(Sample.CoastFrom)}; bound {string.Join(", ", Sample.BoundUT.Select(p => p.Key + " " + D(p.Value)).ToArray())}; Δv {Sample.DeltaV[0]:F1} / {Sample.DeltaV[1]:F1}";
         }
 
         private void OnPartCouple(GameEvents.FromToAction<Part, Part> a)
@@ -1657,6 +1762,13 @@ namespace Homestead
                                  $"({string.Join(", ", Pax.LoadErrors)}): it breaks rather than be scored without them");
                 Sample.Break("error");
             }
+            if (loaded && Sample.Recording && Sample.Names(Homestead.Saves.Core.ReplacedResource.From))
+            {
+                // its tanks have turned over: read on, the sample would count all of the old fuel as burned at once
+                Debug.LogWarning($"[Homestead] routes: {who}: the saved sample counts {Homestead.Saves.Core.ReplacedResource.From}, which is " +
+                                 $"{Homestead.Saves.Core.ReplacedResource.To} now: it breaks, start again at the origin depot");
+                Sample.Break("fuel");
+            }
             if (Sample.LoadErrors.Count == 0)
                 return;
             if (!loaded)
@@ -1688,7 +1800,7 @@ namespace Homestead
             switch (Sample.Phase)
             {
                 case SamplePhase.Out:
-                    text = Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_PAW_OUT", Span(Planetarium.GetUniversalTime() - Sample.StartUT),
+                    text = Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_PAW_OUT", Span(Planetarium.GetUniversalTime() - Sample.OnWaySince),
                         Colonies.Units.Tonnes(Samples.Tonnes(Sample.Burned[0]) * 1000), ClassTitle(Sample.Class));
                     break;
                 case SamplePhase.Back when Sample.OneWay:
@@ -1697,7 +1809,7 @@ namespace Homestead
                         Colonies.Units.Tonnes(Samples.Tonnes(Sample.Burned[0]) * 1000));
                     break;
                 case SamplePhase.Back:
-                    text = Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_PAW_BACK", Span(Planetarium.GetUniversalTime() - Sample.ArriveUT),
+                    text = Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_PAW_BACK", Span(Planetarium.GetUniversalTime() - Sample.OnWaySince),
                         Colonies.Units.Tonnes(Samples.Tonnes(Sample.Burned[1]) * 1000), ClassTitle(Sample.Class));
                     break;
                 case SamplePhase.Broken:
@@ -1719,7 +1831,17 @@ namespace Homestead
         /// <summary>The ship's cycle in the route (<see cref="Cycle"/>).</summary>
         private struct CycleNumbers
         {
-            public double DryT, CargoT, FlightDays, ServiceDays, CycleDays, PerDayT, SparesKg;
+            public double DryT, CargoT, FlightDays, ServiceDays, CycleDays, PerDayT;
+            /// <summary>The service of a flight by the sample's wear (ГМ13): MaterialKits of depot A …</summary>
+            public RouteWork Work;
+            /// <summary>… or, with an end on Kerbin's surface (<see cref="OnKerbin"/>), money (ГМ14).</summary>
+            public bool OnKerbin;
+            public double ServiceFunds;
+            /// <summary>The parts that did not come back, for the player.</summary>
+            public string Lost;
+            public double SparesKg => OnKerbin ? 0 : Work.Kg;
+            /// <summary>The parts of the flight: the way out, the stay at B that counts (RouteCycle.StayDays), the way back.</summary>
+            public double OutDays, StayDays, BackDays;
             /// <summary>The window pair (null — none needed) and its period, days (null — no window: none needed or «без окон»).</summary>
             public Tuple<string, string> Window;
             public double? SynodicDays;
@@ -1734,8 +1856,8 @@ namespace Homestead
         }
 
         /// <summary>The ship's cycle in the route by its sample (8.3–8.4; RouteCycle): flight + service of its class, a launch
-        /// window between the bodies of A and B, what it carries a day, its spare parts. The fleet runs on it (FleetShip). False —
-        /// no numbers of routes (Economy/Routes.cfg, its error is in KSP.log): the ship cannot join a fleet.
+        /// window between the bodies of A and B, what it carries a day, its spare parts or the money of its maintenance (RouteService). The fleet runs on it
+        /// (FleetShip). False — no numbers of routes or tables of maintenance (the error is in KSP.log): the ship cannot join a fleet.
         /// <paramref name="homePaysAll"/> — the route is flown on A's fuel alone (8.6): «без окон» only if one filling lasts both legs.</summary>
         private bool Cycle(double now, IRoutePayload payload, bool homePaysAll, out CycleNumbers c)
         {
@@ -1746,6 +1868,12 @@ namespace Homestead
                 Debug.Log($"[Homestead] routes: {vessel?.vesselName}: no numbers of routes — no cycle, the sample stays");
                 return false;
             }
+            if (!Homestead.Service.ServiceData.Loaded)
+            {
+                Debug.LogError($"[Homestead] routes: {vessel?.vesselName}: no tables of maintenance (Service/Nodes.cfg, the yard's parts) — the service of its " +
+                               "flights cannot be counted, the sample stays");
+                return false;
+            }
             double day = DaySeconds;
             // The model's dry mass is the ship without its containers: a box weighs its cargo (7д), which the model counts
             // apart as C (balance.toml: «dry — сухая масса, C — вместимость»; R1: service 2 + 0,02 × 25 t, not 40).
@@ -1754,26 +1882,60 @@ namespace Homestead
                 if (m?.part != null && Sample.StartDry.TryGetValue(m.part.persistentId, out double boxT))
                     cargoT += boxT;
             double dryT = Math.Max(0, Sample.StartDry.Values.Sum() - cargoT);
-            double flightDays = (now - Sample.StartUT) / day;
-            double serviceDays = RouteCycle.ServiceDays(rules, Sample.Class, dryT);
+            double classDays = RouteCycle.ServiceDays(rules, Sample.Class, dryT);
             var pair = RouteCycle.WindowPair(Chain(OriginBody), Chain(DestinationBody));
             double containersT = ((CargoRoutePayload)payload).Payload / 1000d;
             double? synodicDays = null;
             NoWindowLeg[] legs = null;
             string why = null;
             bool noWindow = false;
+            CelestialBody a = null, b = null;
             if (pair != null)
             {
-                var a = FlightGlobals.GetBodyByName(pair.Item1);
-                var b = FlightGlobals.GetBodyByName(pair.Item2);
+                a = FlightGlobals.GetBodyByName(pair.Item1);
+                b = FlightGlobals.GetBodyByName(pair.Item2);
                 if (a?.orbit != null && b?.orbit != null)
                 {
                     synodicDays = RouteCycle.Synodic(a.orbit.period, b.orbit.period) / day;
-                    legs = NoWindowLegs(now, a, b, dryT, containersT, homePaysAll, out why);
+                    legs = NoWindowLegs(a, b, dryT, containersT, homePaysAll, out why);
                     noWindow = legs != null && (homePaysAll ? NoWindow.BothOnOneFilling(legs[0], legs[1]) : legs[0].Enough && legs[1].Enough);
                 }
             }
-            double cycleDays = RouteCycle.CycleDays(flightDays, serviceDays, noWindow ? null : synodicDays);
+            // ГМ15а: from the departure at A to the arrival there, the stay at B as a ship of the route would have it
+            double outDays = (Sample.ArriveUT - Sample.LegFrom(0)) / day, backDays = (Sample.EndUT - Sample.LegFrom(1)) / day;
+            double stayed = (Sample.LegFrom(1) - Sample.ArriveUT) / day, opensAfter = double.NaN, flightDays, stayDays;
+            if (Sample.DeparturesKnown)
+            {
+                double? waits = noWindow ? null : synodicDays;
+                if (waits != null)
+                    opensAfter = OpensAfter(b, a, legs?[1], waits.Value * day, rules.StayMaxDays);
+                stayDays = RouteCycle.StayDays(stayed, rules.StayMaxDays, waits, opensAfter);
+                flightDays = RouteCycle.FlightDays(outDays, stayed, backDays, rules.StayMaxDays, waits, opensAfter);
+            }
+            else
+            {
+                // begun before 0.9.37, a departure not recorded: from the connection to now, as it was
+                flightDays = (now - Sample.StartUT) / day;
+                stayDays = Math.Max(0, flightDays - outDays - backDays);
+            }
+            // ГМ13–ГМ15: the cycle by the class's service, the work by that cycle (the calendar of its nodes), the cycle once more by the work
+            var table = Homestead.Service.ServiceData.Table;
+            double r0 = noWindow ? legs[0].FuelRatio : 1, r1 = noWindow ? legs[1].FuelRatio : 1;
+            var nodes = WearReader.Nodes(vessel, Sample);
+            LostParts(out double lostT, out double lostFunds, out string lost);
+            bool onKerbin = Homestead.Colonies.Places.IsHomeSurfaceDepot(OriginBody, OriginBiome) || Homestead.Colonies.Places.IsHomeSurfaceDepot(DestinationBody, DestinationBiome);
+            double serviceDays = classDays, cycleDays = RouteCycle.CycleDays(flightDays, classDays, noWindow ? null : synodicDays), serviceFunds = 0;
+            var work = RouteService.Work(nodes, lostT, r0, r1, cycleDays, table.LeastShare);
+            if (onKerbin)
+                serviceFunds = RouteService.Funds(Homestead.Ships.ShipCopies.RouteCopies(vessel.BackupVessel()), nodes, lostFunds, r0, r1, table.LeastShare);
+            else
+            {
+                serviceDays = RouteService.Days(classDays, work.WorkT, table.WorkshopTPerDay);
+                cycleDays = RouteCycle.CycleDays(flightDays, serviceDays, noWindow ? null : synodicDays);
+                work = RouteService.Work(nodes, lostT, r0, r1, cycleDays, table.LeastShare);
+            }
+            if (!Sample.WearWhole)
+                Debug.LogWarning($"[Homestead] routes: {vessel?.vesselName}: its sample began before 0.9.39 — the wear before its first load since is not counted");
             if (legs != null)
                 for (int leg = 0; leg < 2; leg++)
                 {
@@ -1791,27 +1953,64 @@ namespace Homestead
                     ? $"[Homestead] routes: {vessel?.vesselName}: the window's bodies {pair.Item1}, {pair.Item2} not found — no window"
                     : $"[Homestead] routes: {vessel?.vesselName}: «без окон» not judged ({why}) — the window stays");
             double perDayT = RouteCycle.MaxTonnesPerDay(containersT, cycleDays);
-            double sparesKg = RouteCycle.SparesKg(rules, Sample.Class, dryT);
-            Debug.Log($"[Homestead] routes: {vessel?.vesselName}: cycle — flight {flightDays:F3} d + service {serviceDays:F3} d " +
+            Debug.Log($"[Homestead] routes: {vessel?.vesselName}: cycle — flight {flightDays:F3} d (out {outDays:F3}, stay {stayDays:F3} of {stayed:F3}" +
+                      $"{(double.IsNaN(opensAfter) ? "" : $", the window back opens {opensAfter:F3} d after the arrival")}, back {backDays:F3}) + service {serviceDays:F3} d " +
                       $"({Sample.Class}, dry {dryT:F3} t without containers {cargoT:F3} t)" +
                       (pair == null || synodicDays == null ? ", no window" : noWindow ? $", «без окон» ({pair.Item1}–{pair.Item2})"
                     : $", window {pair.Item1}–{pair.Item2} every {synodicDays:F3} d") +
-                      $" = {cycleDays:F3} d; {perDayT:F4} t a day each way; MaterialKits {sparesKg:F1} kg a flight");
+                      $" = {cycleDays:F3} d; {perDayT:F4} t a day each way; service of a flight: engines {work.EnginesKg:F2}, other nodes {work.OthersKg:F2}, not back " +
+                      $"{work.LostKg:F2} kg{(lost == null ? "" : " (" + lost + ")")} — " + (onKerbin ? $"on Kerbin, {serviceFunds:F1} funds" : "MaterialKits"));
             c = new CycleNumbers
             {
-                DryT = dryT, CargoT = cargoT, FlightDays = flightDays, ServiceDays = serviceDays, CycleDays = cycleDays, PerDayT = perDayT,
-                SparesKg = sparesKg, Window = synodicDays == null ? null : pair, SynodicDays = noWindow ? null : synodicDays,
+                DryT = dryT, CargoT = cargoT, FlightDays = flightDays, OutDays = outDays, StayDays = stayDays, BackDays = backDays, ServiceDays = serviceDays, CycleDays = cycleDays, PerDayT = perDayT,
+                Work = work, OnKerbin = onKerbin, ServiceFunds = serviceFunds, Lost = lost, Window = synodicDays == null ? null : pair, SynodicDays = noWindow ? null : synodicDays,
                 Legs = legs, NoWindowWhy = why, NoWindow = noWindow, OneFilling = homePaysAll,
             };
             return true;
+        }
+
+        /// <summary>ГМ13, ГМ14: what was aboard at the connection to A and is not now: tonnes, price, the names for the player («Decoupler ×2»; null — nothing).
+        /// A sample begun before 0.9.39 has no prices: nothing counted.</summary>
+        private void LostParts(out double tonnes, out double funds, out string names)
+        {
+            tonnes = funds = 0;
+            var here = new HashSet<uint>(vessel.parts.Select(p => p.persistentId));
+            var gone = Sample.StartParts.Where(p => !here.Contains(p.Key)).ToList();
+            foreach (var p in gone)
+            {
+                tonnes += Sample.StartDry.TryGetValue(p.Key, out double t) ? t : 0;
+                funds += Math.Max(0, p.Value.Cost);
+            }
+            names = gone.Count == 0 ? null : string.Join(", ", gone.GroupBy(p => p.Value.Name).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g =>
+                Localizer.Format("<<1>>", PartLoader.getPartInfoByName(g.Key)?.title ?? g.Key) + (g.Count() > 1 ? " ×" + g.Count() : "")).ToArray());
+        }
+
+        /// <summary>ГМ15а: how long after the arrival at B the window of the way back (<paramref name="from"/> — the body on B's side) first opens, not
+        /// sooner than the stay that always counts, days: the arc of the leg around the phase of its own departure, as the route's flights wait for
+        /// it (ShipWindow). NaN — not found.</summary>
+        private double OpensAfter(CelestialBody from, CelestialBody to, NoWindowLeg back, double periodS, double stayMaxDays)
+        {
+            try
+            {
+                double sample = PhaseAt(from, to, Sample.LegFrom(1));
+                LaunchWindow.Arc(back?.ArcBehind ?? double.NaN, back?.ArcAhead ?? double.NaN, out double behind, out double ahead);
+                if (LaunchWindow.Next(ut => PhaseAt(from, to, ut), Sample.ArriveUT + stayMaxDays * DaySeconds, periodS, sample, behind, ahead, out double opens, out _))
+                    return (opens - Sample.ArriveUT) / DaySeconds;
+                Debug.LogWarning($"[Homestead] routes: {vessel?.vesselName}: the window of the way back not found — whole windows missed at B are left out of the flight");
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[Homestead] routes: {vessel?.vesselName}: the window of the way back not worked out — whole windows missed at B are left out of the flight: {e}");
+            }
+            return double.NaN;
         }
 
         private static string CycleText(CycleNumbers c, bool seats)
         {
             double day = DaySeconds;
             var sb = new System.Text.StringBuilder();
-            sb.Append(UI.HsText.Format("#LOC_Homestead_ROUTE_SAMPLE_SUMMARY_CYCLE", Span(c.FlightDays * day), Span(c.ServiceDays * day),
-                Span(c.CycleDays * day)));
+            sb.Append(UI.HsText.Format("#LOC_Homestead_ROUTE_SAMPLE_SUMMARY_CYCLE", Span(c.OutDays * day), Span(c.StayDays * day), Span(c.BackDays * day),
+                Span(c.ServiceDays * day), Span(c.CycleDays * day)));
             sb.Append("\n").Append(Item(c.Window == null
                 ? Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_SUMMARY_NO_WINDOW")
                 : c.NoWindow
@@ -1837,19 +2036,24 @@ namespace Homestead
                 sb.Append("\n").Append(Item("  " + Localizer.Format("#LOC_Homestead_ROUTE_PAYER_WINDOW")));
             if (!seats)   // a passenger ship carries no cargo
                 sb.Append("\n").Append(Item(Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_SUMMARY_PER_DAY", Colonies.Units.Tonnes(c.PerDayT * 1000))));
-            sb.Append("\n").Append(Item(Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_SUMMARY_SPARES", Colonies.Units.Tonnes(c.SparesKg))));
+            sb.Append("\n").Append(Item(c.OnKerbin
+                ? Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_SUMMARY_SERVICE_MONEY", Fleets.Funds(c.ServiceFunds))
+                : Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_SUMMARY_SPARES", Colonies.Units.Tonnes(c.SparesKg), Colonies.Units.Tonnes(c.Work.EnginesKg),
+                    Colonies.Units.Tonnes(c.Work.OthersKg))));
+            if (c.Lost != null)
+                sb.Append("\n").Append(Item(Localizer.Format("#LOC_Homestead_ROUTE_SAMPLE_SUMMARY_LOST", c.Lost)));
             return sb.ToString();
         }
 
         /// <summary>
         /// «Без окон» (ECONOMY.md Б4, Б5): both legs of the sample against every day of departure, at the time each leg took
-        /// (connection to connection): the window pair <paramref name="a"/> (A's side) and <paramref name="b"/> go round one body;
+        /// (from its departure to its arrival, ГМ2): the window pair <paramref name="a"/> (A's side) and <paramref name="b"/> go round one body;
         /// the ends go down to the depots (a moon's depot through its planet, a surface depot with its ascent or landing).
         /// The ship's Δv: full tanks of the propellants its engines drew, its dry mass without containers and their payload as
         /// cargo (8.4: «полные баки, полный груз»). With <paramref name="homePaysAll"/> the tanks last both legs: the days a leg may leave on
         /// (П35) are those left by what the other leg burned. Null — cannot be judged (<paramref name="why"/>): the route keeps its window.
         /// </summary>
-        private NoWindowLeg[] NoWindowLegs(double now, CelestialBody a, CelestialBody b, double dryT, double cargoT, bool homePaysAll, out string why)
+        private NoWindowLeg[] NoWindowLegs(CelestialBody a, CelestialBody b, double dryT, double cargoT, bool homePaysAll, out string why)
         {
             why = null;
             try
@@ -1880,7 +2084,7 @@ namespace Homestead
                 var legs = new NoWindowLeg[2];
                 for (int leg = 0; leg < 2; leg++)
                 {
-                    double t0 = leg == 0 ? Sample.StartUT : Sample.ArriveUT, t1 = leg == 0 ? Sample.ArriveUT : now;
+                    double t0 = Sample.LegFrom(leg), t1 = leg == 0 ? Sample.ArriveUT : Sample.EndUT;
                     CelestialBody from = leg == 0 ? a : b, to = leg == 0 ? b : a;
                     double ve = Sample.Ve(leg);
                     // what the leg burned of its engines' propellants (from the tanks) against what its recorded thrust took
@@ -2147,8 +2351,9 @@ namespace Homestead
             UpdatePawItems();
             if (HighLogic.LoadedSceneIsFlight && vessel != null && vessel.mainBody != null)
             {
-                // П13: the button shows while this body has a pad
-                bool pads = Passengers.PassengersScenario.AllPads.Any(p => p.Body == vessel.mainBody.name);
+                // П13, ПЛ17: the button shows while this body has a base, a place of view or a pad
+                bool pads = Homestead.Bases.BasesOptions.IsOn && Homestead.Bases.BasesScenario.Catalog.Bases.Any(b => b.Body == vessel.mainBody.name)
+                            || Passengers.PassengersScenario.AllPads.Any(p => p.Body == vessel.mainBody.name);
                 if (Events[nameof(PadTargetEvent)].guiActive != pads)
                 {
                     Events[nameof(PadTargetEvent)].guiActive = pads;
@@ -2157,22 +2362,12 @@ namespace Homestead
             }
         }
 
-        private int _padTargetIndex = -1;
-
-        /// <summary>П13 «Цель посадки»: a waypoint and MechJeb's landing target on a pad of this body — the nearest first, every press
-        /// the next one.</summary>
+        /// <summary>П13, ПЛ17 «Цель посадки»: the list of the landing places of this body — the tab «Площадки» of the colonies window.</summary>
         [KSPEvent(guiActive = false, guiActiveEditor = false, guiName = "#LOC_Homestead_PAX_TARGET",
             groupName = PAW_GROUP_NAME, groupDisplayName = PAW_GROUP_DISPLAY_NAME)]
         public void PadTargetEvent()
         {
-            var pads = Passengers.PassengersScenario.PadsOf(vessel.mainBody, vessel.latitude, vessel.longitude);
-            if (pads.Count == 0)
-            {
-                DisplayMessage(Localizer.Format("#LOC_Homestead_PAX_TARGET_NONE"));
-                return;
-            }
-            _padTargetIndex = (_padTargetIndex + 1) % pads.Count;
-            DisplayMessage(Passengers.PadTarget.Set(vessel, pads[_padTargetIndex]));
+            ColonyUI.ColonyWindow.Show("sites");
         }
 
         public override void OnStart(StartState state)

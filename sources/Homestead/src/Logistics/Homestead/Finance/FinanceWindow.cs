@@ -162,7 +162,7 @@ namespace Homestead.Finance
             tabs.Add(new SettingsTab());
             foreach (var t in tabs)
             {
-                window.AddTab(t.Name);
+                window.AddTab(t.Name, t.Id);
                 t.Window = window;
                 t.Build(window.Body);
                 HsUi.Show(t.Root, false);
@@ -216,6 +216,8 @@ namespace Homestead.Finance
         public RectTransform Root;
         /// <summary>The message of the tab's last refresh error (null: none yet).</summary>
         public string LastError;
+        /// <summary>The tab's word in the table of the help pages (Help/Core/HelpPlaces).</summary>
+        public abstract string Id { get; }
         public abstract string Name { get; }
 
         public abstract void Build(Transform body);

@@ -128,9 +128,9 @@ namespace Homestead.Messages
             logTab = new LogTab();
             hiddenTab = new HiddenTab();
             weatherTab = new WeatherTab();
-            window.AddTab(MsgText.L("Tab_Log"));
-            window.AddTab(MsgText.L("Tab_Hidden"));
-            window.AddTab(MsgText.L("Tab_Weather"));
+            window.AddTab(MsgText.L("Tab_Log"), "log");
+            window.AddTab(MsgText.L("Tab_Hidden"), "hidden");
+            window.AddTab(MsgText.L("Tab_Weather"), "weather");
             logTab.Build(window.Body, () => Refresh(true));
             hiddenTab.Build(window.Body, () => Refresh(true));
             weatherTab.Build(window.Body);

@@ -22,6 +22,7 @@ namespace Homestead.Finance
     /// </summary>
     public class DepartmentsTab : FinTab
     {
+        public override string Id => "departments";
         public override string Name => L("Tab_Departments");
 
         // Column widths (sum with the gaps fits HsStyle.FinanceWidth): the department table, the queue lists.
@@ -342,7 +343,7 @@ namespace Homestead.Finance
                 var res = p.Result;
                 var f = DeptMath.Forecast(m, r.Kind, st.Paid, st.Sum, p.NewSum, level);
                 double sumsAfter = o.Sums - st.Sum + p.NewSum;
-                double allowedAfter = Obligations.Allowed(m, Reputation.CurrentRep, o.RepInflowAvg, o.Upkeep + o.Wages + o.Evumin, sumsAfter);
+                double allowedAfter = Obligations.Allowed(m, Reputation.CurrentRep, o.RepInflowAvg, o.Upkeep + o.Wages + o.Evumin, sumsAfter, contracts: o.Contracts);
                 string text = L("Fc", N(f.Now, 1), N(f.AfterMonth, 1), N(f.AfterYear, 1), N(f.Max, 1),
                     f.Max > 0 ? F(f.PriceAtMax) : None) + " " + L("FcColonies", F(allowedAfter));
                 if (res.Allowed)

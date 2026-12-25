@@ -18,6 +18,7 @@ namespace Homestead.Milestones
     /// which reads Model.cfg whatever the switch; no model — no milestones (one line in KSP.log).
     /// Checked: 1.5 s of real time after a scene loads (after SCANsat's Start has filled and counted its maps), once a game day,
     /// and at once when the open tab «Вехи» asks (<see cref="RequestCheck"/>).
+    /// The milestones of relay networks (todo/comm-milestones-tz.md) are saved and paid here too, but looked for by <see cref="CommWatch"/>, with or without SCANsat.
     /// </summary>
     [KSPScenario(ScenarioCreationOptions.AddToNewCareerGames | ScenarioCreationOptions.AddToExistingCareerGames,
         GameScenes.SPACECENTER, GameScenes.FLIGHT, GameScenes.TRACKSTATION)]
@@ -35,8 +36,9 @@ namespace Homestead.Milestones
         readonly List<Taken> taken = new List<Taken>();
         /// <summary>Milestone nodes that do not read (another version) — kept in the save as they are.</summary>
         readonly List<ConfigNode> unread = new List<ConfigNode>();
-        /// <summary>The save has been checked once (the career log's «retro» marks the first check of an old save).</summary>
+        /// <summary>The save has been checked once (the career log's «retro» marks the first check of an old save); the same of the relay networks.</summary>
         bool checkedOnce;
+        internal bool CommChecked;
         float checkAt = float.NaN;
         double lastDay = double.NaN;
         bool asked;
@@ -72,7 +74,11 @@ namespace Homestead.Milestones
             if (Instance == this) Instance = null;
         }
 
-        void Start() => checkAt = Time.realtimeSinceStartup + 1.5f;
+        void Start()
+        {
+            checkAt = Time.realtimeSinceStartup + 1.5f;
+            CommWatch.NewScene();
+        }
 
         static string Num(double v) => v.ToString("R", CultureInfo.InvariantCulture);
 
@@ -85,6 +91,7 @@ namespace Homestead.Milestones
             taken.Clear();
             unread.Clear();
             checkedOnce = node.GetValue("checked") == "True";
+            CommChecked = node.GetValue("comm_checked") == "True";
             foreach (var n in node.GetNodes("MILESTONE"))
             {
                 string body = n.GetValue("body"), name = n.GetValue("name");
@@ -103,6 +110,7 @@ namespace Homestead.Milestones
         {
             base.OnSave(node);
             if (checkedOnce) node.AddValue("checked", true);
+            if (CommChecked) node.AddValue("comm_checked", true);
             foreach (var t in taken)
             {
                 var n = node.AddNode("MILESTONE");
@@ -117,7 +125,9 @@ namespace Homestead.Milestones
 
         void Update()
         {
-            if (HighLogic.CurrentGame?.Mode != Game.Modes.CAREER || !ScanSatBridge.Found) return;
+            if (HighLogic.CurrentGame?.Mode != Game.Modes.CAREER) return;
+            CommWatch.Tick(this);
+            if (!ScanSatBridge.Found) return;
             bool due = false;
             if (!float.IsNaN(checkAt) && Time.realtimeSinceStartup >= checkAt)
             {
@@ -172,51 +182,86 @@ namespace Homestead.Milestones
             checkedOnce = true;   // after the bodies are read: the career log's «retro» marks the first check that went through
             var due = MilestoneMath.Due(IsTaken, candidates, m.ScanMilestoneCoverage);
             if (due.Count == 0) return;
+            Take(due.Select(c => new Due
+            {
+                Body = bodies.First(b => b.name == c.Body), Kind = c.Kind,
+                Because = "coverage " + string.Join(", ", MilestoneMath.Scans(c.Kind).Select((s, i) => $"{ScanName(s)} {c.Coverages[i]:F2} %")),
+                Fire = t => Diagnostics.CareerEvents.Fire("scan_milestone", () => Diagnostics.CareerEvents.F(
+                    "body", t.Body, "milestone", t.Name, "points", t.Points, "added", t.Added,
+                    "coverage", c.Kind == MilestoneKind.Map
+                        ? Diagnostics.CareerEvents.F("AltimetryHiRes", c.Coverages[0], "Biome", c.Coverages[1])
+                        : Diagnostics.CareerEvents.F("ResourceHiRes", c.Coverages[0]),
+                    "threshold", m.ScanMilestoneCoverage, "retro", retro, "finance_on", Finances.Enabled)),
+            }).ToList(), "#LOC_Homestead_Milestones_Message");
+        }
+
+        /// <summary>A milestone to take now.</summary>
+        internal sealed class Due
+        {
+            public CelestialBody Body;
+            public MilestoneKind Kind;
+            /// <summary>For KSP.log: by what it is reached.</summary>
+            public string Because;
+            /// <summary>The career log's event, after it is written and paid.</summary>
+            public Action<Taken> Fire;
+        }
+
+        /// <summary>Points per unit of the body's recoveryValue.</summary>
+        internal static double PerRv(Finance.Core.FinanceModel m, MilestoneKind kind)
+        {
+            switch (kind)
+            {
+                case MilestoneKind.Map: return m.ScanMapPointsPerRv;
+                case MilestoneKind.Resources: return m.ScanResourcesPointsPerRv;
+                case MilestoneKind.Link1:
+                case MilestoneKind.Link2:
+                case MilestoneKind.Link3: return m.Comm.PointsPerRv;
+                default: throw new ArgumentOutOfRangeException(nameof(kind), kind, "a milestone with no price");
+            }
+        }
+
+        /// <summary>Takes the milestones, each written first, then paid; one message for all: the key, or it with «Many» and «Line».</summary>
+        internal void Take(List<Due> due, string message)
+        {
+            var m = Finances.Model;
+            due = due.Where(d => !IsTaken(d.Body.name, d.Kind)).ToList();
+            if (m == null || due.Count == 0) return;
             var lines = new List<string>();
             double sum = 0;
-            foreach (var c in due)
+            foreach (var d in due)
             {
-                var body = bodies.First(b => b.name == c.Body);
-                double perRv = c.Kind == MilestoneKind.Map ? m.ScanMapPointsPerRv : m.ScanResourcesPointsPerRv;
-                double points = MilestoneMath.Points(body.scienceValues.RecoveryValue, perRv);
-                var t = new Taken { Body = c.Body, Name = MilestoneMath.Name(c.Kind), Ut = Planetarium.GetUniversalTime(), Points = points };
+                double points = MilestoneMath.Points(d.Body.scienceValues.RecoveryValue, PerRv(m, d.Kind));
+                var t = new Taken { Body = d.Body.name, Name = MilestoneMath.Name(d.Kind), Ut = Planetarium.GetUniversalTime(), Points = points };
                 taken.Add(t);   // first taken: a failure of the payment loses the points, never pays them twice
-                double added = 0;
+                double added = 0, paid = points;
                 try
                 {
                     if (points > 0) added = Reputation.Instance.AddReputation((float)points, TransactionReasons.Progression);
                 }
                 catch (Exception e)
                 {
-                    Debug.LogError($"[Homestead] milestones: {c.Body} {t.Name}: reputation not paid (the milestone stays taken): {e}");
+                    paid = 0;   // the message does not promise what was not given
+                    Debug.LogError($"[Homestead] milestones: {t.Body} {t.Name}: reputation not paid (the milestone stays taken): {e}");
                 }
                 t.Added = added;
-                sum += points;
-                string cov = string.Join(", ", MilestoneMath.Scans(c.Kind).Select((s, i) => $"{ScanName(s)} {c.Coverages[i]:F2} %"));
-                Debug.Log($"[Homestead] milestones: {c.Body} {t.Name} taken, +{points:F2} ({added:F2} after the curve), coverage {cov}");
-                var kind = c.Kind;
-                var coverages = c.Coverages;
-                Diagnostics.CareerEvents.Fire("scan_milestone", () => Diagnostics.CareerEvents.F(
-                    "body", t.Body, "milestone", t.Name, "points", points, "added", added,
-                    "coverage", kind == MilestoneKind.Map
-                        ? Diagnostics.CareerEvents.F("AltimetryHiRes", coverages[0], "Biome", coverages[1])
-                        : Diagnostics.CareerEvents.F("ResourceHiRes", coverages[0]),
-                    "threshold", m.ScanMilestoneCoverage, "retro", retro, "finance_on", Finances.Enabled));
-                lines.Add(Localizer.Format("#LOC_Homestead_Milestones_MessageLine", body.displayName.LocalizeRemoveGender(), Label(c.Kind), Points(points)));
+                sum += paid;
+                Debug.Log($"[Homestead] milestones: {t.Body} {t.Name} taken, +{points:F2} ({added:F2} after the curve), {d.Because}");
+                d.Fire?.Invoke(t);
+                lines.Add(Localizer.Format(message + "Line", d.Body.displayName.LocalizeRemoveGender(), Label(d.Kind), Points(paid)));
             }
             string text = due.Count == 1
-                ? Localizer.Format("#LOC_Homestead_Milestones_Message", bodies.First(b => b.name == due[0].Body).displayName.LocalizeRemoveGender(),
-                    Label(due[0].Kind), Points(sum))
-                : Localizer.Format("#LOC_Homestead_Milestones_MessageMany", due.Count, Points(sum)) + "\n" + string.Join("\n", lines);
+                ? Localizer.Format(message, due[0].Body.displayName.LocalizeRemoveGender(), Label(due[0].Kind), Points(sum))
+                : Localizer.Format(message + "Many", due.Count, Points(sum)) + "\n" + string.Join("\n", lines);
             ScreenMessages.PostScreenMessage(text, 8f, ScreenMessageStyle.UPPER_CENTER);
         }
 
         static string ScanName(int scan) =>
             scan == MilestoneMath.AltimetryHiRes ? "AltimetryHiRes" : scan == MilestoneMath.Biome ? "Biome" : "ResourceHiRes";
 
-        /// <summary>«Карта» / «Ресурсы».</summary>
+        /// <summary>«Карта», «Ресурсы»; of the relay network — «есть связь», «связь почти всегда», «связь с запасом».</summary>
         public static string Label(MilestoneKind kind) =>
-            Localizer.Format(kind == MilestoneKind.Map ? "#LOC_Homestead_Milestones_Map" : "#LOC_Homestead_Milestones_Resources");
+            Localizer.Format(MilestoneMath.LinkLevel(kind) > 0 ? "#LOC_Homestead_Comm_Name" + MilestoneMath.LinkLevel(kind)
+                : kind == MilestoneKind.Map ? "#LOC_Homestead_Milestones_Map" : "#LOC_Homestead_Milestones_Resources");
 
         /// <summary>Points as the windows write numbers: «2», «2,5» in Russian, «2.5» in English.</summary>
         public static string Points(double v)

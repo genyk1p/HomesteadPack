@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Homestead.Colonies.Core;
 using Homestead.Passengers.Core;
 using Homestead.Routes;
@@ -92,7 +93,8 @@ namespace Homestead.Passengers
         /// site of the home world (an island's runway, a desert's pad) — the game's launch site of that name; null — not known.</summary>
         static double? Latitude(string body, string biome)
         {
-            var pad = PassengersScenario.PadOf(body, biome);
+            // any of them: the pads of a base are within its circle
+            var pad = PassengersScenario.PadsOf(body, biome).FirstOrDefault();
             if (pad != null)
                 return pad.Latitude;
             if (body != FlightGlobals.GetHomeBodyName())

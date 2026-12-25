@@ -35,7 +35,7 @@ namespace Homestead.Finance
         /// <summary>
         /// UT of the next event whose switch is on (+infinity when none): payday, the first ship line that stops (built,
         /// serviced, rolled out), the first unfinished building, the end of a paid department's queue, science enough for
-        /// the next node, the money check before payday when it would warn now, the next retirement. The department forecasts
+        /// the next node, the money check before payday when it would warn now, the next retirement, the end of a course. The department forecasts
         /// are <see cref="DeptMath.MonthsForWork"/> of the queue up to the line at the sum of now — exact while nothing changes
         /// (a payday's cut, a sum the player sets, a line put or moved ahead, a building's level); the driver asks again four
         /// times a second, and at once after every event and every such change (<see cref="Autopauses.Changed"/>).
@@ -102,6 +102,11 @@ namespace Homestead.Finance
             });
 
             if (Autopauses.Stops(AutopauseKind.Retired)) Take(nextRetire);
+
+            Foresee("training", () =>
+            {
+                if (Autopauses.Stops(AutopauseKind.CourseDone)) Take(Training.TrainingScenario.Instance?.NextEvent(now) ?? double.PositiveInfinity);
+            });
             return best;
         }
 

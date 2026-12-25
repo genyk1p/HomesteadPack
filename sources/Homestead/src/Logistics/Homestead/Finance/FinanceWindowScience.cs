@@ -16,6 +16,7 @@ namespace Homestead.Finance
     /// </summary>
     public class ScienceTab : FinTab
     {
+        public override string Id => "science";
         public override string Name => L("Tab_Science");
 
         const float WLeft = 120, WReady = 90;

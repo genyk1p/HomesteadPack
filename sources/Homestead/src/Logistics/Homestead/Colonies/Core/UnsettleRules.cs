@@ -24,6 +24,15 @@ namespace Homestead.Colonies.Core
             return left >= minShare * (retireAt - hiredAt) - 1e-6;
         }
 
+        /// <summary>ТУ17, Cr2-4: up to when he may settle again (<see cref="TermAllows"/> turns false after it); infinity — his term does not hold him. The hire and the retirement — those he has
+        /// after he left (<see cref="RetireAt"/>, <see cref="HiredAt"/>).</summary>
+        public static double SettleBefore(double hiredAt, double retireAt, bool aevumin, double minShare, double minYears, double yearSeconds)
+        {
+            if (double.IsNaN(retireAt)) return double.PositiveInfinity;
+            if (aevumin) return retireAt - minYears * yearSeconds;
+            return double.IsNaN(hiredAt) || retireAt <= hiredAt ? retireAt : retireAt - minShare * (retireAt - hiredAt);
+        }
+
         /// <summary>ФН55: the retirement of a resident who leaves now. Off the home world his term stood while he lived there; on it the term
         /// went on.</summary>
         public static double RetireAt(double retireAt, double settledAt, double now, bool homeWorld) =>

@@ -25,7 +25,7 @@ namespace Homestead.Construction
     /// the same queue: JobsPack.cs. The squares of the base's plan and the slabs under the modules (7.2) — JobsSlab.cs; «Отнести» a
     /// vessel out of a square (Р92, 7-2в) — JobsCarry.cs; a ship of the colony's yard (7-6в-3) — JobsYard.cs; the berms of the
     /// buildings with people (8.5) — JobsBerm.cs; the maintenance of a ship (Э9г, Э9д) — JobsService.cs; a solar station taken
-    /// down (7.5) — JobsStrip.cs.
+    /// down (7.5) — JobsStrip.cs; a road to another base (ДО-3) — JobsRoad.cs.
     /// </summary>
     internal static partial class Jobs
     {
@@ -50,6 +50,7 @@ namespace Homestead.Construction
             _spare.Clear();
             _modulesChecked.Clear();
             _upkeepChecked.Clear();
+            _roadsChecked.Clear();
             // a save's works have its own ids: a failure of a work of this save is said again, not hidden by one of the last
             _said.Clear();
             _pieceTried.Clear();   // a pack of this save before 0.8.127 is counted again
@@ -83,8 +84,8 @@ namespace Homestead.Construction
             }
         }
 
-        /// <summary>The CP a work may take now (Give): a ship of the yard, a module's build, a ship's maintenance — up to its cap (РС7, ОТ28).</summary>
-        static double WorkFor(JobRecord j) => j.IsYard || j.IsModule || j.IsService ? Math.Min(j.Work, Math.Max(0, j.YardCap)) : j.Work;
+        /// <summary>The CP a work may take now (Give): a ship of the yard, a module's build, a ship's maintenance, a road — up to its cap (РС7, ОТ28).</summary>
+        static double WorkFor(JobRecord j) => j.IsYard || j.IsModule || j.IsService || j.IsRoad ? Math.Min(j.Work, Math.Max(0, j.YardCap)) : j.Work;
 
         static double Give(List<JobRecord> queue, double cpDays)
         {
@@ -156,6 +157,9 @@ namespace Homestead.Construction
                     else if (j.IsStrip) FinishStrip(j, depot as Depot);
                     else if (j.IsLine) FinishLine(j);
                     else if (j.IsField) FinishField(j, depot as Depot);
+                    else if (j.IsRoad) FinishRoad(j, depot);
+                    else if (j.IsPadSoil) FinishPadSoil(j);
+                    else if (j.IsPadPour) FinishPad(j, depot);
                     else Finish(j, depot);
                 }
                 catch (Exception e)
@@ -170,13 +174,13 @@ namespace Homestead.Construction
             double cp = Brigades.WorkingCp(body, biome);
             bool noLimit = Unloading.NoWeightLimit(body, biome);
             double g = G(body);
-            bool going = false;
+            bool going = false, slabsFirst = SlabsFirst(queue, depot);
             foreach (var j in queue)
             {
                 j.Goes = false;
                 try
                 {
-                    going = LookAt(j, depot, reg, here.Count > 0 || _assumeBrigade, lift, cp, noLimit, g, going);
+                    going = LookAt(j, depot, reg, here.Count > 0 || _assumeBrigade, lift, cp, noLimit, g, going, slabsFirst);
                 }
                 catch (Exception e)
                 {
@@ -189,7 +193,7 @@ namespace Homestead.Construction
 
         /// <summary>One work of the queue in its order (TickNode): its state, whether it takes CP now (<see cref="JobRecord.Goes"/>);
         /// its step begins here when it may. Returns whether a work up to this one takes the CP (<paramref name="going"/>).</summary>
-        static bool LookAt(JobRecord j, IDepot depot, IDepotRegistry reg, bool brigade, double lift, double cp, bool noLimit, double g, bool going)
+        static bool LookAt(JobRecord j, IDepot depot, IDepotRegistry reg, bool brigade, double lift, double cp, bool noLimit, double g, bool going, bool slabsFirst)
         {
             Describe(j);
             if (j.Started && j.Left <= JobWork.Eps)
@@ -214,6 +218,10 @@ namespace Homestead.Construction
                 return LookAtLine(j, brigade, cp, going);
             if (j.IsField)
                 return LookAtField(j, depot, brigade, cp, going);
+            if (j.IsRoad)
+                return LookAtRoad(j, depot, brigade, cp, going);
+            if (j.IsPadWork)
+                return LookAtPad(j, depot, brigade, cp, going, slabsFirst);
             if (j.IsPack && !PackModuleHere(j))
                 return going;   // gone (the work went with it) or away: said there
             // 7.2: its slabs still to cast or setting, a vessel in a square (Р41, Р92)
@@ -375,6 +383,16 @@ namespace Homestead.Construction
                 DescribeField(j);
                 return;
             }
+            if (j.IsRoad)
+            {
+                DescribeRoad(j);
+                return;
+            }
+            if (j.IsPadWork)
+            {
+                DescribePad(j);
+                return;
+            }
             if (j.IsStrip)
             {
                 // taken apart where it stands: nothing to lift, its half falls on the warehouse
@@ -446,6 +464,7 @@ namespace Homestead.Construction
             if (why != null) return why;
             var recipes = CampDeploy.AllRecipes(plan);
             var held = JobRules.Held(recipes.SelectMany(r => r.InputIngredients), recipes.SelectMany(r => r.OutputIngredients));
+            Roads.RoadPosts.YardComes(depot, held, recipes.SelectMany(r => r.OutputIngredients.Keys));
             if (held.Count > 0 && depot.NegotiateConsumer(held) is FailedNegotiationResult failed)
                 return CampDeploy.MissingText(failed.MissingResources);
             j.Started = true;
@@ -734,12 +753,19 @@ namespace Homestead.Construction
             }
             if (j.IsBerm)
                 return CancelBerm(j);
+            if (j.IsPadWork)
+                return CancelPad(j);
             if (j.IsStrip)
                 return CancelStrip(j);
             if (j.IsLine)
                 return CancelLine(j);
             if (j.IsField)
                 return CancelField(j);
+            if (j.IsRoad)
+            {
+                _next = 0;
+                return Roads.RoadBuilds.Cancel(j);
+            }
             if (j.IsService)
             {
                 string said = DropService(j, null);
@@ -787,6 +813,7 @@ namespace Homestead.Construction
             ConstructionScenario.RemoveJob(j);
             foreach (var p in j.Places)
                 ConstructionScenario.Restore(p);
+            Roads.RoadPosts.YardGone(j);
             Debug.Log($"[Homestead] jobs: work {j.Id} at {j.Node} cancelled after {j.Done:0.###} of {j.Work:0.###} CP·days: {j.Titles} back on the warehouse");
             _next = 0;
             return string.Join(" ", new[] { Localizer.Format("#LOC_Homestead_Job_Cancelled", j.Node, j.Titles) }.Concat(slabsLeft).ToArray());
@@ -797,7 +824,13 @@ namespace Homestead.Construction
         {
             var j = ConstructionScenario.Job(id);
             if (j == null) return Localizer.Format("#LOC_Homestead_Job_Gone");
-            ConstructionScenario.MoveUp(j);
+            // ТС11: a road the player moves up himself is a work like any other from now on; another work moved over it — it gives way again
+            var over = ConstructionScenario.JobsOf(j.Body, j.Biome).TakeWhile(x => x != j).LastOrDefault();
+            if (ConstructionScenario.MoveUp(j))
+            {
+                if (j.IsRoad) j.Way.Raised = true;
+                else if (over?.IsRoad == true) over.Way.Raised = false;
+            }
             _next = 0;
             return null;
         }
@@ -884,6 +917,10 @@ namespace Homestead.Construction
                 return Localizer.Format("#LOC_Homestead_Carry_Line", number, j.Vessel, Tonnes(j.Done), Tonnes(j.Work));
             if (j.IsLine)
                 return P("JobLine", number, j.Titles, UI.Core.NumberFormat.Number(Math.Floor(j.Work > 0 ? Math.Min(1, j.Done / j.Work) * 100 : 0), 0, Ru));
+            if (j.IsRoad)
+                return RoadLine(j, number);
+            if (j.IsPadWork)
+                return PadLine(j, number);
             if (j.IsStrip)
                 return H("Line", number, j.Titles, Tonnes(j.Done), Tonnes(j.Work));
             if (j.IsCrane)
@@ -929,6 +966,8 @@ namespace Homestead.Construction
                           (j.IsPack ? $" part={j.PartId} {j.PartName} vessel=«{j.Vessel}» into={j.Into}" : "") +
                           (j.IsSlab ? $" slab={j.SlabT:0.###} t at {j.Where} angle={j.Angle:0.#} tank={j.TankT:0.###} stream={j.StreamT:0.###} got={j.GotT:0.######} " +
                                       $"flow={j.Flow}@{j.FlowUT:0} for={j.ForJob}" : "") +
+                          (j.IsPadWork ? $" pad at {j.PadLat:0.000000},{j.PadLon:0.000000} top={j.PadTop:0.000} reach={j.PadReach:0.0} cells={j.PadCells.Count} soil={j.PadSoilT:0.###}" : "") +
+                          (j.IsPadPour ? $" concrete={j.SlabT:0.###} tank={j.TankT:0.###} stream={j.StreamT:0.###} got={j.GotT:0.######} flow={j.Flow}@{j.FlowUT:0} for={j.ForJob}" : "") +
                           (j.IsBerm ? $" module={j.ModuleId} {Radiation.Core.BermRules.Key(j.Material)} {j.BermT:0.###} t got={j.GotT:0.######} " +
                                       $"flow={j.Flow}@{j.FlowUT:0} in={j.BermIn}" : "") +
                           (j.IsCarry ? $" vessel=«{j.Vessel}» {j.VesselId:N} mass={j.CarryT:0.###} t for={j.ForJob}" : "") +

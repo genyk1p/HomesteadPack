@@ -19,7 +19,8 @@ namespace Homestead.Routes
     /// Д-route-2): a depot on the home world's ground — into the VAB's or the SPH's list, as a ship put there from flight (its craft is
     /// made when its sample is scored and the vessel stands loaded, <see cref="KeepCraft"/>: a craft is saved from live parts); any
     /// other body — on the ground where it was scored, or, when a base or a vessel stands there now, at the nearest free level place
-    /// round it (<see cref="GroundSpot"/>). A ship without a kept craft (scored before Homestead 0.8.145, the finances off then or
+    /// round it (<see cref="GroundSpot"/>); where a landing pad was laid under its place since — on the pad. Moved, it is set by the game itself
+    /// on what is under it. A ship without a kept craft (scored before Homestead 0.8.145, the finances off then or
     /// now) stands on the home world's ground the same way.
     /// </summary>
     internal static class SurfaceReturn
@@ -160,11 +161,14 @@ namespace Homestead.Routes
                 .Select(b => (Site: b, Taken: BasePlan.TakenOf(b.Body, b.Name, b, body))).ToList();
             string ownBy = null;
             var height = Bases.Terrain.Height(body);
+            // its own place on a hard pad is free: the pad is there for ships to stand on
+            var pad = Passengers.PassengersScenario.AllPads.FirstOrDefault(p => p.Body == body.name && p.HasTop && !p.Soft && Passengers.Core.TerminalRules.OnPad(p, lat, lon, body.Radius));
             bool Free(double d, double bearing)
             {
                 double la = lat, lo = lon;
                 if (d > 0) FlatSites.Offset(lat, lon, bearing, d, body.Radius, out la, out lo);
-                string by = TakenBy(body, la, lo, r, vessels, bases);
+                // its own place is its own on a mark too; it is not moved onto one
+                string by = TakenBy(body, la, lo, r, vessels, bases, d > 0 ? null : pad, d > 0);
                 if (d <= 0)
                 {
                     ownBy = by;
@@ -180,14 +184,32 @@ namespace Homestead.Routes
             if (spot == null)
                 return Localizer.Format("#LOC_Homestead_ROUTE_FLEET_GROUND_TAKEN", name, ownBy, ((int)GroundSpot.Rings.Last()).ToString());
             movedM = spot.Value.Distance;
-            if (movedM <= 0) return null;
+            if (movedM <= 0)
+            {
+                // a pad laid under it since: on its top (the height of the snapshot — to the ground there was)
+                float hgt = -1;
+                if (pad == null || !copy.TryGetValue("hgt", ref hgt) || !(hgt >= 0)) return null;
+                copy.SetValue("alt", (pad.Top + hgt + LiftM).ToString("R", Inv), true);
+                SettleItself(copy);
+                Debug.Log($"[Homestead] routes: ship «{name}»: its place is on the pad {pad.Id} of {pad.Body}:{pad.Biome} — alt {alt:F2} -> {pad.Top + hgt + LiftM:F2}");
+                return null;
+            }
             FlatSites.Offset(lat, lon, spot.Value.Bearing, movedM, body.Radius, out double toLat, out double toLon);
             if (!afloat) alt += Rise(height, body, lat, lon, toLat, toLon, r) + LiftM;
             copy.SetValue("lat", toLat.ToString("R", Inv), true);
             copy.SetValue("lon", toLon.ToString("R", Inv), true);
             copy.SetValue("alt", alt.ToString("R", Inv), true);
+            if (!afloat) SettleItself(copy);
             Debug.Log($"[Homestead] routes: ship «{name}»: its place at {body.name} {lat:F4}, {lon:F4} is taken by {ownBy} — {movedM:F0} m aside, {toLat:F4}, {toLon:F4}");
             return null;
+        }
+
+        /// <summary>The snapshot is set by the game itself on what is under it as it comes off the rails (as BasePlan.Carry).</summary>
+        static void SettleItself(ConfigNode copy)
+        {
+            copy.SetValue("PQSMin", 0, true);
+            copy.SetValue("PQSMax", 0, true);
+            copy.SetValue("skipGroundPositioning", false, true);
         }
 
         /// <summary>How much higher the ground is at the new place, m — the most over the ship's middle and four sides, so that no leg
@@ -204,9 +226,10 @@ namespace Homestead.Routes
             return rise;
         }
 
-        /// <summary>What stands within <paramref name="r"/> m of the point, for the player; null — nothing.</summary>
+        /// <summary>What stands within <paramref name="r"/> m of the point, for the player; null — nothing. <paramref name="marks"/> — the marks of landing
+        /// places count too; the cells of the pad <paramref name="own"/> do not.</summary>
         static string TakenBy(CelestialBody body, double lat, double lon, double r, List<(string Name, double Lat, double Lon, double R)> vessels,
-                              List<(BaseSite Site, BasePlan.Taken Taken)> bases)
+                              List<(BaseSite Site, BasePlan.Taken Taken)> bases, Passengers.Core.Pad own, bool marks)
         {
             foreach (var v in vessels)
                 if (BaseGeometry.SurfaceDistance(lat, lon, v.Lat, v.Lon, body.Radius) < r + v.R + ClearM)
@@ -215,7 +238,8 @@ namespace Homestead.Routes
             {
                 var (e, n) = PlanGrid.Local(b.Site.Latitude, b.Site.Longitude, lat, lon, body.Radius);
                 if (double.IsNaN(e)) continue;
-                if (PlanGrid.Covered(e, n, r).Any(c => !b.Taken.Free(c)))
+                var mine = own == null || own.Biome != b.Site.Name ? new List<GridCell>() : own.Cells;
+                if (PlanGrid.Covered(e, n, r).Any(c => !b.Taken.Free(c) && !mine.Contains(c) || marks && b.Taken.Marks.Contains(c)))
                     return Localizer.Format("#LOC_Homestead_ROUTE_FLEET_GROUND_BASE", b.Site.Name);
             }
             return null;

@@ -50,7 +50,12 @@ namespace Homestead
                 // D-0 (ОТ14): a body has a department only where its module stands — a route must not carry one to another body
                 Homestead.Departments.Core.DepartmentRules.HeavyStream,
                 Homestead.Departments.Core.DepartmentRules.NuclearStream,
-                Homestead.Departments.Core.DepartmentRules.PrecisionStream
+                Homestead.Departments.Core.DepartmentRules.PrecisionStream,
+                // ДО-0 (ТС29): what a freight yard hauls is its network's — neither a ship nor a road carries it to another base
+                Homestead.Roads.Core.RoadRules.RoadStream,
+                Homestead.Roads.Core.RoadRules.LineStream,
+                // ШК-0 (ТУ4): places of pupils are only where the academy stands
+                Homestead.Training.Core.CourseTable.Places
             };
 
         /// <summary>А3: vein pools, «body|real biome» -> vein streams by name; the depots of a key hold these objects.</summary>
@@ -183,12 +188,18 @@ namespace Homestead
                     && r.DestinationBiome == destinationBiome);
         }
 
+        /// <summary>The save loading now had Hydrazine in its colonies, MonoPropellant instead now (LoadFleetReserves tops the reserves up).</summary>
+        private bool _turnedOver;
+
         public void OnLoad(ConfigNode node)
         {
             IsLoaded = false;
+            // before anything keeps or reads a part of it (todo/hydrazine-tz.md, Г5)
+            _turnedOver = Homestead.Saves.ConfigSaveNode.Convert(node, Homestead.Saves.ConfigSaveNode.Colonies, Homestead.Saves.Core.HydrazineSave.Convert);
             KeepSeatRoutesNode(node);
             KeepOneWayNode(node);
             KeepSupplyNode(node);
+            KeepContractNode(node);
 
             // Depots need to be loaded first!
             if (node.HasNode(DEPOTS_NODE_NAME))
@@ -233,6 +244,7 @@ namespace Homestead
             // the supplies by Kerbin (В7, порция 7-6а) right after the depots whose streams hold them, before the steps below that
             // have no guard of their own (LoadSupplies never throws; a failure keeps the node as it was)
             LoadSupplies(node);
+            LoadContracts(node);   // КТР-4: Kerbin's contracts take from the same streams; the same promise, never throws
             // CREWROUTES and TERMINALS of the old passenger path (removed in 0.8.66, Б19): kept as they were, not read
             _oldCrewRoutes = node.GetNode(OLD_CREW_ROUTES_NODE_NAME)?.CreateCopy();
             _oldTerminals = node.GetNode(OLD_TERMINALS_NODE_NAME)?.CreateCopy();
@@ -353,6 +365,7 @@ namespace Homestead
                 node.RemoveNode(RESERVES_NODE_NAME);
             SaveFleetReserves(node);
             SaveSupplies(node);
+            SaveContracts(node);
         }
 
         public void RemoveHopper(string id)

@@ -56,6 +56,8 @@ namespace Homestead.Ships
             public double ModMass, SavedMass = double.NaN;
             /// <summary>Its TweakScale size («currentScale»); NaN — the part has none.</summary>
             public double Scale = double.NaN;
+            /// <summary>The cells chosen for a battery that has the choice (B9Switch.BatteryFill), or null.</summary>
+            public string Fill;
             /// <summary>The PART node it was read from (null for a ProtoPartSnapshot).</summary>
             public ConfigNode Node;
             public readonly List<KeyValuePair<PartResourceDefinition, double>> Amounts = new List<KeyValuePair<PartResourceDefinition, double>>();
@@ -110,6 +112,7 @@ namespace Homestead.Ships
                 else if (m.moduleName == InventoryModule && s.Inventory == null) s.Inventory = m.moduleValues;
                 else if (m.moduleName == RecipeModule && s.Recipe == null) s.Recipe = m.moduleValues;
                 else if (m.moduleName == TweakScaleModule && double.IsNaN(s.Scale)) s.Scale = D(m.moduleValues?.GetValue("currentScale"), double.NaN);
+                else if (m.moduleName == B9Switch.ModuleName && m.moduleValues?.GetValue("moduleID") == B9Switch.BatteryFill) s.Fill = m.moduleValues.GetValue("currentSubtype");
             }
             return s;
         }
@@ -138,6 +141,7 @@ namespace Homestead.Ships
                 else if (m == InventoryModule && s.Inventory == null) s.Inventory = mn;
                 else if (m == RecipeModule && s.Recipe == null) s.Recipe = mn;
                 else if (m == TweakScaleModule && double.IsNaN(s.Scale)) s.Scale = D(mn.GetValue("currentScale"), double.NaN);
+                else if (m == B9Switch.ModuleName && mn.GetValue("moduleID") == B9Switch.BatteryFill) s.Fill = mn.GetValue("currentSubtype");
             }
             return s;
         }

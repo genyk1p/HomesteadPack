@@ -52,14 +52,20 @@ namespace Homestead.Service.Core
         public static double Share(bool critical, double wear, double least) =>
             critical ? 1 : Math.Min(1, Math.Max(least, double.IsNaN(wear) ? 0 : wear));
 
-        /// <param name="partDryT">the part's dry mass, t (its stored things left out; in the game — Service/ServiceData.MassT)</param>
+        /// <param name="partDryT">the part's dry mass, t (its stored things left out; in the game — Service/ServiceData.MassT); for the battery's node —
+        /// the mass of the battery (ServiceData.BatteryT)</param>
         /// <param name="share">the share renewed (<see cref="Share"/>)</param>
         public static ServiceNeed Of(ServiceTable table, YardPartTable yard, string part, double partDryT, ServiceNode node, double share)
         {
             var need = new ServiceNeed { Nodes = 1, Kits = node.Step.Kits };
             string name = part;
             double mass = Math.Max(0, partDryT) / Math.Max(1, table.NodesOnPart(part));
-            if (node.Sample != null)
+            if (node.Battery)
+            {
+                name = table.BatteryLike;
+                mass = Math.Max(0, partDryT);
+            }
+            else if (node.Sample != null)
             {
                 // the sample at its mass in the table (the model's): it is not on the ship
                 if (!yard.TryGet(node.Sample, out var row)) throw new FormatException($"the sample part «{node.Sample}» is not in the yard's table");

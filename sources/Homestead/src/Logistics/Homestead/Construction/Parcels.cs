@@ -25,18 +25,21 @@ namespace Homestead.Construction
         internal const string NoList = "the piece not counted (no list of pieces, or the snapshot does not read)", NoRow = "the row of route containers was not read";
 
         /// <summary>The fleet's ships as a parcel from body:biome sees them: their cycle, the leg that way (from a ship's home A -> B,
-        /// else B -> A), the payloads of their containers, t.</summary>
+        /// else B -> A) with the wait for its launch window before it (ГМ11), the payloads of their containers, t.</summary>
         internal static List<ParcelShip> Ships(RouteFleet fleet, string fromBody, string fromBiome)
         {
             var list = new List<ParcelShip>();
             if (fleet == null) return list;
-            double day = Fleets.DaySeconds;
+            double day = Fleets.DaySeconds, now = Finance.FinanceScenario.Now();
+            bool waits = Bases.BasesOptions.CargoOnWayOn;
             foreach (var s in fleet.Ships)
             {
                 if (s == null || s.HasSeats) continue;
-                bool fromHome = s.HomeBody == fromBody && s.HomeBiome == fromBiome;
-                double span = fromHome ? s.ArriveUT - s.StartUT : s.EndUT - s.ArriveUT;
-                var ship = new ParcelShip { CycleDays = s.CycleDays, LegDays = span > 0 && day > 0 ? span / day : 0 };
+                var ship = new ParcelShip
+                {
+                    CycleDays = s.CycleDays,
+                    LegDays = s.LegDays(ShipWindow.Outbound(s, fromBody, fromBiome), day) + (waits ? CargoCarriers.WaitDays(s, fromBody, fromBiome, now) : 0),
+                };
                 ship.ContainersT.AddRange(s.Containers.Where(c => c.Kg > 0).Select(c => c.Kg / 1000.0));
                 list.Add(ship);
             }
@@ -91,9 +94,9 @@ namespace Homestead.Construction
 
         static string Node(string body, string biome) => $"{body}:{biome}";
 
-        /// <summary>The parcels on their way from body:biome to body:biome, in the order they left — as ParcelMath sees them.</summary>
+        /// <summary>The parcels by ship on their way from body:biome to body:biome, in the order they left — as ParcelMath sees them.</summary>
         internal static List<ParcelOnWay> OnWay(string fromBody, string fromBiome, string toBody, string toBiome) =>
-            ConstructionScenario.AllParcels.Where(p => p.FromBody == fromBody && p.FromBiome == fromBiome && p.ToBody == toBody && p.ToBiome == toBiome)
+            ConstructionScenario.AllParcels.Where(p => !p.Road && p.FromBody == fromBody && p.FromBiome == fromBiome && p.ToBody == toBody && p.ToBiome == toBiome)
                 .Select(p => new ParcelOnWay { K = p.K, F = p.F, ArriveUT = p.ArriveUT }).ToList();
 
         /// <summary>П7: the depots a parcel may go to from body:biome — the other end of every cargo fleet's pair there, by name.</summary>
@@ -125,7 +128,7 @@ namespace Homestead.Construction
         static bool Measure(Route way, out List<ParcelRecord> onWay, out List<double> row, out List<ParcelShip> ships, out double share,
                             out List<ParcelOnWay> parcels, out double flowsT)
         {
-            onWay = ConstructionScenario.AllParcels.Where(p => p.FromBody == way.OriginBody && p.FromBiome == way.OriginBiome
+            onWay = ConstructionScenario.AllParcels.Where(p => !p.Road && p.FromBody == way.OriginBody && p.FromBiome == way.OriginBiome
                                                                 && p.ToBody == way.DestinationBody && p.ToBiome == way.DestinationBiome).ToList();
             row = null;
             ships = null;
@@ -249,7 +252,7 @@ namespace Homestead.Construction
         {
             try
             {
-                double till = ConstructionScenario.AllParcels.Where(p => p.FromBody == way.OriginBody && p.FromBiome == way.OriginBiome
+                double till = ConstructionScenario.AllParcels.Where(p => !p.Road && p.FromBody == way.OriginBody && p.FromBiome == way.OriginBiome
                                                                          && p.ToBody == way.DestinationBody && p.ToBiome == way.DestinationBiome)
                     .Select(p => p.ArriveUT).DefaultIfEmpty(double.NaN).Min();
                 return L("CargoHeld", Node(way.OriginBody, way.OriginBiome), Node(way.DestinationBody, way.DestinationBiome),
@@ -270,7 +273,7 @@ namespace Homestead.Construction
         {
             if (way == null) return true;
             bool all = true;
-            var gone = ConstructionScenario.AllParcels.Where(p => p.FromBody == way.OriginBody && p.FromBiome == way.OriginBiome
+            var gone = ConstructionScenario.AllParcels.Where(p => !p.Road && p.FromBody == way.OriginBody && p.FromBiome == way.OriginBiome
                                                                   && p.ToBody == way.DestinationBody && p.ToBiome == way.DestinationBiome).ToList();
             foreach (var p in gone)
             {
@@ -301,21 +304,26 @@ namespace Homestead.Construction
         /// «Отправить» (7.4, ПК8–ПК11; ИГР-2): place <paramref name="placeId"/> as a parcel to body:biome by the cargo fleet of
         /// the pair — K counted anew, the plan by the row with the parcels on the way; from Kerbin's surface its cargo checked by
         /// KerbinNuclearBan (mandatory: without it no parcel leaves); never down to Kerbin's surface. The place leaves the
-        /// warehouse into the parcel. The message for the player.
+        /// warehouse into the parcel. With <paramref name="road"/> — over the roads instead (ТС30, Roads/RoadParcels). The message for the player.
         /// </summary>
-        public static string Send(int placeId, string toBody, string toBiome)
+        public static string Send(int placeId, string toBody, string toBiome, bool road = false)
         {
             var place = ConstructionScenario.Find(placeId);
             if (place == null) return L("No", "?", L("WhyGone"));
             string title = PartLoader.getPartInfoByName(place.PartName ?? "")?.title ?? place.PartName;
-            string why = SendRefusal(place, toBody, toBiome, out var plan, out double k, out double m, out _);
-            if (why != null) return L("No", title, why);
+            ParcelPlan plan;
+            double k, m;
+            Roads.Core.NetPath way = null;
+            string why = !road ? SendRefusal(place, toBody, toBiome, out plan, out k, out m, out _)
+                : place.Body != toBody || place.Biome == toBiome ? NoneByRoad(out plan, out k, out m) : Roads.RoadParcels.Refusal(place, toBiome, out plan, out way, out k, out m);
+            if (why != null) return L("No", title, why.TrimEnd('.'));   // the roads' reasons are sentences of their own
             PlacePieces.Count(place);   // ПК8: the kept K too, as it left
             double now = Planetarium.GetUniversalTime(), day = Fleets.DaySeconds;
             var parcel = new ParcelRecord
             {
                 FromBody = place.Body, FromBiome = place.Biome, ToBody = toBody, ToBiome = toBiome, K = k, PieceOf = place.PieceOf ?? "",
                 M = m, F = plan.F, DepartUT = now, ArriveUT = now + plan.Days * day, Place = place,
+                Road = road, Way = way?.Way ?? new List<Roads.Core.NetStep>(), Km = way?.Km ?? 0,
             };
             if (!ConstructionScenario.Remove(place.Id)) return L("No", title, L("WhyGone"));
             if (!ConstructionScenario.AddParcel(parcel))
@@ -324,9 +332,16 @@ namespace Homestead.Construction
                 return L("No", title, L("WhyGone"));
             }
             Debug.Log($"[Homestead] parcels: parcel {parcel.Id}: place {place.Id} {place.PartName} {parcel.From} -> {parcel.To}, K {k:0.###} t, M {m:0.###} t, " +
-                      $"f {plan.F:0.#####} t/d, {plan.Days:0.##} d, arrives at UT {parcel.ArriveUT:0}");
+                      $"f {plan.F:0.#####} t/d, {plan.Days:0.##} d, arrives at UT {parcel.ArriveUT:0}" + (road ? $", over the roads by {Roads.Core.NetStep.Write(way.Way)}, {way.Km:0.#} km" : ""));
             return L("Sent", WarehouseActions.Named(title, place.Quantity), parcel.From, parcel.To, UI.Core.NumberFormat.Number(plan.Days, 1, Ru),
                      KSPUtil.PrintDate(parcel.ArriveUT, false));
+        }
+
+        static string NoneByRoad(out ParcelPlan plan, out double k, out double m)
+        {
+            plan = null;
+            k = m = double.NaN;
+            return L("WhySame");
         }
 
         static bool Ru => KSP.Localization.Localizer.CurrentLanguage != null && KSP.Localization.Localizer.CurrentLanguage.StartsWith("ru");
@@ -345,6 +360,14 @@ namespace Homestead.Construction
             var reg = Fleets.Registry;
             if (reg == null || reg.FleetRoute(place.Body, place.Biome, toBody, toBiome) == null)
                 return L("WhyNoRoute", Node(place.Body, place.Biome), Node(toBody, toBiome));
+            // Р37: an advanced module lands at a surface base off Kerbin only with a landing pad — as a parcel too, not only at an unloading. New parcels only:
+            // what is on its way or lies in a warehouse stays. The rest of WarehouseRules.Check (weight, science, crew) is the unloading's.
+            var site = Unloading.Site(FlightGlobals.GetBodyByName(toBody), toBiome, 0, false);
+            if (site.PadLock && !site.HasPad)
+            {
+                var facts = PlaceReader.Read(place.Part, place.Quantity);
+                if (!string.IsNullOrEmpty(facts.Advanced)) return L(facts.AdvancedIsPlace ? "WhyPadPlace" : "WhyPad", facts.Advanced, Node(toBody, toBiome), site.NoPad ?? "");
+            }
             bool home = Colonies.Places.IsHomeSurfaceDepot(place.Body, place.Biome);
             if (home)
             {
@@ -450,7 +473,7 @@ namespace Homestead.Construction
         /// <summary>П7: a parcel's title for the player — the place's part (its stack).</summary>
         internal static string TitleOf(ParcelRecord p) => Title(p);
 
-        static string Whose(Place place)
+        internal static string Whose(Place place)
         {
             string part = place.PieceOf;
             if (string.IsNullOrEmpty(part)) return PartLoader.getPartInfoByName(place.PartName ?? "")?.title ?? place.PartName;
@@ -496,7 +519,7 @@ namespace Homestead.Construction
 
         static void Arrive(ParcelRecord p)
         {
-            bool fromHome = Colonies.Places.IsHomeSurfaceDepot(p.FromBody, p.FromBiome);
+            bool fromHome = !p.Road && Colonies.Places.IsHomeSurfaceDepot(p.FromBody, p.FromBiome);   // over the roads nothing flies
             if (fromHome && Finance.FinanceScenario.Instance == null) return;   // its experience waits for the finance scenario
             var tally = new Homestead.Ships.ShipCopies.PieceTally();
             if (fromHome)
@@ -529,10 +552,14 @@ namespace Homestead.Construction
                     Debug.LogError($"[Homestead] parcels: the experience of parcel {p.Id} not added: {e}");
                 }
             Messenger.DisplayMessage(L("Arrived", Title(p), p.To));
+            if (p.Road) Roads.RoadsScenario.Poke();   // the next of the queue
         }
 
         /// <summary>Test (MCP): «Отправить» place <paramref name="placeId"/> to body:biome.</summary>
         public static string McpSend(int placeId, string toBody, string toBiome) => Send(placeId, toBody, toBiome);
+
+        /// <summary>Test (MCP): the same over the roads.</summary>
+        public static string McpSendByRoad(int placeId, string toBody, string toBiome) => Send(placeId, toBody, toBiome, true);
 
         /// <summary>Test (MCP): «Отозвать» parcel <paramref name="parcelId"/>.</summary>
         public static string McpRecall(int parcelId) => Recall(parcelId);
@@ -545,7 +572,7 @@ namespace Homestead.Construction
             var all = ConstructionScenario.AllParcels;
             return $"{all.Count} parcels\n" + string.Join("\n", all.Select(p =>
                 $"{p.Id} place {p.Place?.Id} {p.Place?.PartName} {p.From} -> {p.To} K {p.K.ToString("0.###", inv)} M {p.M.ToString("0.###", inv)} " +
-                $"f {p.F.ToString("0.#####", inv)} arrives in {((p.ArriveUT - now) / Fleets.DaySeconds).ToString("0.##", inv)} d").ToArray());
+                $"f {p.F.ToString("0.#####", inv)} arrives in {((p.ArriveUT - now) / Fleets.DaySeconds).ToString("0.##", inv)} d" + (p.Road ? $" over the roads {Roads.Core.NetStep.Write(p.Way)}" : "")).ToArray());
         }
 
         /// <summary>Test (MCP): the plan of place <paramref name="placeId"/> as a parcel to body:biome — nothing is sent.</summary>

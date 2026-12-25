@@ -22,6 +22,18 @@ namespace Homestead.Finance
             toolTip = "#LOC_Homestead_Finance_PaydayMessage_Tip", autoPersistance = true)]
         public bool PaydayMessage = true;
 
+        /// <summary>Kerbin's contracts for rare goods (todo/contracts-tz.md): off — none is signed, the signed ones pay nothing and do not count for the threshold, what they
+        /// take of the bases' streams stays taken.</summary>
+        [GameParameters.CustomParameterUI("#LOC_Homestead_Contracts_Setting",
+            toolTip = "#LOC_Homestead_Contracts_Setting_Tip", autoPersistance = true)]
+        public bool KerbinContracts = true;
+
+        /// <summary>Milestones of relay networks (todo/comm-milestones-tz.md СВЗ-0): off — nothing is counted, no tab «Связь» and no line in «Вехи», those taken stay. Does not
+        /// depend on <see cref="ModuleEnabled"/>, as the milestones of the survey do not.</summary>
+        [GameParameters.CustomParameterUI("#LOC_Homestead_Set_CommMilestones",
+            toolTip = "#LOC_Homestead_Set_CommMilestones_Tip", autoPersistance = true)]
+        public bool CommMilestones = true;
+
         public override string Section => "Homestead";
         public override string DisplaySection => "Homestead";
         public override string Title => KSP.Localization.Localizer.Format("#LOC_Homestead_Finance_Title");
@@ -116,6 +128,12 @@ namespace Homestead.Finance
                 if (Params != null) Params.PaydayMessage = value;
             }
         }
+
+        /// <summary>The switch «Контракты Кербина» by itself; with the module — FinanceScenario.ContractsOn.</summary>
+        public static bool KerbinContracts => Params?.KerbinContracts ?? true;
+
+        /// <summary>The switch «Вехи связи» by itself; with the career and the model — Milestones.CommWatch.Wanted.</summary>
+        public static bool CommMilestones => Params?.CommMilestones ?? true;
 
         static RawNode ToRaw(ConfigNode node)
         {

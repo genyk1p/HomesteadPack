@@ -20,7 +20,7 @@ namespace Homestead.Yard
     /// test saves have them: the yard's module is hidden) has no STOCK, no built and no work in the queue: its work is queued again
     /// after the load (YardOrders.Check), its materials have no reserve — «Авто» or SetFlow gives them one.
     /// </summary>
-    public sealed class YardOrder : IMaterialOrder
+    public sealed class YardOrder : IMaterialOrder, ITankOrder
     {
         public const string NodeName = "ORDER";
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -33,6 +33,16 @@ namespace Homestead.Yard
         string IMaterialOrder.What => "yard «" + Name + "»";
         string IMaterialOrder.UraniumName => UraniumName;
         Dictionary<string, YardStock> IMaterialOrder.Stocks => Stocks;
+        // its tanks refuel by TankOrders, shared with the fuel port's (Ф4-2)
+        string ITankOrder.Key => Id;
+        string ITankOrder.Body => Body;
+        string ITankOrder.Biome => Biome;
+        string ITankOrder.Title => Name;
+        string ITankOrder.What => "yard «" + Name + "»";
+        Dictionary<string, YardTank> ITankOrder.Tanks => Tanks;
+        double ITankOrder.InTanks(YardTank t) => t.Filled;
+        double ITankOrder.TanksHold(YardTank t) => t.Capacity;
+        string ITankOrder.Text(string key, params object[] args) => ((IMaterialOrder)this).Text(key, args);
         string IMaterialOrder.Text(string key, params object[] args) => KSP.Localization.Localizer.Format("#LOC_Homestead_Yard_" + key, args);
 
         public string Id, Body, Biome, Name;
@@ -101,17 +111,7 @@ namespace Homestead.Yard
         public float NextDrop;
 
         /// <summary>The reserves the ship's refuelling holds of the node's streams, steps a day by stream.</summary>
-        public Dictionary<string, int> RefuelReserved()
-        {
-            var d = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (var t in Tanks.Values)
-                if (t.Stock.Flow > 0)
-                {
-                    d.TryGetValue(t.Stream, out int was);
-                    d[t.Stream] = was + t.Stock.Flow;
-                }
-            return d;
-        }
+        public Dictionary<string, int> RefuelReserved() => TankOrders.Reserved(this);
 
         /// <summary>A stock for each material needed (and the uranium), nothing gathered or reserved; the ones there stay.</summary>
         public void MakeStocks()
@@ -348,6 +348,7 @@ namespace Homestead.Yard
         public override void OnLoad(ConfigNode node)
         {
             base.OnLoad(node);
+            Homestead.Saves.ConfigSaveNode.Convert(node, "yards", Homestead.Saves.Core.HydrazineSave.Yard);
             _orders.Clear();
             _broken.Clear();
             YardOrders.Loaded();

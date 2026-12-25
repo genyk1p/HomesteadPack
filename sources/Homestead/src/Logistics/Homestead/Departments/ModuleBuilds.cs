@@ -159,6 +159,11 @@ namespace Homestead.Departments
             if (pair == null) return Refused(plan, why);
             plan.Pair = pair;
             if (pair.Closed != null) return Refused(plan, pair.Closed);
+            // a yard, a freight yard, an academy that would not join this depot: said before it is paid for
+            var recipe = JoiningModule.VariantsOf(pair.Info.partPrefab).ElementAtOrDefault(pair.Index)?.Recipe;
+            // ...and any module whose recipe never works at this place: He-3 of the regolith on Duna, a repository in orbit, crystals on the ground (КТР-2)
+            string barred = pair.Option?.SpotRefusal(body, biome) ?? Yard.Shipyard.DeployRefusal(recipe, body, biome, reg) ?? Roads.RoadSites.YardRefusal(recipe, body, biome) ?? Training.AcademyRules.DeployRefusal(recipe, body);
+            if (barred != null) return Refused(plan, barred);
             var table = DepartmentList.Table;
             if (table == null) return Refused(plan, L("NoList"));
             var b = table.Build(pair.Info.name, recipeKey);

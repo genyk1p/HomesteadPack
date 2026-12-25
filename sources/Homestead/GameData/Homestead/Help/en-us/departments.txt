@@ -1,0 +1,18 @@
+# Three departments
+The departments do all the work on Kerbin. You set a monthly sum for each: window «Finances», tab «Departments».
+
+## Who does what
+- The ship department builds and services ships.
+- The science department studies what you bring and send home. Science comes little by little, not at once.
+- The construction department upgrades buildings and sets up bases on Kerbin.
+
+## How they grow
+- More money, more people, faster work.
+- People do not come at once. A department goes half of the way in {ramp_months} months. So raise the sum early.
+- Cut the sum? The people who leave are paid once. Later you have to hire again.
+- The higher the level of the building, the more people you can hire at the normal price.
+
+## Advice
+- Make sure a department has work. An idle one wastes money.
+- Do not pay a department you do not need yet.
+- Time stops by itself when a department runs out of work. What else stops the time is chosen in the window «Finances», tab «Settings».

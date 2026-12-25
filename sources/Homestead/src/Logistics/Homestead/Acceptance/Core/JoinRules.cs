@@ -48,6 +48,16 @@ namespace Homestead.Acceptance.Core
         public HashSet<string> Modes = new HashSet<string>(StringComparer.Ordinal), Parts = new HashSet<string>(StringComparer.Ordinal);
     }
 
+    /// <summary>A raw material the model has no vein of (Alumina, Borate, Spodumene; В-acc-6, balance.toml [acceptance_raw]): the vein
+    /// <see cref="Vein"/> pays for it, so many t a t of it, by the product the plant makes of it.</summary>
+    public sealed class RawVein
+    {
+        public const string Vein = "Minerals";
+
+        public string Name, Product;
+        public double MineralsT;
+    }
+
     /// <summary>What a ship brings to the node and what it costs: the recipe of its joining (ПМ11, ПМ12, ПМ15).</summary>
     public sealed class JoinPlan
     {
@@ -96,6 +106,37 @@ namespace Homestead.Acceptance.Core
         public static int MaxPower(AnalogRecipe power, double dryT) =>
             power == null || power.GivesKW <= 0 || !(dryT > 0) ? 0 : (int)Math.Floor(dryT * 1000 / power.KgPerKW + Tiny);
 
+        /// <summary>
+        /// СГ12 (rules_scoop.txt): the power, kW, a ship with a gas scoop is to declare: as little as the node leaves it to give — <paramref name="freeKW"/> is what the node has
+        /// free. The mass goes to the ship's own station first, the rest to the scoop, so each kW of its own costs gas. One formula for all: enough free —
+        /// nothing; none free — all its own. Rounded up: a kW less and the node lacks it. A ship held by its gas and not by its mass declares
+        /// no more than that gas needs.
+        /// </summary>
+        public static int ScoopPower(double dryT, AnalogRecipe power, AnalogRecipe scoop, double gasT, double freeKW)
+        {
+            if (power == null || power.GivesKW <= 0 || scoop == null || !(scoop.MassInT > 0)) return 0;
+            double free = Math.Max(0, freeKW), own = power.KgPerKW / 1000;
+            double byMass = (dryT * scoop.TakesKW - free * scoop.MassT) / (scoop.MassT + scoop.TakesKW * own);
+            double byGas = gasT / scoop.MassInT * scoop.TakesKW - free;
+            return Math.Min(MaxPower(power, dryT), Math.Max(0, Up(Math.Min(byMass, byGas))));
+        }
+
+        /// <summary>СГ12: what the node would take a ship with a gas scoop for, before it is measured: the plan of a ship that collects
+        /// <paramref name="gasT"/> t a day of the measure's own mixture and declares <paramref name="powerKW"/>. The same rules as after the measurement: a gas it has no
+        /// tank for (<paramref name="holds"/>; null — it has them all) it does not give.</summary>
+        public static JoinPlan ScoopOption(double dryT, double dryCost, PowerAnalog power, int powerKW, AnalogRecipe scoop, double gasT, Func<string, bool> isWaste,
+            Func<string, bool> holds = null) =>
+            Plan(dryT, dryCost, power, powerKW, new[] { ScoopOf(scoop, gasT, null) }, null,
+                 scoop.Out.Where(o => holds == null || holds(o.Key)).ToDictionary(o => o.Key, o => o.Value * gasT / scoop.MassInT), isWaste);
+
+        /// <summary>The keeping of a low orbit with a dish as a process: it takes the gas of the body, its power is the measure's, and it stands for no more modules than
+        /// the gas it collects is.</summary>
+        public static Running ScoopOf(AnalogRecipe scoop, double gasT, IEnumerable<string> eats) =>
+            new Running { Recipe = scoop, Digs = true, Unmetered = true, Most = Math.Max(Tiny, gasT / scoop.MassInT), Eats = eats?.ToList() };
+
+        /// <summary>СГ13: steps of a resource of the node for units of the game's resource that is the same thing under another name (LqdCO2 — CarbonDioxide): by mass.</summary>
+        public static double StepsByMass(double units, double tonnesPerUnit, double stepKg) => stepKg > 0 ? units * tonnesPerUnit * 1000 / stepKg : 0;
+
         static int Up(double v) => (int)Math.Ceiling(v - 1e-6);
         static int Down(double v) => (int)Math.Floor(v + 1e-6);
 
@@ -132,6 +173,8 @@ namespace Homestead.Acceptance.Core
         /// ate is in no recipe, its power is in the measured), the drills' and of these whose power is not measured (<see cref="Unmetered"/>) — by
         /// their recipes; from the ship's own declared power
         /// first, the rest from the node; power left over goes to the node.
+        /// A gas scoop (<see cref="Running.Most"/>; СГ13): of each gas the least of what came and of what the measure of its mass gives — the ship may have tanks for
+        /// one gas and none for another, and the thin traces do not pass for more scoop; what its engine takes of the tanks — by the share of the gas that counts.
         /// </summary>
         public static JoinPlan Plan(double dryT, double dryCost, PowerAnalog power, int powerKW, IEnumerable<Running> processes,
                                     IEnumerable<KeyValuePair<AnalogRecipe, double>> mines, IDictionary<string, double> flows, Func<string, bool> isWaste, double drawnKW = 0)
@@ -149,8 +192,18 @@ namespace Homestead.Acceptance.Core
             p.NotCounted = given.Keys.Where(g => !taken.Contains(g)).OrderBy(g => g, StringComparer.Ordinal).ToList();
             if (of.Count > 0)
                 foreach (var f in flows)
-                    if (f.Value < 0) Add(p.In, f.Key, Up(-f.Value * p.Share));
-                    else if (taken.Contains(f.Key)) Add(p.Out, f.Key, Down(f.Value * p.Share));
+                {
+                    var scoops = of.Where(x => x.Most > 0).ToList();
+                    if (f.Value < 0)
+                    {
+                        var eater = scoops.FirstOrDefault(x => x.Eats != null && x.Eats.Contains(f.Key));
+                        Add(p.In, f.Key, Up(-f.Value * p.Share * (eater != null ? eater.K / eater.Most : 1)));
+                    }
+                    else if (!taken.Contains(f.Key)) continue;
+                    else if (scoops.Any(x => x.Gives.Contains(f.Key)))
+                        Add(p.Out, f.Key, Down(Math.Min(f.Value, of.Sum(x => x.Recipe.Out.TryGetValue(f.Key, out int q) ? x.K * p.Share * q : 0))));
+                    else Add(p.Out, f.Key, Down(f.Value * p.Share));
+                }
             double plants = 0, unmetered = 0;
             foreach (var x in of)
             {
@@ -177,15 +230,17 @@ namespace Homestead.Acceptance.Core
         /// <summary>
         /// The recipes aboard and the share of each. The drills are told by what they dug. A process is told by what only it gives; an
         /// output of several processes goes to these first, what is left of it — to the others, the lightest for it first (one whose
-        /// outputs the others cover is left out). Nothing given stays without modules behind it.
+        /// outputs the others cover is left out). Nothing given stays without modules behind it. A gas scoop comes before the plants, with no more than the gas it
+        /// collects makes (СГ13): what is over that of a gas they share — the oxygen of an electrolyser — is the plants'.
         /// </summary>
         static List<Part> Parts(IEnumerable<Running> processes, IEnumerable<KeyValuePair<AnalogRecipe, double>> mines, Dictionary<string, double> given)
         {
             var mined = (mines ?? new KeyValuePair<AnalogRecipe, double>[0]).Where(m => m.Value > Tiny)
                 .Select(m => new Part { Recipe = m.Key, K = m.Value, Digs = true, Mine = true, Gives = m.Key.Out.Keys.ToList() }).ToList();
-            var plants = (processes ?? new Running[0])
-                .Select(r => new Part { Recipe = r.Recipe, Digs = r.Digs, Unmetered = r.Unmetered, Gives = r.Recipe.Out.Where(o => o.Value > 0 && given.ContainsKey(o.Key)).Select(o => o.Key).ToList() })
+            var all = (processes ?? new Running[0])
+                .Select(r => new Part { Recipe = r.Recipe, Digs = r.Digs, Unmetered = r.Unmetered, Most = r.Most, Eats = r.Eats, Gives = r.Recipe.Out.Where(o => o.Value > 0 && given.ContainsKey(o.Key)).Select(o => o.Key).ToList() })
                 .Where(x => x.Gives.Count > 0).ToList();
+            var plants = all.Where(x => !(x.Most > 0)).ToList();
             var left = new Dictionary<string, double>(given);
             void Take(Part x, double k)
             {
@@ -198,7 +253,9 @@ namespace Homestead.Acceptance.Core
             foreach (var m in mined)
                 foreach (var o in m.Recipe.Out)
                     if (left.ContainsKey(o.Key)) left[o.Key] -= m.K * o.Value;
-            var alone = plants.ToDictionary(x => x, x => x.Gives.Where(g => !mined.Any(m => m.Gives.Contains(g)) && plants.Count(y => y.Gives.Contains(g)) == 1).ToList());
+            // the steps of the traces are rounded down in the measure — their ratio alone would make more scoop than there is gas
+            foreach (var x in all.Where(x => x.Most > 0)) Take(x, Math.Min(x.Most, Math.Max(0, Most(x, x.Gives))));
+            var alone = plants.ToDictionary(x => x, x => x.Gives.Where(g => !mined.Any(m => m.Gives.Contains(g)) && all.Count(y => y.Gives.Contains(g)) == 1).ToList());
             foreach (var x in plants.Where(x => alone[x].Count > 0)) Take(x, alone[x].Max(g => given[g] / x.Recipe.Out[g]));
             foreach (var x in plants.Where(x => alone[x].Count == 0).OrderBy(x => Load(x.Recipe, given)))
             {
@@ -211,15 +268,15 @@ namespace Homestead.Acceptance.Core
                 var light = plants.Where(x => x.Gives.Contains(g)).OrderBy(x => x.Recipe.MassT / x.Recipe.Out[g]).FirstOrDefault();
                 if (light != null) Take(light, left[g] / light.Recipe.Out[g]);
             }
-            return mined.Concat(plants.Where(x => x.K > Tiny)).ToList();
+            return mined.Concat(all.Where(x => x.K > Tiny)).ToList();
         }
 
         sealed class Part
         {
             public AnalogRecipe Recipe;
-            public double K;
+            public double K, Most;
             public bool Digs, Mine, Unmetered;
-            public List<string> Gives;
+            public List<string> Gives, Eats;
         }
 
         /// <summary>
@@ -241,13 +298,20 @@ namespace Homestead.Acceptance.Core
             public bool Digs;
             /// <summary>The measurement does not see its power (<see cref="JoinRules.Unmetered"/>).</summary>
             public bool Unmetered;
+            /// <summary>A gas scoop: the most modules of the measure it stands for, by the gas it collects (<see cref="ScoopOf"/>); 0 — not a scoop.</summary>
+            public double Most;
+            /// <summary>A gas scoop: the propellant of its engines, by the names of the node.</summary>
+            public List<string> Eats;
         }
 
+        /// <summary>The keeping of a low orbit while a dish collects gas (KSPIE's ScoopOrbitKeeping): its power is by the measure, not by what the ship's engine takes (СГ14).</summary>
+        public const string Scoop = "kspie:OrbitScoop";
+
         /// <summary>The processes whose power the measurement does not see (KSPIE's factories keep no number of it): by the recipe.</summary>
-        public static readonly string[] Unmetered = { "kspie:AntimatterFactory", "kspie:MetallicHydrogenFactory", "kspie:RegolithCollector" };
+        public static readonly string[] Unmetered = { "kspie:AntimatterFactory", "kspie:MetallicHydrogenFactory", "kspie:RegolithCollector", Scoop };
 
         /// <summary>The processes that take of the body itself. A drill's are counted by what they dug (<see cref="Mine"/>).</summary>
-        static readonly string[] Digging = { "kspie:AtmosphereProcessor", "kspie:RegolithProcessor", "kspie:RegolithCollector" };
+        static readonly string[] Digging = { "kspie:AtmosphereProcessor", "kspie:RegolithProcessor", "kspie:RegolithCollector", Scoop };
         public static readonly string[] Drills = { "harvest:drill", "kspie:UniversalCrustExtractor" };
 
         /// <summary>
@@ -299,6 +363,20 @@ namespace Homestead.Acceptance.Core
                 else of.Add(new KeyValuePair<AnalogRecipe, double>(best, m.Value / best.Out[m.Key]));
             }
             return of;
+        }
+
+        /// <summary>
+        /// В-acc-6: t of Minerals for what the plants aboard ate of the raw material <paramref name="name"/>: dug, but what is left of it in the
+        /// tanks (a KSPIE drill digs all there is, and fills every tank that fits). The row — of the product one of the chosen
+        /// <paramref name="recipes"/> gives; none of them gives it (another process aboard ate it) or more than one row fits — the dearest. Null — the raw
+        /// has no row: the node has no vein to charge for it.
+        /// </summary>
+        public static double? MineralsFor(IEnumerable<RawVein> raws, string name, double dugT, double leftT, IEnumerable<Running> recipes)
+        {
+            var rows = raws.Where(r => r.Name == name).ToList();
+            if (rows.Count == 0) return null;
+            var made = rows.Where(r => recipes.Any(x => x.Recipe.Out.TryGetValue(r.Product, out int q) && q > 0)).ToList();
+            return Math.Max(0, dugT - leftT) * (made.Count > 0 ? made : rows).Max(r => r.MineralsT);
         }
 
         static double Load(AnalogRecipe r, IDictionary<string, double> flows) =>

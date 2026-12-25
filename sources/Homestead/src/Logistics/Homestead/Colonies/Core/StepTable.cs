@@ -112,7 +112,7 @@ namespace Homestead.Colonies.Core
         public bool HasVein(string resource) => resource != null && _veins.ContainsKey(resource);
 
         /// <summary>The step of a vein, kg: its own (a vein whose resource has no step), else the resource's.</summary>
-        bool TryVeinStepKg(string resource, out double stepKg)
+        public bool TryVeinStepKg(string resource, out double stepKg)
         {
             stepKg = 0;
             if (resource == null || !_veins.TryGetValue(resource, out var vein))

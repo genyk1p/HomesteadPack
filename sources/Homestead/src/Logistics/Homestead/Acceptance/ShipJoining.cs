@@ -19,6 +19,8 @@ namespace Homestead.Acceptance
         /// <summary>The recipe of its running reactors; null — none runs, or <see cref="PowerWhy"/> says why not.</summary>
         public PowerAnalog Power;
         public string PowerWhy;
+        /// <summary>The gas scoop aboard; null — no dish.</summary>
+        public ScoopAboard Scoop;
 
         public string Node => Body + ":" + Biome;
         public int MaxKW => JoinRules.MaxPower(Power?.Recipe, DryT);
@@ -39,6 +41,7 @@ namespace Homestead.Acceptance
                 f.DryCost += DryCostOf(p);
             }
             f.ReadPower();
+            f.Scoop = KspieSide.Scoop(v);
             return f;
         }
 

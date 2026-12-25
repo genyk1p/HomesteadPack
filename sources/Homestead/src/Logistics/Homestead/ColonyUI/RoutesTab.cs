@@ -20,7 +20,7 @@ namespace Homestead.ColonyUI
     /// </summary>
     public class RoutesTab : ColonyTab
     {
-        const float SignWidth = 22, PlaceWidth = 220, CargoWidth = 90, NumberWidth = 90, ButtonWidth = 150;
+        const float SignWidth = 22, PlaceWidth = 220, CargoWidth = 90, NumberWidth = 90, ButtonWidth = 150, OnWayWidth = 300;
         const float RowIndent = 34;
 
         readonly ColonyWindow owner;
@@ -94,6 +94,8 @@ namespace Homestead.ColonyUI
             buttons.Label("", -1);
             if (!HighLogic.LoadedSceneIsEditor)
             {
+                if (Exports.ExportsWindow.Offered)
+                    HsButton.Create(buttons.T, Localizer.Format("#LOC_Homestead_Contracts_Open"), Exports.ExportsWindow.Show, false, ButtonWidth);
                 HsButton.Create(buttons.T, Localizer.Format("#LOC_Homestead_Supply_Open"), Supply.SupplyWindow.Show, false, ButtonWidth);
                 HsButton.Create(buttons.T, Localizer.Format("#LOC_Homestead_Routes_Open"), Routes.RoutesWindow.Show, false, ButtonWidth);
             }
@@ -194,12 +196,18 @@ namespace Homestead.ColonyUI
                 string name = names[i];
                 var row = new HsRow(list.transform, i % 2 == 1).FlushRight();
                 row.Label(name, -1);
+                var onWay = row.Number(OnWayWidth, HsStyle.SizeLabel, HsStyle.Lichen);
                 var qty = row.Number(NumberWidth);
                 refreshers.Add(rs =>
                 {
                     int v = rs[index].GetResources().TryGetValue(name, out int q) ? q : 0;
                     HsUi.Set(qty, HomesteadUnits.Format(v));
-                    state.Add($"  {name}: {v}");
+                    // Ф2: what of it has not come yet, by its nearest arrival
+                    var orders = (rs[index] as Route)?.OnWay.All.Where(o => o.Resource == name).ToList();
+                    string said = orders == null || orders.Count == 0 ? ""
+                        : ColonyWindow.L("OnWay", HomesteadUnits.Format(orders.Sum(o => o.Steps)), KSPUtil.PrintDate(orders[0].ArrivesUT, false));
+                    HsUi.Set(onWay, said);
+                    state.Add($"  {name}: {v}{(said.Length > 0 ? " — " + said : "")}");
                 });
             }
         }
@@ -207,7 +215,7 @@ namespace Homestead.ColonyUI
         public override string McpState() => string.Join("\n", state.ToArray());
 
         /// <summary>«open» origin>destination (as McpState names a route) — its sign; «all»; «transfers» — the button
-        /// «Перевозки»; «supply», «fleets» — the other two buttons; the filters' words (FilterBar.McpPress).</summary>
+        /// «Перевозки»; «supply», «contracts», «fleets» — the other buttons; the filters' words (FilterBar.McpPress).</summary>
         public override string McpPress(string what, string arg)
         {
             switch (what)
@@ -223,14 +231,16 @@ namespace Homestead.ColonyUI
                     TransfersWindow.Toggle(null);
                     return null;
                 case "supply":
+                case "contracts":
                 case "fleets":
                     if (HighLogic.LoadedSceneIsEditor) return "not in the editor";
                     if (what == "supply") Supply.SupplyWindow.Show();
+                    else if (what == "contracts") Exports.ExportsWindow.Show();
                     else Routes.RoutesWindow.Show();
                     return null;
             }
             string no = filters.McpPress(what, arg);
-            return no == "?" ? "no such word «" + what + "» (open, all, transfers, supply, fleets, body, biome, tobody, tobiome, reset)" : no;
+            return no == "?" ? "no such word «" + what + "» (open, all, transfers, supply, contracts, fleets, body, biome, tobody, tobiome, reset)" : no;
         }
     }
 }

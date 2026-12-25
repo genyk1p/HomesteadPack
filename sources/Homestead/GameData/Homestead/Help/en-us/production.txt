@@ -1,0 +1,21 @@
+# Mining and plants
+A drill takes ore, a plant makes materials of it, the next plant makes things.
+
+## The recipe
+The same module can do different jobs. You choose what it will do in the VAB, with the button «Next Recipe». At a base the recipe cannot be changed.
+
+## Where to begin
+- Water and ore. They become fuel and oxygen.
+- Monopropellant. It is made of chemicals or of ammonia.
+- Metals, Polymers and Chemicals. All the rest is made of them.
+- MaterialKits. Almost everyone uses them: crews, workshops, ships of routes.
+- Gas from orbit comes from a ship with a scoop given to the base.
+Begin with what the base itself needs. Cargo from Kerbin is dear, so each tonne made on the spot saves money.
+
+## Field trials
+Some recipes are closed at first. To open a recipe, do the same thing on a common ship in space, at least a little of it.
+- Open the window «Field trials». It shows what to make and how much.
+- The trial counts by itself. The ship can work without you.
+
+## If a module does not join
+The mod says what is short. Most often it is power, workers of the right profession, or raw material. The planner in the VAB says it early.

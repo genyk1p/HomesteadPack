@@ -3,21 +3,22 @@ using System.Collections.Generic;
 
 namespace Homestead.Routes.Core
 {
-    /// <summary>Service between flights of a class (8.3, Б3): base days and MaterialKits per flight as a share of the dry mass.</summary>
+    /// <summary>Service between flights of a class (8.3, Б3): base days. Its spare parts go by the ship's wear (<see cref="RouteService"/>).</summary>
     public struct ClassService
     {
         public double BaseDays;
-        public double SpareShare;
     }
 
     /// <summary>
     /// The model's numbers of routes (Economy/Routes.cfg, written by tools/gen_economy.py from balance.toml [service] and
-    /// [service_per_t]): service days per class plus days per tonne of dry mass, spare parts per class.
+    /// [service_per_t]): service days per class plus days per tonne of dry mass.
     /// </summary>
     public sealed class RouteRules
     {
         public readonly Dictionary<ShipClass, ClassService> Service = new Dictionary<ShipClass, ClassService>();
         public double ServiceDaysPerTonne;
+        /// <summary>The longest stay at B that counts in a flight when no window is waited for, days (balance.toml [routes.R2].wait; ГРВ7).</summary>
+        public double StayMaxDays;
 
         /// <summary>Every class has its numbers.</summary>
         public bool Complete
@@ -43,10 +44,6 @@ namespace Homestead.Routes.Core
         /// <summary>T_обсл = the class's base + days per tonne × dry mass (t).</summary>
         public static double ServiceDays(RouteRules rules, ShipClass c, double dryT) =>
             rules.Service[c].BaseDays + rules.ServiceDaysPerTonne * dryT;
-
-        /// <summary>MaterialKits a flight takes, kg: the class's share of the dry mass (r4-Q10 B).</summary>
-        public static double SparesKg(RouteRules rules, ShipClass c, double dryT) =>
-            rules.Service[c].SpareShare * dryT * 1000;
 
         /// <summary>
         /// The two bodies whose phases a window waits for, or null — no window (8.4, R3B-7). <paramref name="chainA"/>,
@@ -76,6 +73,40 @@ namespace Homestead.Routes.Core
         {
             double d = Math.Abs(1 / periodA - 1 / periodB);
             return d > 0 ? 1 / d : double.PositiveInfinity;
+        }
+
+        /// <summary>
+        /// The stay at B as a ship of the route would have it (ГМ15а, ГРВ7), days: as long as the sample's, but with no window — not over
+        /// <paramref name="stayMax"/>; with one — not past the day the ship's own window back first opens after that
+        /// (<paramref name="opensAfter"/>, days from the arrival; NaN — not found: whole windows missed are left out).
+        /// <paramref name="synodic"/> null — no window (none needed, or «без окон»). In a route the fuel back gathers at B all the cycle.
+        /// </summary>
+        public static double StayDays(double stay, double stayMax, double? synodic, double opensAfter)
+        {
+            stay = Math.Max(0, stay);
+            if (synodic == null || !(synodic.Value > 0) || double.IsInfinity(synodic.Value))
+                return Math.Min(stay, stayMax);
+            if (!double.IsNaN(opensAfter))
+                return Math.Min(stay, Math.Max(stayMax, opensAfter));
+            return stay - synodic.Value * Math.Floor(Math.Max(0, stay - stayMax) / synodic.Value);
+        }
+
+        /// <summary>The flight, days: the way out, the stay (<see cref="StayDays"/>), the way back.</summary>
+        public static double FlightDays(double legOut, double stay, double legBack, double stayMax, double? synodic, double opensAfter) =>
+            legOut + StayDays(stay, stayMax, synodic, opensAfter) + legBack;
+
+        /// <summary>The bodies a leg may wait for its window at: from the depot's own (<paramref name="chain"/>, as for <see cref="WindowPair"/>) up to
+        /// the window's <paramref name="body"/>, both included.</summary>
+        public static List<string> UpTo(IList<string> chain, string body)
+        {
+            var list = new List<string>();
+            foreach (string b in chain)
+            {
+                list.Add(b);
+                if (b == body)
+                    return list;
+            }
+            return list;
         }
 
         /// <summary>The cycle, days: flight + service, rounded up to whole synodic periods when <paramref name="synodicDays"/>

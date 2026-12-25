@@ -1,0 +1,22 @@
+# Roads and ropeways
+Bases on one planet can carry cargo over the ground. No ships are needed.
+
+## What you need
+- The module «Freight Yard» at one of the bases at least. Its recipe decides what you get: roads or ropeways.
+- A construction crew, materials and time.
+- No more than {road_km} km between two bases.
+
+## A road or a ropeway
+- A road is cheaper. It fits the Mun and Duna. On Minmus and Ike the gravity is too low, you need a ropeway there.
+- A ropeway hangs on masts and works everywhere, even on the smallest moon. It carries more, but costs more.
+
+## How to build
+- Window «Colonies», tab «Roads». Click a base on the map, press «Connect» and click the other one.
+- The mod finds the way itself and tells how much material and how many days it takes.
+- Grey places of the map are not surveyed. Map them with SCANsat first.
+- Press «Build». You can stop the work and go on later.
+
+## What to carry
+- Any cargo: the button «Manage Transfers», as with ships.
+- Parcels from the warehouse. The other end needs no landing pad.
+- Kerbals. A guest goes by road at once and for nothing: window «Residents», «By road».

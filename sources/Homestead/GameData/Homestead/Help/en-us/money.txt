@@ -1,0 +1,29 @@
+# Money and reputation
+Money comes every {payday_days} days, on the payday. The more reputation you have, the more you get.
+
+## Where money comes from
+- From reputation. This is the main income.
+- {base_income} f a month always come. The first {grace_paydays} paydays help more: {grace_income} f.
+- Later, [[contracts|contracts for rare goods]] bring money too.
+
+## Where reputation comes from
+- Contracts of the game. Their money comes as reputation: {contract_rep} f make 1 point.
+- [[milestones|Milestones]]: maps of planets and relay networks.
+- New bases. The first base in each new biome away from Kerbin gives {depot_rep} points and {depot_funds} f. The orbit of Kerbin does not count.
+
+## Where money goes
+- To the buildings of the space center. The higher the level, the more a building costs.
+- To the wages of kerbals.
+- To the three [[departments|departments]]. You decide how much they get.
+- To the fee for each launch. A heavy ship pays more.
+
+## Good to know
+- Reputation melts by {rep_decay} % a month. Without new deeds the income falls.
+- The death of a kerbal is dear: {death_rep} % of the reputation is lost.
+- Do not upgrade a building if you are not sure you can pay for it every month.
+
+## If money is short
+- Cut the sums of the departments. This is the fastest way.
+- Take new contracts or map a new planet.
+- Bases spend money too: on wages, launches and supplies. No more than {colony_share} % of the free income may go there. The mod does not allow more.
+- If the account goes below zero, the bases run into debt. While it lasts, you can take a spare module apart: window «Colonies», tab «Depots», button «Modules».

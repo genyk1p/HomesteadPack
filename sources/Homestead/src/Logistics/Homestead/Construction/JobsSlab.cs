@@ -95,7 +95,8 @@ namespace Homestead.Construction
             // Н2: the stream the slabs of the queue have booked comes back to the next one — it is the node's stream as well; the new
             // slabs gather after what the slabs before them still lack
             var slabs = ConstructionScenario.JobsOf(plan.Body, plan.Biome).Where(j => j.IsSlab).ToList();
-            double booked = slabs.Sum(j => j.Flow) * BasePlan.StepT;
+            // ПЛ12 а: the landing pads give the slabs their stream — it is free to them, and nothing the pads lack is ahead of them
+            double booked = ConstructionScenario.JobsOf(plan.Body, plan.Biome).Where(j => j.IsSlab || j.IsPadPour).Sum(j => j.Flow) * BasePlan.StepT;
             double ahead = slabs.Sum(j => Math.Max(0, j.StreamT - j.GotT));
             sp.StreamTPerDay = BasePlan.StreamTPerDay(plan.Depot, out _) + booked;
             sp.Split = SlabRules.Split(needs, source, sp.TanksT, sp.StreamTPerDay);
@@ -139,9 +140,15 @@ namespace Homestead.Construction
             foreach (var q in sp.Squares)
                 job.Squares.Add(new JobRecord.Square { HasCell = q.HasCell, X = q.Cell.X, Y = q.Cell.Y, NeedsSlab = q.NeedsSlab, Title = q.Title, CellId = q.CellId,
                     Key = q.Key ?? "", People = q.Kind?.People == true, Field = q.Field });
-            if (sp.NewSlabs.Count == 0) return messages;
-            // РД6: the berm of living quarters stays before them
-            var before = ConstructionScenario.JobsOf(job.Body, job.Biome).FirstOrDefault(w => !w.IsSlab && !w.Started && !IsHabitatBerm(w));
+            // the marks under the squares go when the batch is sure to stay: Queue takes it back at a failure
+            void Drop() => BasePlan.DropMarks(job.Body, job.Biome, job.Squares.SelectMany(q => q.Cells));
+            if (sp.NewSlabs.Count == 0)
+            {
+                Drop();
+                return messages;
+            }
+            // РД6: the berm of living quarters stays before them; ПЛ12 а: before a landing pad, one begun too
+            var before = ConstructionScenario.JobsOf(job.Body, job.Biome).FirstOrDefault(w => w.IsPadWork || !w.IsSlab && !w.Started && !IsHabitatBerm(w));
             double tanks = 0;
             // a failure here: Queue takes the batch and its slabs back (the tanks are touched last)
             for (int k = 0; k < sp.NewSlabs.Count; k++)
@@ -183,6 +190,7 @@ namespace Homestead.Construction
                 messages.Add(Localizer.Format("#LOC_Homestead_Slab_TanksTaken", T(took)));
             }
             messages.Add(sp.Note);
+            Drop();
             return messages;
         }
 
@@ -270,12 +278,12 @@ namespace Homestead.Construction
                       $"{j.StreamT - j.GotT:0.###} t");
         }
 
-        /// <summary>The booking of the stream of a slab (or a berm: JobsBerm) back to the depot (or kept to give back when it is
+        /// <summary>The booking of the stream of a slab (or a berm: JobsBerm, a landing pad: JobsPad) back to the depot (or kept to give back when it is
         /// there).</summary>
         static void ReleaseFlow(JobRecord j, IDepot depot)
         {
             if (j.Flow <= 0) return;
-            string res = FlowResource(j), what = j.IsBerm ? $"the berm of «{j.Title}»" : "the slab at " + j.Where;
+            string res = FlowResource(j), what = j.IsBerm ? $"the berm of «{j.Title}»" : j.IsPadPour ? "the landing pad" : "the slab at " + j.Where;
             double all = j.IsBerm ? j.BermT : j.StreamT;
             var booked = new Dictionary<string, int>(StringComparer.Ordinal) { [res] = j.Flow };
             if (depot != null)
@@ -335,7 +343,7 @@ namespace Homestead.Construction
         static string SquaresWait(JobRecord j)
         {
             j.Blocker = null;
-            if (j.IsPack || j.IsCarry || j.IsCrane || j.IsBerm || j.Squares.Count == 0) return null;
+            if (j.IsPack || j.IsCarry || j.IsCrane || j.IsBerm || j.IsPadWork || j.Squares.Count == 0) return null;
             if (!j.Started)
             {
                 double now = Now;

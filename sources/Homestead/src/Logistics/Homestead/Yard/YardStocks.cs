@@ -21,15 +21,15 @@ namespace Homestead.Yard
     /// </summary>
     public static partial class YardOrders
     {
-        static double Now => Planetarium.GetUniversalTime();
+        internal static double Now => Planetarium.GetUniversalTime();
 
-        static double DaySeconds => Routes.Fleets.DaySeconds;
+        internal static double DaySeconds => Routes.Fleets.DaySeconds;
 
         static readonly HashSet<string> _said = new HashSet<string>(StringComparer.Ordinal);
         /// <summary>The orders checked against their depots since the save loaded (Б18).</summary>
         static readonly HashSet<string> _checked = new HashSet<string>(StringComparer.Ordinal);
 
-        static void SayOnce(string key, string text)
+        internal static void SayOnce(string key, string text)
         {
             if (_said.Add(key)) Debug.LogError(text);
         }
@@ -84,7 +84,7 @@ namespace Homestead.Yard
         internal static string Amount(IMaterialOrder o, YardStock s, double v) =>
             L(s.Name == o.UraniumName ? "Units" : "Tonnes", Num3(v));
 
-        static string Num3(double v) => NumberFormat.Number(Math.Max(0, v), v < 1 ? 3 : v < 10 ? 2 : 1, Ru) ?? "0";
+        internal static string Num3(double v) => NumberFormat.Number(Math.Max(0, v), v < 1 ? 3 : v < 10 ? 2 : 1, Ru) ?? "0";
 
         /// <summary>
         /// РС9: the materials of <paramref name="o"/> with no free stream at all at the node — the refusal of the placing, a line
@@ -164,7 +164,7 @@ namespace Homestead.Yard
                     {
                         // a ship in the roster: its refuelling by the clock (Y-8, РС23)
                         Prepare(o);
-                        if (_checked.Add(o.Id)) CheckTanks(o, depot);
+                        if (_checked.Add(o.Id)) TankOrders.Check(o, depot);
                         GatherTanks(o, depot);
                         o.Failed = false;
                         continue;

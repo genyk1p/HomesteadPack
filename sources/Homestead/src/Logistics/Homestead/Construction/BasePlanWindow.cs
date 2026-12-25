@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Homestead.Bases.Core;
 using Homestead.Construction.Core;
+using Homestead.Passengers.Core;
 using Homestead.UI;
 using KSP.Localization;
 using KSP.UI;
@@ -22,7 +23,8 @@ namespace Homestead.Construction
     /// is told in a line. Opened from the Warehouse tab: «План базы» shows it (a click on a cell centres the view there); «На плане»
     /// under a module or its batch places the batch — its squares as «Распаковать» would pick them, a square of the list chosen, then
     /// a click on the plan moves it to the nearest cell it may stand on (Р88 «доцентровка»); the concrete and the refusal are counted
-    /// again, «Поставить в очередь» queues the batch on these squares (Jobs.Queue). In the Space Center, the tracking station and flight.
+    /// again, «Поставить в очередь» queues the batch on these squares (Jobs.Queue). In flight at a base off the home world «Построить площадку» orders a
+    /// landing pad of concrete (todo/pad-tz.md З5): a place offered, moved by a click, what it takes and when it is ready told before. In the Space Center, the tracking station and flight.
     /// </summary>
     [KSPAddon(KSPAddon.Startup.AllGameScenes, false)]
     public class BasePlanWindow : MonoBehaviour
@@ -40,7 +42,9 @@ namespace Homestead.Construction
         HsWindow window;
         TextMeshProUGUI header, viewLine, info, batchHead, totals;
         RawImage map;
-        RectTransform mapRect, placeBox, squareList;
+        RectTransform mapRect, placeBox, squareList, padBox, legendBox;
+        TextMeshProUGUI padHead, padText, padWarning;
+        HsButton padOpen, padOrder;
         Texture2D tex;
         /// <summary>The map's texels, kept between paints.</summary>
         Color32[] px;
@@ -71,6 +75,17 @@ namespace Homestead.Construction
         List<PickedSquare> squares;
         int chosen;
         string batchTitles;
+
+        /// <summary>The places offered for a pad (a kit's), only shown; the cells of their squares.</summary>
+        List<PadSpot> offered;
+        readonly HashSet<GridCell> offeredCells = new HashSet<GridCell>();
+        /// <summary>The place of a pad of concrete being ordered, what is told of it (Jobs.CheckPad); null — none is.</summary>
+        PadSpot ordered;
+        PadOrder order;
+        /// <summary>Why the ordered place will not do, by its ground and its neighbours.</summary>
+        string orderedWhy;
+        /// <summary>The names of the pads and of the marks by the cells they hold.</summary>
+        readonly Dictionary<GridCell, string> pads = new Dictionary<GridCell, string>(), marks = new Dictionary<GridCell, string>();
 
         static bool SceneHasWindow =>
             HighLogic.LoadedScene == GameScenes.SPACECENTER || HighLogic.LoadedScene == GameScenes.FLIGHT
@@ -104,6 +119,132 @@ namespace Homestead.Construction
         /// <summary>The plan of body:biome placing the batch <paramref name="sources"/> (places of the warehouse). Null — open; else why
         /// not.</summary>
         internal static string Place(string body, string biome, IList<DeploySource> sources) => Open(body, biome, sources);
+
+        /// <summary>The plan with the places offered for a landing pad (todo/pad-tz.md З4), the view between them. Null — open; else why not.</summary>
+        internal static string ShowPlaces(string body, string biome, List<PadSpot> spots)
+        {
+            string why = Open(body, biome, null);
+            if (why != null) return why;
+            instance.offered = spots.Where(s => !double.IsNaN(s.East)).ToList();
+            if (instance.offered.Count > 0) instance.LookAt(instance.offered.Select(s => s.Cell).ToList());
+            instance.refreshedAt = -100;
+            return null;
+        }
+
+        /// <summary>The places offered are no more to be shown: one of them was taken.</summary>
+        internal static void ForgetPlaces()
+        {
+            if (instance == null) return;
+            instance.offered = null;
+            instance.refreshedAt = -100;
+        }
+
+        /// <summary>The plan ordering a landing pad of concrete, its place offered. Null — open; else why not.</summary>
+        internal static string OrderPad(string body, string biome) => Open(body, biome, null) ?? instance.BeginPad();
+
+        // ------------------------------------------------------------------ a pad of concrete
+
+        /// <summary>ПЛ11, ПЛ14: the place offered — a mark of the base nearest to the depot that will do, else the nearest level one.</summary>
+        string BeginPad()
+        {
+            try
+            {
+                string why = Jobs.PadRefusal(body, biome);
+                var finder = why != null ? null : PadFinder.Of(body, biome);
+                if (finder == null) return why ?? L("NoPlan", $"{body}:{biome}");
+                var n = CampSites.Pads;
+                var spot = finder.Marks(PadKind.Concrete, n.ConcreteDropM).OrderBy(m => m.East * m.East + m.North * m.North).FirstOrDefault()
+                           ?? finder.FindForConcrete();
+                if (spot == null) return PadTexts.NoPlace(finder, n);
+                batch = null;
+                squares = null;
+                offered = null;
+                HsUi.Show(placeBox, false);
+                ordered = spot;
+                orderedWhy = null;
+                LookAt(new List<GridCell> { spot.Cell });
+                HsUi.Show(padBox, true);
+                HsUi.Show(legendBox, false);
+                refreshedAt = -100;
+                Refresh();
+                window.FitHeight();
+                return null;
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[Homestead] plan: ordering a landing pad at {body}:{biome} did not begin: {e}");
+                return Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain");
+            }
+        }
+
+        void EndPad()
+        {
+            ordered = null;
+            order = null;
+            HsUi.Show(padBox, false);
+            HsUi.Show(legendBox, true);
+            refreshedAt = -100;
+            window.FitHeight();
+        }
+
+        /// <summary>The place moved to the middle of the cell clicked, whether it will do or not: the window says why not.</summary>
+        void MovePad(GridCell cell)
+        {
+            var finder = PadFinder.Of(body, biome);
+            if (finder == null)
+            {
+                Messenger.DisplayMessage(L("NoPlan", $"{body}:{biome}"));
+                return;
+            }
+            var (e, n) = PlanGrid.Middle(cell);
+            var (lat, lon) = PlanGrid.At(site.Latitude, site.Longitude, e, n, cb.Radius);
+            ordered = finder.Look(lat, lon, PadKind.Concrete, CampSites.Pads.ConcreteDropM, true, out orderedWhy, true);
+            refreshedAt = -100;
+        }
+
+        void QueuePad()
+        {
+            if (ordered == null) return;
+            try
+            {
+                int before = ConstructionScenario.JobsOf(body, biome).Count;
+                foreach (var line in Jobs.QueuePad(body, biome, ordered.Lat, ordered.Lon)) Messenger.DisplayMessage(line);
+                if (ConstructionScenario.JobsOf(body, biome).Count > before) EndPad();
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[Homestead] plan: a landing pad at {body}:{biome} was not queued: {e}");
+                Messenger.DisplayMessage(Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain"));
+            }
+        }
+
+        void RefreshPad()
+        {
+            // shown where such a pad may be at all; the reason of the moment — in the tip of the grey button
+            bool may = HighLogic.LoadedSceneIsFlight && !cb.isHomeWorld && ConstructionParameters.On && squares == null && ordered == null;
+            if (padOpen.gameObject.activeSelf != may) HsUi.Show(padOpen, may);
+            if (may)
+            {
+                string why = Jobs.PadRefusal(body, biome);
+                padOpen.SetEnabled(why == null, why);
+            }
+            if (ordered == null) return;
+            order = Jobs.CheckPad(body, biome, ordered, orderedWhy);
+            HsUi.Set(padHead, Localizer.Format("#LOC_Homestead_Pad_OrderHead", PadTexts.Way((0, 0), ordered.At)));
+            HsUi.Set(padText, UI.Core.TextLayout.Indented(string.Join("\n", order.Lines.Select(l => "• " + l).ToArray())));
+            HsUi.Set(padWarning, order.Refusal ?? order.Warning ?? "");
+            HsUi.Show(padWarning, order.Refusal != null || order.Warning != null);
+            padOrder.SetEnabled(order.Refusal == null, order.Refusal);
+        }
+
+        /// <summary>The nearest view with all the cells in it, and the depot when it is no farther.</summary>
+        void LookAt(List<GridCell> cells)
+        {
+            int x0 = cells.Min(c => c.X), x1 = cells.Max(c => c.X), y0 = cells.Min(c => c.Y), y1 = cells.Max(c => c.Y);
+            MoveView(new GridCell((x0 + x1) / 2, (y0 + y1) / 2));
+            int side = Math.Max(x1 - x0, y1 - y0) + 7;
+            view = Math.Max(0, Array.FindIndex(Views, n => n >= side) is int i && i >= 0 ? i : Views.Length - 1);
+        }
 
         static string Open(string body, string biome, IList<DeploySource> sources)
         {
@@ -150,6 +291,9 @@ namespace Homestead.Construction
             batch = sources?.ToList();
             squares = proposed;
             batchTitles = titles;
+            offered = null;
+            ordered = null;
+            order = null;
             chosen = 0;
             centre = new GridCell(0, 0);
             if (squares != null && squares.Count > 0) centre = squares[0].Cell;
@@ -157,6 +301,8 @@ namespace Homestead.Construction
             viewCounted = false;
             window.Visible = true;
             HsUi.Show(placeBox, batch != null);
+            HsUi.Show(padBox, false);
+            HsUi.Show(legendBox, true);
             BuildSquareRows();
             refreshedAt = -100;
             Refresh();
@@ -168,7 +314,7 @@ namespace Homestead.Construction
         {
             var house = GameDatabase.Instance.GetTexture(HouseIconPath, false);
             window = new HsWindow("baseplan", L("Title"), house, HsStyle.PlanWidth, false);
-            window.Closed = () => { batch = null; squares = null; };
+            window.Closed = () => { batch = null; squares = null; offered = null; ordered = null; };
             var body0 = window.Body;
             header = HsUi.Text(body0, "", HsStyle.SizeHeader, HsStyle.Birch, true);
             viewLine = HsUi.Text(body0, "", HsStyle.SizeLabel, HsStyle.Lichen);
@@ -193,7 +339,23 @@ namespace Homestead.Construction
 
             info = HsUi.Text(body0, "", HsStyle.SizeLabel, HsStyle.Birch);
             HsUi.Layout(info, -1, HsStyle.RowHeight * 2, 1);
-            Legend(body0);
+            legendBox = (RectTransform)HsUi.Vertical(body0, "legend", 0).transform;
+            Legend(legendBox);
+
+            padOpen = HsButton.Create(body0, Localizer.Format("#LOC_Homestead_Pad_OrderOpen"), () =>
+            {
+                string why = BeginPad();
+                if (why != null) Messenger.DisplayMessage(why);
+            });
+            var pad = HsUi.Vertical(body0, "pad", HsStyle.Step, new RectOffset(0, 0, HsStyle.GroupGap, 0));
+            padBox = (RectTransform)pad.transform;
+            padHead = HsUi.Text(padBox, "", HsStyle.SizeHeader, HsStyle.Birch, true);
+            padText = HsUi.Text(padBox, "", HsStyle.SizeLabel, HsStyle.Birch);
+            padWarning = HsUi.Text(padBox, "", HsStyle.SizeLabel, HsStyle.Ember);
+            HsUi.Text(padBox, Localizer.Format("#LOC_Homestead_Pad_OrderMove"), HsStyle.SizeNote, HsStyle.Lichen);
+            var padRow = HsUi.Horizontal(padBox, "buttons", HsStyle.Step);
+            padOrder = HsButton.Create(padRow.transform, Localizer.Format("#LOC_Homestead_Pad_OrderGo"), QueuePad, true);
+            HsButton.Create(padRow.transform, L("Cancel"), EndPad);
 
             var box = HsUi.Vertical(body0, "place", HsStyle.Step, new RectOffset(0, 0, HsStyle.GroupGap, 0));
             placeBox = (RectTransform)box.transform;
@@ -213,7 +375,7 @@ namespace Homestead.Construction
                 (HsStyle.PlanFlat, L("KeyFlat")), (HsStyle.PlanSteep, L("KeySteep", SteepDeg.ToString("0", CultureInfo.InvariantCulture))),
                 (HsStyle.PlanModule, L("KeyModule")), (HsStyle.PlanField, L("KeyField")), (HsStyle.PlanSlab, L("KeySlab")), (HsStyle.PlanWork, L("KeyWork")),
                 (HsStyle.PlanVessel, L("KeyVessel")), (HsStyle.PlanDepot, L("KeyDepot")), (HsStyle.Wheat, L("KeyBatch")),
-                (HsStyle.PlanZone, L("KeyZone")),
+                (HsStyle.PlanZone, L("KeyZone")), (Color.Lerp(HsStyle.PlanFlat, HsStyle.PlanMark, 0.5f), L("KeyMark")),
             };
             for (int i = 0; i < keys.Length; i += 3)
             {
@@ -282,6 +444,11 @@ namespace Homestead.Construction
             try
             {
                 if (!CellAt(e.position, e.pressEventCamera, out var cell)) return;
+                if (ordered != null)
+                {
+                    MovePad(cell);
+                    return;
+                }
                 if (squares == null)
                 {
                     MoveView(cell);   // to look at: the view comes there
@@ -380,10 +547,21 @@ namespace Homestead.Construction
             foreach (var j in ConstructionScenario.JobsOf(body, biome))
             {
                 if (j.IsSlab && j.HasCell && !works.ContainsKey(j.Cell)) works[j.Cell] = j.Titles ?? j.Where;
+                foreach (var c in j.PadCells)
+                    if (!works.ContainsKey(c)) works[c] = j.Titles ?? "";
                 foreach (var q in j.Squares.Where(q => q.HasCell))
                     foreach (var c in q.Cells)
                         if (!works.ContainsKey(c)) works[c] = q.Title;
             }
+            pads.Clear();
+            marks.Clear();
+            foreach (var p in Passengers.PassengersScenario.PadsOf(body, biome))
+                foreach (var c in p.Cells.Count > 0 ? p.Cells : BasePlan.SquareOf(site, cb, p.Latitude, p.Longitude)) pads[c] = Passengers.PassengersScenario.NameOf(p);
+            foreach (var m in Passengers.PassengersScenario.MarksOf(body, biome))
+                foreach (var c in BasePlan.SquareOf(site, cb, m.Latitude, m.Longitude)) marks[c] = Passengers.PassengersScenario.NameOf(m);
+            offeredCells.Clear();
+            foreach (var s in offered ?? new List<PadSpot>()) offeredCells.UnionWith(PadPlaces.SquareCells(s.East, s.North));
+            if (ordered != null) offeredCells.UnionWith(PadPlaces.SquareCells(ordered.East, ordered.North));
             HsUi.Set(header, L("Header", site.Name, cb.displayName.LocalizeRemoveGender(), site.Radius.ToString("0", CultureInfo.InvariantCulture),
                 PlanGrid.ByDistance(site.Radius).Count.ToString("N0", Ru ? RuGroups : (IFormatProvider)CultureInfo.InvariantCulture)));
             // 8.5: the batch being placed shows its reactors' zones as well
@@ -409,9 +587,11 @@ namespace Homestead.Construction
                     if (sp?.Refusal != null) plan.Refusal = sp.Refusal;
                 }
                 bool ok = plan.Refusal == null && plan.LightFor == null;
-                HsUi.Set(totals, ok ? (sp?.Note ?? "") : (plan.Refusal ?? L("LightFirst")), ok ? HsStyle.Birch : HsStyle.Ember);
+                string close = ok ? BasePlan.NearPlaces(body, biome, squares) : null;
+                HsUi.Set(totals, ok ? (sp?.Note ?? "") + (close == null ? "" : (sp?.Note == null ? "" : "\n") + close) : (plan.Refusal ?? L("LightFirst")), ok ? HsStyle.Birch : HsStyle.Ember);
                 queueButton.SetEnabled(ok, plan.Refusal ?? L("LightFirst"));
             }
+            RefreshPad();
             dirty = true;
         }
 
@@ -481,6 +661,7 @@ namespace Homestead.Construction
                     Color col;
                     if (!PlanGrid.Inside(c, site.Radius)) col = Color.clear;
                     else if (batchCells.TryGetValue(c, out int k)) col = k == chosen ? HsStyle.PlanChosen : HsStyle.Wheat;
+                    else if (offeredCells.Contains(c)) col = HsStyle.Wheat;
                     else if (taken != null && taken.Vessels.ContainsKey(c)) col = HsStyle.PlanVessel;
                     else if (modules.ContainsKey(c)) col = HsStyle.PlanModule;
                     else if (fields.ContainsKey(c)) col = HsStyle.PlanField;
@@ -493,6 +674,7 @@ namespace Homestead.Construction
                         col = ground != null && ground.TryGetValue(c, out double t) && !double.IsNaN(t)
                             ? Color.Lerp(HsStyle.PlanFlat, HsStyle.PlanSteep, (float)Math.Max(0, Math.Min(1, (t - flat) / Math.Max(1e-6, steep - flat))))
                             : HsStyle.PlanUnknown;
+                        if (marks.ContainsKey(c)) col = Color.Lerp(col, HsStyle.PlanMark, 0.5f);
                         if (taken?.Zones?.ZoneAt(c) != null) col = Color.Lerp(col, HsStyle.PlanZone, HsStyle.PlanZoneShare);
                     }
                     px[j * n + i] = col;
@@ -522,7 +704,8 @@ namespace Homestead.Construction
             else if (works.TryGetValue(c, out string work)) what = L("CellWork", work);
             else if (taken != null && taken.EmptySlabs.ContainsKey(c)) what = L("CellSlab");
             else if (PlanGrid.DepotZone(c)) what = L("CellDepot");
-            else if (taken != null && taken.Held.Contains(c)) what = L("CellPad");
+            else if (pads.TryGetValue(c, out string pad)) what = L("CellPad", pad);
+            else if (marks.TryGetValue(c, out string mark)) what = L("CellMark", mark);
             // the slab that lies or is queued there says its own concrete (one queued before 0.9.9 lies along the meridian: another number)
             double own = ConstructionScenario.CellsOf(body, biome).Where(x => x.HasCell && x.HasSlab && x.Cell.Equals(c)).Select(x => x.SlabT)
                 .Concat(ConstructionScenario.JobsOf(body, biome).Where(j => j.IsSlab && j.HasCell && j.Cell.Equals(c)).Select(j => j.SlabT)).FirstOrDefault();
@@ -576,6 +759,20 @@ namespace Homestead.Construction
             if (instance?.squares == null) return "not placing a batch";
             instance.QueueBatch();
             return McpState();
+        }
+
+        /// <summary>Test (MCP): «Построить площадку» — begins the order; <paramref name="x"/>, <paramref name="y"/> — a cell clicked (int.MinValue — none);
+        /// <paramref name="go"/> — ordered. What the window tells.</summary>
+        public static string McpPad(int x, int y, bool go)
+        {
+            var w = instance;
+            if (w?.window == null || !w.window.Visible) return "no window";
+            if (w.ordered == null && w.BeginPad() is string why) return "not begun: " + why;
+            if (x != int.MinValue) w.MovePad(new GridCell(x, y));
+            w.Refresh();
+            string text = $"{w.padHead.text}\n{w.padText.text}\n! {(w.padWarning.gameObject.activeSelf ? w.padWarning.text : "-")}\nat {w.ordered.Cell} {w.ordered.Lat:0.000000},{w.ordered.Lon:0.000000}; may order {w.order?.Refusal == null}";
+            if (go) w.QueuePad();
+            return text;
         }
 
         /// <summary>Test (MCP): what the window shows — the node, the view, the batch's squares, the totals, the line of a cell.</summary>

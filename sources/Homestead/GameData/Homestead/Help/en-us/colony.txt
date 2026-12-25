@@ -1,0 +1,22 @@
+# What a base is
+A base mines, builds and feeds itself. You set up modules, and then they always work, even when you are at the other end of the system.
+
+## The main words
+- Depot. A base begins with it. Through it the modules share what they make.
+- Module. A house, a drill, a plant, a power station. Each takes something and gives something.
+- Node. The mod sometimes calls a base this, on the ground or in orbit.
+- Available. What the base does not need itself. You can carry it to another base or give it to a new module.
+
+## The main rule
+Everything is counted for a day, and forever. A plant takes 4 tonnes of ore a day? Then these 4 tonnes are always taken by it.
+If something is short, a new module just does not join. But what stands already never stops.
+
+![[base]]
+
+## How to add a module
+- Bring it and stand near the depot.
+- Press «Connect to depot» in the menu of the module.
+- The ship disappears: all of it becomes a part of the base. The mod asks before it does this.
+
+## How to avoid mistakes
+You choose the recipe of a module in the VAB, and it cannot be changed later. There you can also open the window «Colonies», tab «Planner». It shows early if the base will have all it needs.

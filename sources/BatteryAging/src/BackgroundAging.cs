@@ -54,6 +54,8 @@ namespace BatteryAging
             public ProtoPartModuleSnapshot Module;
             public ProtoPartResourceSnapshot Resource;
             public Chemistry Chem;
+            /// <summary>The saved base capacity is this resource's (see <see cref="ResourceNameOf"/>).</summary>
+            public bool CapacityKnown;
         }
 
         private static void AgeVessel(Vessel v, double now)
@@ -76,10 +78,10 @@ namespace BatteryAging
                     string chemName = m.moduleValues.GetValue("chemistryName");
                     if (string.IsNullOrEmpty(chemName) || !Chemistry.All.TryGetValue(chemName, out Chemistry chem))
                         continue;
-                    string resource = ResourceNameOf(p);
+                    string resource = ResourceNameOf(p, m, out bool known);
                     ProtoPartResourceSnapshot res = p.resources.Find(r => r.resourceName == resource);
                     if (res != null)
-                        batteries.Add(new Battery { Part = p, Module = m, Resource = res, Chem = chem });
+                        batteries.Add(new Battery { Part = p, Module = m, Resource = res, Chem = chem, CapacityKnown = known });
                 }
             }
             foreach (Battery b in batteries)
@@ -102,10 +104,13 @@ namespace BatteryAging
                 values.SetValue("failures", failures.ToString(), true);
                 values.SetValue("lastUT", now.ToString("R"), true);
 
-                double max = baseCapacity * Aging.CapacityFactor(b.Chem, damage, failures);
-                b.Resource.maxAmount = max;
-                if (b.Resource.amount > max)
-                    b.Resource.amount = max;
+                if (b.CapacityKnown)
+                {
+                    double max = baseCapacity * Aging.CapacityFactor(b.Chem, damage, failures);
+                    b.Resource.maxAmount = max;
+                    if (b.Resource.amount > max)
+                        b.Resource.amount = max;
+                }
                 if (failed > 0)
                 {
                     ScreenMessages.PostScreenMessage(Localizer.Format("#BatteryAging_CellFailed", v.GetDisplayName(), b.Part.partInfo?.title ?? b.Part.partName),
@@ -115,12 +120,24 @@ namespace BatteryAging
             }
         }
 
-        /// <summary>The resource the part's ModuleBatteryAging ages (from the part's prefab config).</summary>
-        private static string ResourceNameOf(ProtoPartSnapshot p)
+        /// <summary>
+        /// The resource this copy ages: the one it saved (a B9PartSwitch subtype may change it), else — a save before 0.2.0 — the
+        /// config's. A part that takes its capacity from the part and has not saved the resource has a base capacity of unknown
+        /// units (Interstellar's dome saved 2 800 of its charge and ages its kWh now): then <paramref name="capacityKnown"/> is
+        /// false, the wear grows and the capacity is left to the next start in flight.
+        /// </summary>
+        private static string ResourceNameOf(ProtoPartSnapshot p, ProtoPartModuleSnapshot saved, out bool capacityKnown)
         {
+            capacityKnown = true;
+            string aged = saved.moduleValues.GetValue("agedResource");
+            if (!string.IsNullOrEmpty(aged))
+                return aged;
             Part prefab = p.partInfo?.partPrefab;
             ModuleBatteryAging m = prefab != null ? prefab.FindModuleImplementing<ModuleBatteryAging>() : null;
-            return m != null ? m.resourceName : "ElectricCharge";
+            if (m == null)
+                return "ElectricCharge";
+            capacityKnown = !m.capacityFromPart;
+            return m.resourceName;
         }
 
         private static double Get(ConfigNode n, string key, double fallback)

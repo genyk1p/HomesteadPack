@@ -28,7 +28,7 @@ namespace Homestead.Service
             var list = new List<LiveNode>();
             if (ship == null || !ship.loaded) return list;
             foreach (var p in ship.parts)
-                foreach (var n in LiveNode.Of(p).Where(n => n.Info.Place == ServicePlace.Kit))
+                foreach (var n in LiveNode.Of(p).Where(n => n.Place == ServicePlace.Kit))
                     if (n.CanReset) list.Add(n);
                     else ServiceData.SayOnce("reset " + p.partInfo.name + n.Info.Type, $"{p.partInfo.name}: the table says «{n.Info.Type}» is serviced in " +
                                              "flight, but this version cannot renew it — not offered", true);
@@ -195,6 +195,7 @@ namespace Homestead.Service
         {
             back = true;
             Acceptance.AcceptanceRun.Touched(ship);
+            var fromTanks = new List<KeyValuePair<string, double>>();
             var taken = new List<KeyValuePair<int, double>>();
             foreach (var kv in units.Where(u => u.Value > 0))
             {
@@ -210,7 +211,11 @@ namespace Homestead.Service
                 {
                     why = e.ToString();
                 }
-                if (why == null && got >= kv.Value - Math.Max(1e-5, kv.Value * 1e-4)) continue;
+                if (why == null && got >= kv.Value - Math.Max(1e-5, kv.Value * 1e-4))
+                {
+                    fromTanks.Add(new KeyValuePair<string, double>(kv.Key, got));
+                    continue;
+                }
                 double lost = 0;
                 foreach (var t in taken)
                     try
@@ -227,6 +232,7 @@ namespace Homestead.Service
                                (back ? "all given back" : $"{lost} units did not go back") + (why == null ? "" : ": " + why));
                 return kv.Key;
             }
+            Routes.Samples.Maintenance(ship, fromTanks, true);
             return null;
         }
 

@@ -148,6 +148,7 @@ namespace Homestead.Acceptance
         public override void OnLoad(ConfigNode node)
         {
             base.OnLoad(node);
+            Homestead.Saves.ConfigSaveNode.Convert(node, "acceptance", Homestead.Saves.Core.HydrazineSave.Booked);
             pending = null;
             booking.Clear();
             var b = node.GetNode(BookedNode);

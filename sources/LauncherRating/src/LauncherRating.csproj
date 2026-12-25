@@ -5,7 +5,7 @@
     <LangVersion>8.0</LangVersion>
     <AssemblyName>LauncherRating</AssemblyName>
     <RootNamespace>LauncherRating</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Product>Launcher Rating</Product>
     <Description>Editor rating of a launch vehicle: how much payload it lifts to a 100 km circular orbit of the home world; saves it under a template name into the rocket folder.</Description>
     <Copyright>Copyright (c) 2026 Geny, GPL-3.0</Copyright>

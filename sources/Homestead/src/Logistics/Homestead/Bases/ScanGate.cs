@@ -112,6 +112,17 @@ namespace Homestead.Bases
             biomes = BiomeCoverage.Share(grid, biome, (lat, lon) => Covered(body, lat, lon, BIOME), latitude, longitude, out _);
         }
 
+        /// <summary>
+        /// «Is the place covered by high-resolution altimetry?» for a way over the ground (ТС39, Roads/RoadSites.Ground), by the rule and the switch of a base's founding;
+        /// null — no survey is needed: the setting is off, the home world, no SCANsat. Its controller is not in this scene — null too: without it every place reads as not
+        /// covered, and the whole body would be closed.
+        /// </summary>
+        public static Func<double, double, bool> Altimetry(CelestialBody body)
+        {
+            if (!Needed(body) || !Available || _controller != null && _controller.GetValue(null, null) == null) return null;
+            return (lat, lon) => Covered(body, lat, lon, ALTIMETRY_HIRES);
+        }
+
         private static bool Covered(CelestialBody body, double lat, double lon, int type)
         {
             return _isCovered(lon, lat, body, type);

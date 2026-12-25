@@ -91,6 +91,25 @@ namespace Homestead
             EstablishDepot();
         }
 
+        /// <summary>СГ16 (Acceptance/ScoopAdvice): how high the orbital base may stand for a ship with a gas scoop — the name and the value are set there.</summary>
+        [KSPField(guiActive = false, guiActiveEditor = false, guiName = "#LOC_Homestead_Scoop_BaseMax")]
+        public string ScoopBase = string.Empty;
+
+        /// <summary>This module founds a depot (a survey does not, Homestead_SurveyModule).</summary>
+        protected virtual bool Founds => true;
+
+        protected override void LazyUpdate()
+        {
+            base.LazyUpdate();
+            if (!Founds) return;
+            var field = Fields["ScoopBase"];
+            var row = Homestead.Acceptance.ScoopAdvice.Row(vessel, _registry);
+            field.guiActive = row != null;
+            if (row == null) return;
+            field.guiName = row.Value.name;
+            ScoopBase = row.Value.value;
+        }
+
         /// <summary>The founding of a depot in one press. A survey takes time and power (Homestead_SurveyModule, Surveys/BiomeSurvey).</summary>
         protected void EstablishDepot()
         {
@@ -166,7 +185,11 @@ namespace Homestead
                 }
             }
 
-            if (AskVanish(EstablishDepot)) return;
+            // ПЛ26 (todo/pad-tz.md З4): after «yes» the ground is not looked over again
+            // СГ16: a base in orbit is one for a body and stays where it is founded — its height for a gas scoop is said here, a ship of one part too
+            bool fits = true;
+            var question = _vanishConfirmed ? null : NoPadPlace(biome, plannedBase) ?? Homestead.Acceptance.ScoopAdvice.Question(vessel, _registry, out fits);
+            if (AskVanish(EstablishDepot, question, fits && biome == "Orbit" ? "#LOC_Homestead_Scoop_FoundYes" : null)) return;
 
             // А6: a save older than the reward marks gets them from its depots, before this founding sets its flag
             try
@@ -217,6 +240,30 @@ namespace Homestead
                 Poof.GoPoof(vessel);
                 if (stored != null)
                     DisplayMessage(stored);
+            }
+        }
+
+        /// <summary>
+        /// ПЛ26: the slope does not stop a founding, but without a landing pad the plants come only by road or are built on the spot. Off the home
+        /// world, with «Стройка базы» and the bases with coordinates on, the circle of the base (<paramref name="planned"/>, or a place of view there) is
+        /// looked over for a level place; none — the words to ask about; else null. A failure to look asks nothing (KSP.log says it).
+        /// </summary>
+        private string NoPadPlace(string biome, Homestead.Bases.Core.BaseSite planned)
+        {
+            try
+            {
+                var b = vessel.mainBody;
+                if (b.isHomeWorld || !Homestead.Construction.ConstructionParameters.On || !Homestead.Bases.BasesOptions.IsOn || !Homestead.Bases.BaseLocator.IsOnSurface(vessel)) return null;
+                var n = Homestead.Construction.CampSites.Pads;
+                var finder = planned != null ? Homestead.Construction.PadFinder.OfPlanned(b, planned, vessel.id) : Homestead.Construction.PadFinder.Of(b.name, biome, vessel.id);
+                if (finder == null || finder.Any(finder.Local(vessel.latitude, vessel.longitude)) != null) return null;
+                UnityEngine.Debug.Log($"[Homestead] pads: no place for a landing pad round the new depot {b.name}:{biome}: the least drop {finder.LeastM:0.00} m, a part not drawn {finder.Unread}");
+                return KSP.Localization.Localizer.Format("#LOC_Homestead_Pad_FoundWarning", Homestead.Construction.PadTexts.NoPlace(finder, n));
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogError($"[Homestead] pads: the ground round the new depot {vessel?.mainBody?.name}:{biome} was not looked over for a landing pad — founded without the question: {e}");
+                return null;
             }
         }
 

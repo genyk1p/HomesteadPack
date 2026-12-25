@@ -219,8 +219,12 @@ namespace Homestead.Finance
         }
 
         /// <summary>The settings this game has now, checked (an unreadable one is a red line «not read», no fix offered, one line in KSP.log).</summary>
-        public static List<(StartSetting setting, StartCheckLine line)> CheckAll()
+        public static List<(StartSetting setting, StartCheckLine line)> CheckAll() => CheckAll(out _);
+
+        /// <param name="whole">false — a setting did not say whether the game has it: its line is left out, the others say nothing of it.</param>
+        public static List<(StartSetting setting, StartCheckLine line)> CheckAll(out bool whole)
         {
+            whole = P != null;
             var result = new List<(StartSetting, StartCheckLine)>();
             if (P == null) return result;
             foreach (var s in All())
@@ -235,7 +239,7 @@ namespace Homestead.Finance
                     // Its mod is here but did not answer (or is not here at all): the line is left out.
                     if (warned.Add("available " + s.Id))
                         Debug.LogError($"[Homestead] start window: whether the game has setting «{s.Id}» not known — its line left out: {e}");
-                    available = false;
+                    available = whole = false;
                 }
                 if (available) result.Add((s, s.Check()));
             }

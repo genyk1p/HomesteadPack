@@ -14,7 +14,8 @@ namespace Homestead.Service
     /// kerbal outside, a node's yard and workshops, the workshop on board): what the marked nodes take and «Обслужить» at the top (always in
     /// sight, however long the list), grey with what is missing; the ship's wear nodes serviced there — the same parts worn alike in
     /// one line, those that cannot be done at the end under their reason —; the materials and kits against what there is. Marked at
-    /// first: every node that may be done and is worn at all (one just serviced would only waste its materials). Opened by the buttons of a
+    /// first: every node that may be done and is worn at all (one just serviced would only waste its materials); a battery — from the least share
+    /// on, which it is charged anyway (БТ15 (5)). Opened by the buttons of a
     /// part (for a kerbal outside; of a pod at a node; of the workshop); closes itself when the ship or the place is gone. Refreshed twice
     /// a second while open.
     /// </summary>
@@ -58,6 +59,7 @@ namespace Homestead.Service
         {
             instance = this;
             GameEvents.OnGameSettingsApplied.Add(OnSettings);
+            ServiceData.LinkBattery();
         }
 
         /// <summary>The switch may have changed in flight: the buttons of the loaded ships by it.</summary>
@@ -311,7 +313,8 @@ namespace Homestead.Service
             return true;
         }
 
-        static bool Default(LiveNode n) => n.Broken || n.Due || Shown(n) >= Fresh;
+        static bool Default(LiveNode n) =>
+            n.Broken || n.Due || Shown(n) >= (n.Info.Battery ? ServiceData.Table.LeastShare : Fresh) || n.BatteryWear >= ServiceData.Table.LeastShare;
         bool IsMarked(LiveNode n) => !blocked.ContainsKey(n.Key) && (marks.TryGetValue(n.Key, out bool on) ? on : Default(n));
         List<LiveNode> Marked() => nodes.Where(IsMarked).ToList();
 
@@ -328,7 +331,8 @@ namespace Homestead.Service
 
         List<Group> Groups() =>
             nodes.GroupBy(n => string.Join("/", n.Part.partInfo.name, n.Info.Type, n.Broken ? "b" : n.Due ? "d" : "", Default(n) ? "m" : "", blocked.TryGetValue(n.Key, out string no) ? no : "",
-                    Math.Round(Shown(n) * 100).ToString(System.Globalization.CultureInfo.InvariantCulture)))
+                    Math.Round(Shown(n) * 100).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    double.IsNaN(n.BatteryWear) ? "" : Math.Round(n.BatteryWear * 100).ToString(System.Globalization.CultureInfo.InvariantCulture)))
                 .Select(g => new Group
                 {
                     Id = g.Key + "×" + string.Join(",", g.Select(n => n.Part.flightID.ToString()).ToArray()), Nodes = g.ToList(),
@@ -373,7 +377,8 @@ namespace Homestead.Service
                 var label = mark.GetComponentInChildren<TextMeshProUGUI>();
                 label.enableWordWrapping = false;
                 label.overflowMode = TextOverflowModes.Ellipsis;
-                HsUi.Tooltip(mark, title + "\n" + first.Title + "\n" + mode.Who(first));
+                HsUi.Tooltip(mark, title + "\n" + first.Title + "\n" + mode.Who(first)
+                    + (double.IsNaN(first.BatteryWear) ? "" : "\n" + L("BatteryIn", NumberFormat.Number(first.BatteryWear * 100, 0, Ru) + " %")));
                 refreshers.Add(mark.Refresh);
             }
             else
@@ -444,7 +449,7 @@ namespace Homestead.Service
             foreach (var g in w.Groups())
                 lines.Add($"  [{(g.Blocked != null ? "-" : g.Nodes.Any(w.IsMarked) ? "x" : " ")}] {g.Nodes[0].Part.partInfo.name} {g.Nodes[0].Info.Type} " +
                           $"«{g.Nodes[0].Title}» ×{g.Nodes.Count}: wear {g.Nodes[0].Wear:0.###}, age {g.Nodes[0].Age:0.###}" +
-                          (g.Nodes[0].Broken ? ", broken" : "") + (g.Nodes[0].Due ? ", due" : "") + $", step {g.Nodes[0].Info.Step.N}" +
+                          (g.Nodes[0].Broken ? ", broken" : "") + (g.Nodes[0].Due ? ", due" : "") + (double.IsNaN(g.Nodes[0].BatteryWear) ? "" : $", battery {g.Nodes[0].BatteryWear:0.###}") + $", step {g.Nodes[0].Info.Step.N}" +
                           (g.Blocked != null ? " — " + g.Blocked : ""));
             lines.Add($"kits: {w.kitsRow.Need.text} / {w.kitsRow.Have.text}");
             lines.AddRange(w.materials.Select(m => $"{m.Key}: {m.Value.Need.text} / {m.Value.Have.text}"));

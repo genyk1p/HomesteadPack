@@ -117,13 +117,16 @@ namespace BatteryAging
         };
 
         /// <summary>Whether the part makes electricity without the sun: a generator module, or a Kerbalism process
-        /// that does (RTG, fuel cells).</summary>
+        /// that does (RTG, fuel cells). A module switched off (a B9PartSwitch subtype: an Interstellar store used as a plain battery)
+        /// makes none.</summary>
         public static bool HasOtherPower(Part part)
         {
             if (part == null)
                 return false;
             foreach (PartModule m in part.Modules)
             {
+                if (!m.isEnabled)
+                    continue;
                 if (Array.IndexOf(OtherPowerModules, m.moduleName) >= 0)
                     return true;
                 if (m.moduleName == "ProcessController" && m.Fields["resource"]?.GetValue(m) is string process &&

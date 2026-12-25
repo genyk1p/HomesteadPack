@@ -47,6 +47,9 @@ namespace Homestead.Autopause
         [GameParameters.CustomParameterUI("#LOC_Homestead_Auto_TrialPassed", toolTip = "#LOC_Homestead_Auto_TrialPassed_Tip", autoPersistance = true)]
         public bool TrialPassed = true;
 
+        [GameParameters.CustomParameterUI("#LOC_Homestead_Auto_CourseDone", toolTip = "#LOC_Homestead_Auto_CourseDone_Tip", autoPersistance = true)]
+        public bool CourseDone = true;
+
         /// <summary>How many times faster than the stock alarm clock the warp comes down before an event (WarpLimit.MaxIndex).</summary>
         [GameParameters.CustomIntParameterUI("#LOC_Homestead_Auto_WarpFaster", toolTip = "#LOC_Homestead_Auto_WarpFaster_Tip", autoPersistance = true,
             minValue = MinFaster, maxValue = MaxFaster, stepSize = 1)]
@@ -75,6 +78,7 @@ namespace Homestead.Autopause
                 case AutopauseKind.MoneyShort: return MoneyShort;
                 case AutopauseKind.Retired: return Retired;
                 case AutopauseKind.TrialPassed: return TrialPassed;
+                case AutopauseKind.CourseDone: return CourseDone;
                 default: return true;
             }
         }
@@ -92,6 +96,7 @@ namespace Homestead.Autopause
                 case AutopauseKind.MoneyShort: MoneyShort = on; break;
                 case AutopauseKind.Retired: Retired = on; break;
                 case AutopauseKind.TrialPassed: TrialPassed = on; break;
+                case AutopauseKind.CourseDone: CourseDone = on; break;
             }
         }
     }

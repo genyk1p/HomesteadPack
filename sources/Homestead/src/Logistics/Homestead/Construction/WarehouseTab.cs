@@ -94,6 +94,8 @@ namespace Homestead.Construction
             /// («Залить», and why not), whether it is of water (the button of the other stuff).</summary>
             public string Berm, PourRefusal;
             public bool BermPour, BermWater;
+            /// <summary>The concrete of a landing pad may be topped up off the tanks (<see cref="PourRefusal"/> — why not now).</summary>
+            public bool PadPour;
         }
 
         /// <summary>8.5: a building of the node that needs a berm and has no work for it.</summary>
@@ -345,7 +347,7 @@ namespace Homestead.Construction
             _placeHere = _planHere && BasePlan.Slabs(body, biome);
             // on Kerbin's surface the construction department puts modules up (ФН42): its window, in the Space Center only
             _buildHere = !Colonies.Places.IsHomeSurfaceDepot(body, biome) || HomeSites.SitesWindow.Here;
-            _sendHere = Parcels.Destinations(body, biome).Count > 0;
+            _sendHere = Parcels.Destinations(body, biome).Count > 0 || Roads.RoadParcels.Destinations(body, biome).Count > 0;
             int onWay = Parcels.Of(body, biome).Count;
             _parcelsLine = onWay > 0 ? Localizer.Format("#LOC_Homestead_Store_Parcels", onWay) : null;
         }
@@ -365,7 +367,7 @@ namespace Homestead.Construction
             var reg = Routes.Fleets.Registry;
             double stream = reg != null && reg.TryGetDepot(body, biome, out var depot) ? BasePlan.StreamTPerDay(depot, out _) : 0;
             // Н2: what the slabs of the queue have booked of the stream while they gather (not free, but coming)
-            double gathering = ConstructionScenario.JobsOf(body, biome).Where(j => j.IsSlab).Sum(j => j.Flow) * BasePlan.StepT;
+            double gathering = ConstructionScenario.JobsOf(body, biome).Where(j => j.IsSlab || j.IsPadPour).Sum(j => j.Flow) * BasePlan.StepT;
             _concreteLine = Localizer.Format("#LOC_Homestead_Slab_Have", Colonies.Units.Tonnes(Math.Round(tanks * 10) * 100),
                 Colonies.Units.Tonnes(Math.Round(stream * 1000)));
             if (gathering > 0)
@@ -472,6 +474,11 @@ namespace Homestead.Construction
                     row.BermPour = !j.BermIn;
                     if (row.BermPour && !(BasePlan.TanksT(body, biome, Jobs.BermResource(j)) > 0))
                         row.PourRefusal = Localizer.Format("#LOC_Homestead_Berm_TanksEmpty", Localizer.Format(row.BermWater ? "#LOC_Homestead_Berm_OfWater" : "#LOC_Homestead_Berm_OfDirt"));
+                }
+                if (j.IsPadPour && !j.ConcreteIn)
+                {
+                    row.PadPour = true;
+                    if (!(BasePlan.TanksT(body, biome) > 0)) row.PourRefusal = Localizer.Format("#LOC_Homestead_Pad_TanksEmpty");
                 }
                 _jobs.Add(row);
             }
@@ -678,6 +685,7 @@ namespace Homestead.Construction
                         ? Localizer.Format(job.ForJob > 0 && ConstructionScenario.Job(job.ForJob) != null ? "#LOC_Homestead_Slab_CancelTextFor" : "#LOC_Homestead_Slab_CancelText",
                             row.Title, job.Node, ConstructionScenario.Job(job.ForJob)?.Titles ?? "")
                         : job.IsBerm ? Localizer.Format("#LOC_Homestead_Berm_CancelText", job.Title, job.Node)
+                        : job.IsPadWork ? Localizer.Format("#LOC_Homestead_Pad_CancelText", job.Node)
                         : job.IsCarry ? Localizer.Format("#LOC_Homestead_Carry_CancelText", job.Vessel, job.Node, row.Done)
                         : job.IsCrane ? Localizer.Format("#LOC_Homestead_Crane_CancelText", row.Title, job.Node, row.Done)
                         : job.IsYard ? Yard.YardOrders.CancelText(job)
@@ -685,6 +693,7 @@ namespace Homestead.Construction
                         : job.IsService ? Jobs.ServiceCancelText(job)
                         : job.IsField ? Localizer.Format("#LOC_Homestead_Field_CancelText", row.Title, job.Node)
                         : job.IsLine ? Localizer.Format(job.IsLineDown ? "#LOC_Homestead_Line_DownCancelText" : "#LOC_Homestead_Line_CancelText", row.Title, job.Node)
+                        : job.IsRoad ? Roads.RoadBuilds.CancelText(job)
                         : job.IsStrip ? Localizer.Format("#LOC_Homestead_Half_CancelText", job.Title, job.Node, row.Done)
                         : Localizer.Format(job.IsPack ? "#LOC_Homestead_Job_CancelTextPack" : row.Held ? "#LOC_Homestead_Job_CancelTextHeld" : "#LOC_Homestead_Job_CancelText",
                             row.Title, job.Node, row.Done),

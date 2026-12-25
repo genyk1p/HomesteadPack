@@ -229,11 +229,12 @@ namespace Homestead
                 HomeBody = OriginBody, HomeBiome = OriginBiome, AwayBody = DestinationBody, AwayBiome = DestinationBiome,
                 Class = Sample.Class,
                 ContainersKg = ((CargoRoutePayload)payload).Payload,
-                StartUT = Sample.StartUT, ArriveUT = Sample.ArriveUT, EndUT = now,
+                StartUT = Sample.StartUT, ArriveUT = Sample.ArriveUT, EndUT = now, ScoredUT = now,
                 FlightDays = days, CycleDays = days,
                 Takeoffs = Sample.Takeoffs, FeesUntracked = Sample.FeesUntracked,
                 Disposable = true, Trip = trip,
             };
+            ship.DepartUT[0] = Sample.DepartUT[0];   // the cargo's way (ГМ2); the rocket's own cycle stays from the connection (СЕР15)
             foreach (var cm in vessel.FindPartModulesImplementing<Homestead_CargoModule>())
                 if (cm != null && cm.VerifyRoute(RouteId))
                     ship.Containers.Add(new FleetContainer { Part = cm.part?.partInfo?.name ?? "?", Kg = cm.EffectivePayload });

@@ -25,6 +25,8 @@ namespace Homestead.Finance.Core
         public readonly double[] Sums = new double[3];
         /// <summary>WOLF lines taken now, funds per month (ФН19, ФН20 «занято»; Ф-10).</summary>
         public double WolfRate;
+        /// <summary>What Kerbin's signed contracts pay now, funds per month (ЗК3, ЗК5); 0 — none, or they are switched off.</summary>
+        public double ContractRate;
         /// <summary>Reputation inflow of the finished months, oldest first (ФН20).</summary>
         public IList<double> RepInflow = new List<double>();
         /// <summary>Launch fees paid by the last paydays, oldest first (ФН67 average).</summary>
@@ -42,8 +44,9 @@ namespace Homestead.Finance.Core
     /// </summary>
     public sealed class Overview
     {
-        public double Income, Upkeep, Wages, Evumin, FeeAvg, OtherAvg, Sums, WolfLines;
-        /// <summary>Income minus everything per month: step 2 (upkeep, wages, Aevumin, the averages of launch fees and of
+        /// <summary><see cref="Income"/> is the reputation's; <see cref="Contracts"/> — what Kerbin's contracts pay (ЗК3).</summary>
+        public double Income, Upkeep, Wages, Evumin, FeeAvg, OtherAvg, Sums, WolfLines, Contracts;
+        /// <summary>Income and contracts minus everything per month: step 2 (upkeep, wages, Aevumin, the averages of launch fees and of
         /// bonuses over the last FeeAvgMonths paydays), the department sums and the WOLF lines. Below zero the account shrinks.</summary>
         public double Balance;
         /// <summary>The account now.</summary>
@@ -65,6 +68,8 @@ namespace Homestead.Finance.Core
         /// <summary>ФН20: WOLF lines allowed per month now, taken now, allowed with all department sums at zero and the
         /// severance that would cost. No averages here: the payout of ФН20 is income − upkeep − wages with Aevumin − sums at this moment.</summary>
         public double Allowed, Taken, AllowedAtZeroSums, SeveranceAtZeroSums;
+        /// <summary>ЗК5: how much of <see cref="Allowed"/> is there only by the contracts (allowed with them minus allowed without).</summary>
+        public double AllowedByContracts;
         /// <summary>ФН19: the WOLF debt shrinks when the sum of the departments is below this (negative: never).</summary>
         public double DebtShrinksBelowSums;
 
@@ -78,18 +83,20 @@ namespace Homestead.Finance.Core
                 Evumin = Math.Max(0, i.Evumin),
                 Sums = i.Sums.Sum(),
                 WolfLines = Math.Max(0, i.WolfRate),
+                Contracts = Math.Max(0, i.ContractRate),
                 Funds = i.Funds,
                 Debt = Payday.Debt(i.Funds, i.WolfDebt),
             };
             o.Room = o.Funds + o.Debt;
             o.FeeAvg = LastAverage(m, i.FeesPaid);
             o.OtherAvg = LastAverage(m, i.OtherPaid);
-            o.Balance = o.Income - o.Upkeep - o.Wages - o.Evumin - o.FeeAvg - o.OtherAvg - o.Sums - o.WolfLines;
+            o.Balance = o.Income - o.Upkeep - o.Wages - o.Evumin - o.FeeAvg - o.OtherAvg - o.Sums - o.WolfLines + o.Contracts;
             o.MonthsLeft = MonthsLeftAt(m, o.Room, o.Balance, i.Reputation, i.NextPaydayNumber);
 
             Launches(m, i, out double next, out double need);
-            o.Rockets = RocketLine.Compute(m, o.Income, o.Upkeep, o.Wages + o.Evumin, o.FeeAvg, o.Sums, i.Funds, next, need,
-                                           i.Launches.Count > 0);
+            // ЗК3: the contracts pay the colonies' lines first, only the rest is money of the month
+            o.Rockets = RocketLine.Compute(m, o.Income + Math.Max(0, o.Contracts - o.WolfLines), o.Upkeep, o.Wages + o.Evumin, o.FeeAvg, o.Sums, i.Funds,
+                                           next, need, i.Launches.Count > 0);
 
             o.RepInflowMonths = i.RepInflow.Count;
             o.RepInflowSum = i.RepInflow.Sum();
@@ -98,12 +105,13 @@ namespace Homestead.Finance.Core
             o.Equilibrium = Obligations.EquilibriumRep(m, o.RepInflowAvg);
 
             double upkeepAndWages = o.Upkeep + o.Wages + o.Evumin;   // РД20: the threshold takes the wages with Aevumin
-            o.Allowed = Obligations.Allowed(m, i.Reputation, o.RepInflowAvg, upkeepAndWages, o.Sums);
-            o.AllowedAtZeroSums = Obligations.Allowed(m, i.Reputation, o.RepInflowAvg, upkeepAndWages, o.Sums, o.Sums);
+            o.Allowed = Obligations.Allowed(m, i.Reputation, o.RepInflowAvg, upkeepAndWages, o.Sums, contracts: o.Contracts);
+            o.AllowedByContracts = o.Allowed - Obligations.Allowed(m, i.Reputation, o.RepInflowAvg, upkeepAndWages, o.Sums);
+            o.AllowedAtZeroSums = Obligations.Allowed(m, i.Reputation, o.RepInflowAvg, upkeepAndWages, o.Sums, o.Sums, o.Contracts);
             o.SeveranceAtZeroSums = DeptMath.Severance(m, o.Sums, 0);
             o.Taken = o.WolfLines;
             o.DebtShrinksBelowSums = Obligations.DebtShrinksBelowSums(o.Income, upkeepAndWages + o.FeeAvg + o.OtherAvg,
-                                                                      o.WolfLines);
+                                                                      o.WolfLines - o.Contracts);
             return o;
         }
 

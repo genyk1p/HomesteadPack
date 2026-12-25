@@ -12,7 +12,7 @@ namespace Homestead.Trials.Core
         public string Kind;
         public string Name;
         /// <summary>The game's resource this process counts instead of the group's (Trials.cfg «kind:name@Resource», ИС-К13: the
-        /// KSPIE alternatives of ГИДРАЗИН and САБАТЬЕ make Hydrazine and Methane gas, the same kg of M_min); null — the
+        /// KSPIE alternative of САБАТЬЕ makes Methane gas, the same kg of M_min); null — the
         /// group's <see cref="TrialGroup.Resources"/>.</summary>
         public string Resource;
 
@@ -113,8 +113,9 @@ namespace Homestead.Trials.Core
         // window shows less, the trial itself is the same.
         /// <summary>The sample part (its cfg name): what the model tests the group with.</summary>
         public string Part;
-        /// <summary>Where its process works at all: any (anywhere but Kerbin's surface and air, ПИ6), atmosphere (an atmosphere
-        /// of any body but Kerbin), airless (the surface of a body without one, not Kerbin).</summary>
+        /// <summary>Where its process works at all: any (anywhere but Kerbin's surface and air, ПИ6), atmosphere (the air
+        /// of any body but Kerbin or its surface, not its orbit), airless (the surface of a body without one, not Kerbin), orbit (an orbit over any
+        /// body with air, Kerbin's too).</summary>
         public string Place;
         /// <summary>Kg of inputs for the whole trial (M_min) by the game's process; 0 — it takes them from its surroundings; NaN —
         /// not known (the model has only its node recipe there), not shown.</summary>

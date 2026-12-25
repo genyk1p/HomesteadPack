@@ -15,7 +15,8 @@ namespace Homestead.Ships.Core
         /// <summary>The game's number of the copy: persistentId of a part, of an item's snapshot (0 — none). The same number
         /// in both ships is the same copy (РЕД3 п. 1).</summary>
         public uint Id;
-        /// <summary>The copy's type: the part's name and its size (TweakScale); another size is another type (РЕД3).</summary>
+        /// <summary>The copy's type (<see cref="CopyType"/>): the part's name, its size (TweakScale) and a battery's cells; another size
+        /// or other cells are another type (РЕД3, БТ-К1).</summary>
         public string Type = "";
         /// <summary>An item in a container (any depth); else a part of the ship.</summary>
         public bool Item;

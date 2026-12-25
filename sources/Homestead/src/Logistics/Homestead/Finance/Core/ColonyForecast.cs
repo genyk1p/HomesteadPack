@@ -13,6 +13,8 @@ namespace Homestead.Finance.Core
         public double[] Sums = new double[3], Floors = new double[3];
         /// <summary>The colonies' lines, funds a month.</summary>
         public double Lines;
+        /// <summary>What Kerbin's contracts pay, funds a month (ЗК3).</summary>
+        public double Contracts;
         /// <summary>The number of the next payday (Payday.NumberAt: the grace of the start, ДН14); 0 — after the grace.</summary>
         public int NextPaydayNumber;
     }
@@ -30,11 +32,11 @@ namespace Homestead.Finance.Core
         /// <summary>Reputation points a month that keep the income at the month's costs, as the model counts them: R = (costs + sums +
         /// lines − base) ÷ income per point is the reputation after a payday's decay, inflow = R × d ÷ (1 − d). In the game the points
         /// of the month come before the payday (<see cref="MinusMonth"/>), so it is 2 % more than strictly needed. The base after the
-        /// grace. 0 — the base alone pays; +infinity — even the stock maximum of reputation would not.</summary>
-        public static double NeedInflow(FinanceModel m, double costs, double sums, double lines)
+        /// grace. <paramref name="contracts"/> — what Kerbin's contracts pay, taken off the costs. 0 — the base alone pays; +infinity — even the stock maximum of reputation would not.</summary>
+        public static double NeedInflow(FinanceModel m, double costs, double sums, double lines, double contracts = 0)
         {
             if (!(m.RepIncomePerPoint > 0)) return double.PositiveInfinity;
-            double rep = (Math.Max(0, costs) + Math.Max(0, sums) + Math.Max(0, lines) - m.BaseIncome) / m.RepIncomePerPoint;
+            double rep = (Math.Max(0, costs) + Math.Max(0, sums) + Math.Max(0, lines) - Math.Max(0, contracts) - m.BaseIncome) / m.RepIncomePerPoint;
             if (rep <= 0) return 0;
             if (rep > m.RepMax) return double.PositiveInfinity;
             return m.RepDecay < 1 ? rep * m.RepDecay / (1 - m.RepDecay) : double.PositiveInfinity;
@@ -54,7 +56,7 @@ namespace Homestead.Finance.Core
                 var r = Payday.Run(m, new PaydayInput
                 {
                     Funds = funds, WolfDebt = debt, Reputation = Math.Min(m.RepMax, rep + Math.Max(0, inflow)),
-                    Upkeep = i.Costs, Sums = sums, Floors = i.Floors, WolfLines = i.Lines,
+                    Upkeep = i.Costs, Sums = sums, Floors = i.Floors, WolfLines = i.Lines, Contracts = i.Contracts,
                 }, first + k - 1);
                 if (r.FundsAfter < 0) return k;
                 funds = r.FundsAfter;

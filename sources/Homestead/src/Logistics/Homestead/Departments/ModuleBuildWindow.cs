@@ -605,6 +605,10 @@ namespace Homestead.Departments
                     if (plan.Reserve != null && slowest != null && !double.IsInfinity(longest))
                         lines.Add(L("AskTerm", Jobs.Days(longest), YardOrders.ResTitle(slowest)));
                 }
+                // ЗК22: what this module would bring by Kerbin's contracts, on top of what is mined already
+                var contract = ContractLines(plan.Pair, b0, bi0);
+                if (contract.Count > 0) lines.Add("");
+                lines.AddRange(contract);
                 lines.Add("");
                 if (plan.Refusal == null)
                 {
@@ -614,9 +618,10 @@ namespace Homestead.Departments
                 else
                     lines.Add(plan.Refusal);
                 string text = string.Join("\n", lines.ToArray());
+                string more = plan.Pair?.Info != null && b != null && Training.AcademyRules.IsPart(plan.Pair.Info) ? plan.Pair.Info.description : null;   // ТУ20: the advice before the purchase
                 if (plan.Refusal != null)
                 {
-                    Ask(L("AskTitle"), text, null, null);
+                    Ask(L("AskTitle"), text, null, null, more);
                     return;
                 }
                 Ask(L("AskTitle"), text, L("AskGo"), () =>
@@ -625,7 +630,7 @@ namespace Homestead.Departments
                     Say(refused ?? L("Placed", job.Build.Name, node0, Money(job.Build.Paid)));
                     signature = null;
                     Refresh();
-                });
+                }, more);
             }
             catch (Exception e)
             {
@@ -633,6 +638,13 @@ namespace Homestead.Departments
                 Say(Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain"));
             }
         }
+
+        /// <summary>What the module would bring by Kerbin's contracts at this base (its output there); empty — no good of theirs, or it does not work there.</summary>
+        static List<string> ContractLines(ModuleBuilds.Pair pair, string body, string biome) => Exports.ExportFacts.PlanLines(() =>
+        {
+            var module = pair == null ? null : JoiningModule.VariantsOf(pair.Info.partPrefab).ElementAtOrDefault(pair.Index);
+            return module == null ? null : Homestead_ConverterModule.RecipeOnBody(module, body, out _, out _, false, biome, Routes.Fleets.Registry)?.OutputIngredients;
+        });
 
         /// <summary>The account after the price and the next payday's forecast (as the VAB's question, ShipDoors.Confirm).</summary>
         internal static List<string> PaydayLines(double price)
@@ -655,11 +667,13 @@ namespace Homestead.Departments
 
         // ------------------------------------------------------------------ the question
 
-        /// <summary>A question with <paramref name="yes"/> doing <paramref name="act"/>; null <paramref name="yes"/> — «Закрыть» only.</summary>
-        void Ask(string title, string text, string yes, Action act)
+        /// <summary>A question with <paramref name="yes"/> doing <paramref name="act"/>; null <paramref name="yes"/> — «Закрыть» only. <paramref name="more"/> — the academy's
+        /// «Когда ставить и кто учит»: a button that opens that text over the question.</summary>
+        void Ask(string title, string text, string yes, Action act, string more = null)
         {
             CloseDialog();
             var options = new List<DialogGUIBase>();
+            if (more != null) options.Add(new DialogGUIButton(Localizer.Format("#LOC_Homestead_Course_When"), () => Advice(more), false));
             if (yes != null)
                 options.Add(new DialogGUIButton(yes, () =>
                 {
@@ -679,11 +693,24 @@ namespace Homestead.Departments
                 new MultiOptionDialog("HomesteadModuleBuildAsk", text, title, HighLogic.UISkin, 480, options.ToArray()), false, HighLogic.UISkin);
         }
 
+        /// <summary>The academy's advice over the question; the question stays under it.</summary>
+        void Advice(string text)
+        {
+            advice?.Dismiss();
+            advice = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new MultiOptionDialog("HomesteadAcademyAdvice", UI.Core.TextLayout.Indented(text), Localizer.Format("#LOC_Homestead_Academy_Part_Title"), HighLogic.UISkin, 560,
+                    new DialogGUIButton(L("Close"), () => advice = null)), false, HighLogic.UISkin);
+        }
+
+        PopupDialog advice;
+
         void CloseDialog()
         {
             try
             {
                 dialog?.Dismiss();
+                advice?.Dismiss();
+                advice = null;
             }
             catch (Exception e)
             {

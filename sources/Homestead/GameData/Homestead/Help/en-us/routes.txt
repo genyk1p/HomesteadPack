@@ -1,0 +1,32 @@
+# Cargo routes
+Fly it once yourself. Then the ship carries cargo without you.
+
+![[route]]
+
+## What you need
+- Two bases. One of them can be a depot at the space center.
+- A ship with the part «Transport Computer» and route cargo containers. The more containers, the more cargo.
+- Fuel for the way there and back. You can also refuel at the second base.
+
+## The sample flight
+- Stand at the first depot and press «Connect to origin depot».
+- Fly to the second and press «Connect to destination depot».
+- Come back to the first and press «Score the round trip».
+Almost the whole ship must come back. On the way you may not dock or take parts from other ships.
+
+## After the flight
+- The ship joins the route and leaves the map. You can take it back.
+- Window «Colonies», tab «Routes», button «Open routes». Set the intensity: 100 % means the ship flies without a rest.
+- The button «Manage Transfers» chooses what to carry and how much.
+- The first cargo does not come at once, but after the time of the flight.
+
+## What it costs
+The bases give the ship fuel and spare parts, just as much as it used on your flight. So fly with care: a good flight saves forever. If the flight begins on Kerbin, each launch costs money.
+
+## More
+- To a low orbit of Kerbin you can also use a rocket that flies once. Such a trip goes only there.
+- Big modules and things from the warehouse go as a parcel: tab «Warehouse», button «Send».
+
+## How to refuel your own ship
+Put the part «Fuel Port» on the ship. At a base press «Refuel». The port pours little by little: as much a day as the base has to spare. Do not leave the base before the end. The port does not work on Kerbin.
+If a station needs fuel all the time, use a hopper.

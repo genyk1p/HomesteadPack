@@ -5,7 +5,7 @@
     <LangVersion>8.0</LangVersion>
     <AssemblyName>BatteryAging</AssemblyName>
     <RootNamespace>BatteryAging</RootNamespace>
-    <Version>0.1.4</Version>
+    <Version>0.2.0</Version>
     <Product>Battery Aging</Product>
     <Description>Batteries lose capacity with cycles, depth of discharge and age, by chemistry of their era.</Description>
     <Copyright>Copyright (c) 2026 Geny, MIT</Copyright>

@@ -5,7 +5,7 @@ using System.Globalization;
 namespace Homestead.Routes.Core
 {
     /// <summary>
-    /// The clock of the fleets' virtual launch fees (В1: an integral of the intensity over time; ТЗ этап 4, порция 4-3): the
+    /// The clock of the fleets' money — virtual launch fees and maintenance on Kerbin (В1: an integral of the intensity over time; ТЗ этап 4, порция 4-3): the
     /// moment up to which they are booked. Between two bookings the fleets' numbers stand (every change of a fleet books first),
     /// so what is owed is <see cref="FleetMath.FeesBetween"/> from the clock to now. Pure: compiled into Homestead.Tests too.
     /// </summary>
@@ -16,10 +16,10 @@ namespace Homestead.Routes.Core
 
         public bool Started => !double.IsNaN(UT);
 
-        /// <summary>What the fleets owe from the clock to <paramref name="upTo"/> at <paramref name="daySeconds"/> a day; 0 when
+        /// <summary>What the fleets owe — <paramref name="perDay"/> of each, all their money by default — from the clock to <paramref name="upTo"/>, a day <paramref name="daySeconds"/>; 0 when
         /// not started, when <paramref name="upTo"/> is before the clock or not a finite number. Nothing changes.</summary>
-        public double Owed(IEnumerable<RouteFleet> fleets, double upTo, double daySeconds) =>
-            !Started || !IsTime(upTo) || upTo <= UT ? 0 : FleetMath.FeesBetween(fleets, UT, upTo, daySeconds);
+        public double Owed(IEnumerable<RouteFleet> fleets, double upTo, double daySeconds, Func<RouteFleet, double> perDay = null) =>
+            !Started || !IsTime(upTo) || upTo <= UT ? 0 : FleetMath.FeesBetween(fleets, UT, upTo, daySeconds, perDay);
 
         /// <summary>The clock moves to <paramref name="upTo"/> (after what is owed is charged, or to start it); a time that is not a
         /// finite number or is before the clock leaves it where it is.</summary>

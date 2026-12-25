@@ -236,20 +236,24 @@ namespace Homestead.ColonyUI
             tabs.Add(new DepotsTab(this, true));
             tabs.Add(new RoutesTab(this));
             if (scene == GameScenes.EDITOR) tabs.Add(new PlannerTab(this));
-            if (scene == GameScenes.SPACECENTER) tabs.Add(new TrainingTab());   // kerbal training (roadmap item 18)
+            if (scene != GameScenes.EDITOR) tabs.Add(new TrainingTab());   // kerbal training (roadmap item 18): the space center's in its scene, the bases' (todo/training-tz.md) in all three
             if (scene == GameScenes.FLIGHT) tabs.Add(new SitesTab());   // flat sites for a new base (roadmap item 3)
             // the veins of a body's biomes by the SCANsat scan (todo/homestead-scan-deposits.md); the setting «Разведка жил»
             if ((scene == GameScenes.FLIGHT || scene == GameScenes.TRACKSTATION) && Bases.BasesOptions.ProspectingOn) tabs.Add(new ProspectTab());
+            // the roads between the bases of a body (todo/roads-tz.md, ДО-6); the setting «Дороги» is looked at by the tab itself
+            if (scene == GameScenes.FLIGHT || scene == GameScenes.TRACKSTATION) tabs.Add(new RoadsTab());
             // a real ship joins a node by a day's measurement (todo/accept-tz.md, Д8); the setting «Приёмка кораблей»
             if (scene == GameScenes.FLIGHT && Bases.BasesOptions.AcceptanceOn) tabs.Add(new Acceptance.AcceptanceTab());
             // SCANsat's survey milestones: a career with SCANsat, outside the editor (the milestones' scenario is a career one)
             if (scene != GameScenes.EDITOR && MilestonesTab.Wanted) tabs.Add(new MilestonesTab());
+            // the milestones of the relay networks (todo/comm-milestones-tz.md); their switch is looked at by the tab itself
+            if (scene != GameScenes.EDITOR && CommTab.Wanted) tabs.Add(new CommTab());
             if (scene != GameScenes.EDITOR) tabs.Add(new PassengersTab());   // the passengers of the nodes (Б20)
             if (scene != GameScenes.EDITOR) tabs.Add(new StoreTab(this));   // the warehouses of the nodes (stage 7)
             if (scene != GameScenes.EDITOR) tabs.Add(new YardTab());
             foreach (var t in tabs)
             {
-                window.AddTab(t.Name);
+                window.AddTab(t.Name, t.Id);
                 t.Window = window;
                 t.Build(window.Body);
                 // the tab's refresh failed: an Ember line over what it shows (it is not up to date)
@@ -269,6 +273,12 @@ namespace Homestead.ColonyUI
 
         /// <summary>A tab's pick changed what it lists: refresh at once, not at the next half second.</summary>
         internal void RefreshNow() => Refresh(true);
+
+        /// <summary>The same for a tab that does not know its window.</summary>
+        internal static void Poke()
+        {
+            if (instance != null && instance.window != null && instance.window.Visible) instance.Refresh(true);
+        }
 
         void Refresh(bool fit)
         {
@@ -316,7 +326,7 @@ namespace Homestead.ColonyUI
         // ------------------------------------------------------------------ MCP
 
         /// <summary>Test (MCP): open the window on a tab (its Id: «depots», «veins», «routes», «planner», «training», «sites»,
-        /// «prospect», «accept», «milestones», «passengers», «store», «yard»;
+        /// «prospect», «roads», «accept», «milestones», «comm», «passengers», «store», «yard»;
         /// «» — the last one) and say what it shows.</summary>
         public static string McpShow(string tab) => Show(string.IsNullOrEmpty(tab) ? null : tab) ?? McpState();
 

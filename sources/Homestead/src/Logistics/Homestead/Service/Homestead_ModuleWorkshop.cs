@@ -184,13 +184,19 @@ namespace Homestead.Service
                 return;
             }
             spentEC += ec;
+            used.Clear();
             foreach (var kv in perT)
             {
                 Tanks.Consume(vessel, kv.Key, kv.Value * t, who);
+                used.Add(new KeyValuePair<string, double>(kv.Key, kv.Value * t));
                 spent[kv.Key] = (spent.TryGetValue(kv.Key, out double s) ? s : 0) + kv.Value * t;
             }
             done += t;
+            Routes.Samples.Maintenance(vessel, used, false);
         }
+
+        /// <summary>The materials of the last step.</summary>
+        readonly List<KeyValuePair<string, double>> used = new List<KeyValuePair<string, double>>();
 
         /// <summary>Why it stands; null — it works. The power and the materials are told by the step itself.</summary>
         string Waits()
@@ -232,6 +238,7 @@ namespace Homestead.Service
         {
             int taken = FlightRepair.Kits.Take(FlightRepair.Kits.Inventories(null, vessel), kits);
             if (taken < kits) Debug.LogError($"[Homestead] service: the workshop of {vessel.vesselName}: {taken} of {kits} kits taken — its nodes are renewed anyway");
+            Routes.Samples.Maintenance(vessel, new KeyValuePair<string, double>[0], true);   // a sample looks at the wear before it is gone
             var failures = new List<string>();
             int renewed = NodeReset.Do(vessel, nodes.ToList(), Planetarium.GetUniversalTime(), failures, out int gone);
             Debug.Log($"[Homestead] service: the workshop of {vessel.vesselName} has done: {renewed} nodes as new, {workT:0.####} t, kits {taken}, {spentEC / 3600:0.###} kW·h; " +

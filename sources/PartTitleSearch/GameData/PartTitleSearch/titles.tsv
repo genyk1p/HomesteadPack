@@ -141,6 +141,7 @@ HeatShield2	Heat Shield (2.5m)	Тепловой щит (2,5 м)
 HeatShield3	Heat Shield (3.75m)	Тепловой щит (3,75 м)
 HighGainAntenna	Communotron HG-55	Коммунотрон HG-55
 HighGainAntenna5.v2	HG-5 High Gain Antenna	Ретрантенна HG-5
+Homestead.Academy	Academy	Академия
 Homestead.AgricultureModule375	Agriculture Module	Сельскохозяйственный модуль
 Homestead.BrigadeModule	Construction Crew Module	Модуль стройбригады
 Homestead.Cargo.Kontainer.1000	Cargo Kontainer (10m)	Грузовой контейнер маршрута (10 м)
@@ -166,8 +167,10 @@ Homestead.Distributor	Cable Distributor	Кабельный раздатчик
 Homestead.DroneBrigadeModule	Robotic Construction Module	Роботизированный строительный модуль
 Homestead.ExtractorModule375	Extractor Module	Модуль-экстрактор
 Homestead.FabricatorModule375	Fabricator Module	Модуль-фабрикатор
+Homestead.FreightYard	Freight Yard	Грузовой двор
 Homestead.FuelHopper250	Fuel Hopper (2.5m)	Хоппер топлива (2,5 м)
 Homestead.FuelHopper375	Fuel Hopper (3.75m)	Хоппер топлива (3,75 м)
+Homestead.FuelPort	Fuel Port	Заправочный порт
 Homestead.Habitation375	Habitation Module	Жилой модуль
 Homestead.Harvester.125	MHU-100 Bulk Harvester	Промышленный бур MHU-100
 Homestead.Harvester.375	MHU-500 Bulk Harvester	Промышленный бур MHU-500
@@ -953,6 +956,8 @@ kspiSphericalTank88	Inline Spherical Fuel Tank X88	Встроенный сфер
 kspiStructuralDisk	Structural Disk	Строительный Диск
 kspiSurge	KSPI-E WarpJet "S.U.R.G.E."	Двигатель KSPI-E WarpJet «S.U.R.G.E.»
 kspiWarpCoreUnit2	Antimatter Catalyzed Fusion Reactor	Термоядерный реактор с антиматериальным катализом
+kspieBatteryDisc	Disc Battery, Choice of Cells	Цилиндрический аккумулятор с выбором начинки
+kspieBatteryRadial	Radial Battery, Choice of Cells	Накладной аккумулятор с выбором начинки
 kspieFairing	Graphene Fairing	Графеновый обтекатель
 kspieHeatshield	Heatshield Radiator	Радиатор теплового экрана
 kspieIXSAntimatterCollector	IXS Antimatter Collector	Сборщик антиматерии IXS

@@ -1,0 +1,26 @@
+# How a base grows
+The first modules join at once. Big ones are set up by a construction crew.
+
+## The camp
+Houses, life support, the workshop, solar stations, the small nuclear plant and drills join without a crew. But no more than {camp_t} tonnes for a base. This is enough to begin.
+
+## The construction crew
+A crew sets up all the rest. It is a ship with the part «Construction Crew Module» and its people.
+- You need seven kerbals without stars: two mechanics, two technicians, an engineer, a quartermaster and a pilot. With stars, five are enough.
+- Land the ship at the base and press «Connect the crew».
+- The crew needs power and a little MaterialKits.
+- Is the work done? The crew can fly to another base.
+- Where radiation is strong, take the «Robotic Construction Module». Drones build, and the crew sits behind a thick wall.
+
+## The warehouse
+Plants and other big modules travel packed in a cargo frame.
+- Stand at the base and open the window «Colonies», tab «Warehouse».
+- Press «Unload». The cargo goes to the warehouse, the ship stays yours. A crew or a crane takes off heavy cargo.
+- Press «Unpack», and the crew begins.
+- «Deploy» sets up a camp module at once, without a crew.
+
+## What else you will need
+- Concrete. Buildings away from Kerbin stand on slabs. A slab sets for {slab_days} days.
+- A [[pads|landing pad]], from a kit or of concrete. Without it the warehouse does not take big modules from orbit.
+- A crane. It lifts the modules a crew cannot lift.
+The button «Base plan» shows what stands where. You can choose the place of a building yourself.

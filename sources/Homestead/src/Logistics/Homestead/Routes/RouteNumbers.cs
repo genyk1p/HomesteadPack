@@ -103,7 +103,7 @@ namespace Homestead.Routes
                 }
                 var n = nodes[0];
                 var rules = new RouteRules();
-                if (!Number(n, "servicePerTonneDays", out rules.ServiceDaysPerTonne))
+                if (!Number(n, "servicePerTonneDays", out rules.ServiceDaysPerTonne) || !Number(n, "stayMaxDays", out rules.StayMaxDays))
                     return null;
                 foreach (var c in n.GetNodes("CLASS"))
                 {
@@ -113,9 +113,9 @@ namespace Homestead.Routes
                         Debug.LogError($"[Homestead] routes: {NodeName}: unknown CLASS «{name}»: no route cycle shown");
                         return null;
                     }
-                    if (!Number(c, "baseDays", out double days) || !Number(c, "spareShare", out double share))
+                    if (!Number(c, "baseDays", out double days))
                         return null;
-                    rules.Service[sc] = new ClassService { BaseDays = days, SpareShare = share };
+                    rules.Service[sc] = new ClassService { BaseDays = days };
                 }
                 if (!rules.Complete)
                 {

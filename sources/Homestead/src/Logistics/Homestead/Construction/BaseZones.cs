@@ -86,6 +86,30 @@ namespace Homestead.Construction
             return map;
         }
 
+        /// <summary>
+        /// The middles of the base's buildings with people and of its reactors, on its plan, m — the modules that stand and those of the queues; whether
+        /// the zones are in force or not (the landing places keep off the people always: todo/pad-tz.md, ПЛ14). The terminal is not among the
+        /// people: it lodges nobody and stands by the pad (П10).
+        /// </summary>
+        internal static void Places(BaseSite site, out List<(double E, double N)> people, out List<(double E, double N)> reactors)
+        {
+            people = new List<(double, double)>();
+            reactors = new List<(double, double)>();
+            var records = SiteBuildings.RecordsOf(site.Body, site.Name);
+            foreach (var c in ConstructionScenario.CellsOf(site.Body, site.Name).Where(c => c.HasCell && c.HasModule))
+                Add(c.Cell, records.TryGetValue(c.Id, out var r) ? KindOf(r.Key, r.In, r.Out) : KindOf(c.Module), records.TryGetValue(c.Id, out r) ? r.Key : null, people, reactors);
+            foreach (var q in ConstructionScenario.JobsOf(site.Body, site.Name).SelectMany(j => j.Squares).Where(q => q.HasCell)) Add(q.Cell, KindOf(q), q.Key, people, reactors);
+        }
+
+        static void Add(GridCell c, ZoneKind kind, string key, List<(double, double)> people, List<(double, double)> reactors)
+        {
+            var (e, n) = PlanGrid.Middle(c);
+            if (kind.Zone != null) reactors.Add((e, n));
+            else if (kind.People && !IsTerminal(key)) people.Add((e, n));
+        }
+
+        internal static bool IsTerminal(string recipeKey) => recipeKey != null && recipeKey.StartsWith("TERMINAL_", StringComparison.Ordinal);
+
         /// <summary>The reactors of the node with no square on its plan — their zones are not known.</summary>
         public static int Unplaced(string body, string biome) =>
             Valve.DebtValve.DepotOf(body, biome)?.Modules.Count(m => m.CellId == 0 && Of(m.Key) != null) ?? 0;

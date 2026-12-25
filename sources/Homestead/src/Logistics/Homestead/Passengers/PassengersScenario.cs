@@ -32,7 +32,7 @@ namespace Homestead.Passengers
 
     /// <summary>
     /// Passenger terminals, landing pads, guests of the nodes, flights and breakdowns of passengers (Б15, Б13, Б12, Б11): SCENARIO
-    /// PassengersScenario { TERMINAL {…} PAD {…} GUEST {…} TRIP {…} BREAKDOWN {…} }. A guest's booking (bed and life support) is in the depot's streams, saved by the depot; the GUEST records say
+    /// PassengersScenario { TERMINAL {…} PAD {…} MARK {…} GUEST {…} TRIP {…} BREAKDOWN {…} }. A guest's booking (bed and life support) is in the depot's streams, saved by the depot; the GUEST records say
     /// whose it is, and the check at load (Guests.CheckAll, 2.9) drops a record that no longer holds together with its booking. A terminal is
     /// a WOLF module deployed into its node for good (Homestead_ConverterModule.ConnectToDepot registers it, <see cref="Terminals"/>);
     /// a pad is a kit deployed at a ground node (<see cref="Homestead_PadKitModule"/>). F and Q are the node's numbers; a flight
@@ -47,6 +47,8 @@ namespace Homestead.Passengers
 
         internal readonly List<NodeTerminal> TerminalList = new List<NodeTerminal>();
         internal readonly List<Pad> PadList = new List<Pad>();
+        /// <summary>The marks of landing places (todo/pad-tz.md, ПЛ1).</summary>
+        internal readonly List<PadMark> MarkList = new List<PadMark>();
         internal readonly List<Guest> GuestList = new List<Guest>();
         /// <summary>The breakdowns of passengers of samples on their way to B (порция 5-3, Б11; Breakdowns.Postfix).</summary>
         internal readonly BreakdownLog Breakdowns = new BreakdownLog();
@@ -61,7 +63,7 @@ namespace Homestead.Passengers
         /// then (Tickets.Tick, Tickets.CatchUp).</summary>
         internal bool Checked;
 
-        /// <summary>TERMINAL / PAD / GUEST / TRIP / TICKET / BREAKDOWN / STORM nodes of the save that did not read: kept as they are and written back, so a fix of the save
+        /// <summary>TERMINAL / PAD / MARK / GUEST / TRIP / TICKET / BREAKDOWN / STORM nodes of the save that did not read: kept as they are and written back, so a fix of the save
         /// (or of this code) finds them — a terminal is money the player paid.</summary>
         readonly List<ConfigNode> _unread = new List<ConfigNode>();
 
@@ -262,6 +264,7 @@ namespace Homestead.Passengers
             base.OnLoad(node);
             TerminalList.Clear();
             PadList.Clear();
+            MarkList.Clear();
             GuestList.Clear();
             Breakdowns.Entries.Clear();
             Storms.Clear();
@@ -323,6 +326,23 @@ namespace Homestead.Passengers
                     Longitude = P(n, "lon", errors),
                     DeployedUT = n.HasValue("deployedUT") ? P(n, "deployedUT", errors) : 0,
                 };
+                // the fields of 0.9.48: a pad of before it has none — a kit's, its ground not felt yet
+                if (n.HasValue("id") && (!int.TryParse(n.GetValue("id"), NumberStyles.Integer, CultureInfo.InvariantCulture, out p.Id) || p.Id <= 0)) errors.Add("id");
+                if (n.HasValue("kind") && (!Enum.TryParse(n.GetValue("kind"), out p.Kind) || !Enum.IsDefined(typeof(PadKind), p.Kind))) errors.Add("kind");
+                if (n.HasValue("top"))
+                {
+                    p.Top = P(n, "top", errors);
+                    p.Bottom = P(n, "bottom", errors);
+                    p.ReachM = P(n, "reach", errors);
+                    if (!int.TryParse(n.GetValue("pqsMin"), NumberStyles.Integer, CultureInfo.InvariantCulture, out p.PqsMin)) errors.Add("pqsMin");
+                    if (!int.TryParse(n.GetValue("pqsMax"), NumberStyles.Integer, CultureInfo.InvariantCulture, out p.PqsMax)) errors.Add("pqsMax");
+                    if (!p.HasTop || double.IsInfinity(p.Top) || double.IsInfinity(p.Bottom) || p.Bottom >= p.Top || !(p.ReachM >= 0)) errors.Add("top/bottom");
+                }
+                // concrete without its day would be ready before it has set
+                if (p.Kind == PadKind.Concrete || n.HasValue("curedUT")) p.CuredUT = P(n, "curedUT", errors);
+                if (n.HasValue("soft") && !bool.TryParse(n.GetValue("soft"), out p.Soft)) errors.Add("soft");
+                if (n.HasValue("checked") && !bool.TryParse(n.GetValue("checked"), out p.Checked)) errors.Add("checked");
+                if (!Homestead.Construction.Core.AreaRules.TryParse(n.GetValue("cells"), out p.Cells)) errors.Add("cells");
                 if (string.IsNullOrEmpty(p.Body) || string.IsNullOrEmpty(p.Biome) || errors.Count > 0)
                 {
                     Debug.LogError($"[Homestead] passengers: a PAD in the save is broken ({string.Join(", ", errors)}) — not counted, kept as it is:\n{n}");
@@ -331,6 +351,20 @@ namespace Homestead.Passengers
                 }
                 PadList.Add(p);
             }
+            foreach (var n in node.GetNodes("MARK"))
+            {
+                var errors = new List<string>();
+                var m = new PadMark { Body = n.GetValue("body"), Biome = n.GetValue("biome"), Latitude = P(n, "lat", errors), Longitude = P(n, "lon", errors) };
+                if (!int.TryParse(n.GetValue("id"), NumberStyles.Integer, CultureInfo.InvariantCulture, out m.Id) || m.Id <= 0) errors.Add("id");
+                if (string.IsNullOrEmpty(m.Body) || string.IsNullOrEmpty(m.Biome) || errors.Count > 0)
+                {
+                    Debug.LogError($"[Homestead] passengers: a MARK in the save is broken ({string.Join(", ", errors)}) — not counted, kept as it is:\n{n}");
+                    _unread.Add(n.CreateCopy());
+                    continue;
+                }
+                MarkList.Add(m);
+            }
+            NumberPlaces();
             foreach (var n in node.GetNodes("TRIP"))
             {
                 var errors = new List<string>();
@@ -462,6 +496,29 @@ namespace Homestead.Passengers
                 n.AddValue("lat", D(p.Latitude));
                 n.AddValue("lon", D(p.Longitude));
                 n.AddValue("deployedUT", D(p.DeployedUT));
+                n.AddValue("id", p.Id.ToString(CultureInfo.InvariantCulture));
+                n.AddValue("kind", p.Kind.ToString());
+                if (p.HasTop)
+                {
+                    n.AddValue("top", D(p.Top));
+                    n.AddValue("bottom", D(p.Bottom));
+                    n.AddValue("reach", D(p.ReachM));
+                    n.AddValue("pqsMin", p.PqsMin.ToString(CultureInfo.InvariantCulture));
+                    n.AddValue("pqsMax", p.PqsMax.ToString(CultureInfo.InvariantCulture));
+                }
+                if (p.Kind == PadKind.Concrete) n.AddValue("curedUT", D(p.CuredUT));
+                n.AddValue("checked", p.Checked);
+                if (p.Soft) n.AddValue("soft", true);
+                if (p.Cells.Count > 0) n.AddValue("cells", Homestead.Construction.Core.AreaRules.Text(p.Cells));
+            }
+            foreach (var m in MarkList)
+            {
+                var n = node.AddNode("MARK");
+                n.AddValue("id", m.Id.ToString(CultureInfo.InvariantCulture));
+                n.AddValue("body", m.Body);
+                n.AddValue("biome", m.Biome);
+                n.AddValue("lat", D(m.Latitude));
+                n.AddValue("lon", D(m.Longitude));
             }
             foreach (var g in GuestList)
             {
@@ -559,14 +616,49 @@ namespace Homestead.Passengers
 
         public static bool HasTerminal(string body, string biome) => TerminalRules.HasTerminal(AllTerminals, body, biome);
 
-        /// <summary>The pad of a ground node, or null.</summary>
-        public static Pad PadOf(string body, string biome) => AllPads.FirstOrDefault(p => p.Body == body && p.Biome == biome);
+        public static IReadOnlyList<PadMark> AllMarks => Instance?.MarkList ?? new List<PadMark>();
 
-        /// <summary>The pads of a body, nearest to the point first.</summary>
-        public static List<Pad> PadsOf(CelestialBody body, double lat, double lon) =>
-            AllPads.Where(p => p.Body == body.name)
-                .OrderBy(p => Bases.Core.BaseGeometry.SurfaceDistance(p.Latitude, p.Longitude, lat, lon, body.Radius))
-                .ToList();
+        /// <summary>The pads of a ground node in the order of their numbers; none — an empty list.</summary>
+        public static List<Pad> PadsOf(string body, string biome) => AllPads.Where(p => p.Body == body && p.Biome == biome).OrderBy(p => p.Id).ToList();
+
+        /// <summary>Those of them the lock of the advanced modules and a terminal take (ПЛ13).</summary>
+        public static List<Pad> ReadyPads(string body, string biome)
+        {
+            double now = Planetarium.GetUniversalTime();
+            return PadsOf(body, biome).Where(p => p.Ready(now)).ToList();
+        }
+
+        /// <summary>The marks of the places of a base (or of a place of view with no depot yet) in the order of their numbers.</summary>
+        public static List<PadMark> MarksOf(string body, string biome) => AllMarks.Where(m => m.Body == body && m.Biome == biome).OrderBy(m => m.Id).ToList();
+
+        /// <summary>«Площадка 2» — by its order among the pads of its base; «Метка 1» — among the marks.</summary>
+        public static string NameOf(Pad p) => Localizer.Format("#LOC_Homestead_Pad_Name", PadsOf(p.Body, p.Biome).IndexOf(p) + 1);
+        public static string NameOf(PadMark m) => Localizer.Format("#LOC_Homestead_Pad_Mark", MarksOf(m.Body, m.Biome).IndexOf(m) + 1);
+
+        /// <summary>ПЛ13: why the node has no pad for an advanced module or a terminal, for the player; null — it has one.</summary>
+        public static string NoPadReason(string body, string biome)
+        {
+            double now = Planetarium.GetUniversalTime();
+            switch (TerminalRules.WhyNoPad(PadsOf(body, biome), now, out var pad))
+            {
+                case NoReadyPad.None:
+                    return null;
+                case NoReadyPad.Setting:
+                    return Localizer.Format("#LOC_Homestead_Pad_WhySetting", NameOf(pad), Homestead.Construction.Jobs.Days(Math.Ceiling((pad.CuredUT - now) / KSPUtil.dateTimeFormatter.Day)));
+                case NoReadyPad.NotChecked:
+                    // a vessel is near and the surface still is not there: what is in the way
+                    switch (Homestead.Construction.SitePads.WhyNot(pad, out string who))
+                    {
+                        case Homestead.Construction.SitePads.NotHard.Occupied:
+                            return Localizer.Format("#LOC_Homestead_Pad_WhyOccupied", NameOf(pad), who);
+                        case Homestead.Construction.SitePads.NotHard.Failed:
+                            return Localizer.Format("#LOC_Homestead_Pad_WhyFailed", NameOf(pad));
+                    }
+                    return Localizer.Format("#LOC_Homestead_Pad_WhyNotChecked", NameOf(pad));
+                default:
+                    return Localizer.Format("#LOC_Homestead_Pad_WhyNone");
+            }
+        }
 
         // ------------------------------------------------------------ writing
 
@@ -592,26 +684,56 @@ namespace Homestead.Passengers
             return true;
         }
 
+        /// <summary>A new pad, its number given here.</summary>
         internal static bool AddPad(Pad p)
         {
             if (!Loaded($"pad of {p.Body}:{p.Biome} not recorded"))
                 return false;
+            p.Id = Instance.NextPlaceId();
             Instance.PadList.Add(p);
             return true;
+        }
+
+        /// <summary>A new mark, its number given here.</summary>
+        internal static bool AddMark(PadMark m)
+        {
+            if (!Loaded($"mark at {m.Body}:{m.Biome} not recorded"))
+                return false;
+            m.Id = Instance.NextPlaceId();
+            Instance.MarkList.Add(m);
+            return true;
+        }
+
+        internal static bool RemoveMark(PadMark m) => Instance != null && Instance.MarkList.Remove(m);
+
+        int NextPlaceId() => Math.Max(PadList.Select(p => p.Id).DefaultIfEmpty(0).Max(), MarkList.Select(m => m.Id).DefaultIfEmpty(0).Max()) + 1;
+
+        /// <summary>The pads of a save of before 0.9.48 have no numbers: given in their order; a number twice (a save changed by hand) — the later
+        /// one gets another.</summary>
+        void NumberPlaces()
+        {
+            var seen = new HashSet<int>();
+            foreach (var p in PadList)
+                if (p.Id > 0 && !seen.Add(p.Id)) p.Id = 0;
+            foreach (var m in MarkList)
+                if (!seen.Add(m.Id)) m.Id = 0;
+            foreach (var p in PadList.Where(p => p.Id == 0)) p.Id = NextPlaceId();
+            foreach (var m in MarkList.Where(m => m.Id == 0)) m.Id = NextPlaceId();
         }
 
         public static bool IsLoaded => Instance != null;
 
         // ------------------------------------------------------------ MCP (tests): what the node has
 
-        /// <summary>«F 4, Q 8, pad 12.3456, 45.678» — for the MCP bridge (reflect_call).</summary>
+        /// <summary>«F 4, Q 8, pads [#1 Kit …], [mark #2 …], ready yes» — for the MCP bridge (reflect_call).</summary>
         public static string McpNode(string body, string biome)
         {
             Totals(body, biome, out var f, out var q);
-            var pad = PadOf(body, biome);
             var keys = string.Join(",", AllTerminals.Where(t => t.Body == body && t.Biome == biome).Select(t => t.Key).ToArray());
-            return $"terminals [{keys}] F {f}, Q {q}, pad " +
-                   (pad == null ? "none" : $"{pad.Latitude.ToString("F6", CultureInfo.InvariantCulture)}, {pad.Longitude.ToString("F6", CultureInfo.InvariantCulture)}");
+            var pads = PadsOf(body, biome).Select(p => $"#{p.Id} {p.Kind} {p.Latitude.ToString("F6", CultureInfo.InvariantCulture)}, {p.Longitude.ToString("F6", CultureInfo.InvariantCulture)} top " +
+                                                        $"{p.Top:0.###} bottom {p.Bottom:0.###} reach {p.ReachM:0.#} cured {p.CuredUT:0} checked {p.Checked} cells {p.Cells.Count}");
+            var marks = MarksOf(body, biome).Select(m => $"mark #{m.Id} {m.Latitude.ToString("F6", CultureInfo.InvariantCulture)}, {m.Longitude.ToString("F6", CultureInfo.InvariantCulture)}");
+            return $"terminals [{keys}] F {f}, Q {q}, pads [{string.Join("; ", pads.ToArray())}], [{string.Join("; ", marks.ToArray())}], ready {NoPadReason(body, biome) ?? "yes"}";
         }
     }
 }

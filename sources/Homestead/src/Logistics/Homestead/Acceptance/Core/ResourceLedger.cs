@@ -93,9 +93,10 @@ namespace Homestead.Acceptance.Core
         /// <summary>
         /// A step: the tanks hold <paramref name="now"/>, of the change the crew made <paramref name="crew"/> (signed, as
         /// Kerbalism's brokers asked for it). <paramref name="pour"/> — the step is good: the station's inputs are poured in; else
-        /// they are the player's loss. Returns the amount the tanks must hold now.
+        /// they are the player's loss. <paramref name="fades"/> — what went out of the tanks by itself (an Interstellar battery's own discharge): not the
+        /// station's work, it does not live by it. Returns the amount the tanks must hold now.
         /// </summary>
-        public double Step(double now, double crew, bool pour)
+        public double Step(double now, double crew, bool pour, double fades = 0)
         {
             double change = now - Last;
             if (Energy)
@@ -103,7 +104,7 @@ namespace Homestead.Acceptance.Core
                 Last = now;
                 return now;
             }
-            double station = change - crew;
+            double station = change - crew + fades;
             // a broker says what was asked, not what went through a full or an empty tank (ПМ-Ф1): the part that did not is not
             // the station's
             if (crew > 0 && station < 0 && now >= Room * (1 - Tiny))

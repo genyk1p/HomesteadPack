@@ -10,7 +10,7 @@ namespace Homestead.Service
 {
     /// <summary>
     /// A wear node of a loaded part that the table of maintenance knows (todo/eng-tz.md Э9а, Э9е): Kerbalism's Reliability (by its
-    /// type), KEF's EngineFailures, and the wear KSPIE keeps itself. What it shows and its reset as new.
+    /// type), KEF's EngineFailures, the wear KSPIE keeps itself, the battery of our mod BatteryAging. What it shows and its reset as new.
     /// </summary>
     internal sealed class LiveNode
     {
@@ -33,8 +33,14 @@ namespace Homestead.Service
         /// <summary>What its maintenance takes now.</summary>
         public ServiceNeed Need;
 
-        /// <summary>A yard's line (the whole part): the share renewed.</summary>
+        /// <summary>Where it is serviced on this copy (<see cref="ServiceData.PlaceOf"/>): read this, not the table's place.</summary>
+        public ServicePlace Place;
+
+        /// <summary>A yard's line (the whole part): the share renewed; of the money — the share of the part's price.</summary>
         public double Share;
+
+        /// <summary>A yard's line of a part with other nodes: the wear of the battery in it, renewed with the part (БТ15 (7)); NaN — none.</summary>
+        public double BatteryWear = double.NaN;
 
         /// <summary>Can <see cref="Reset"/> renew it: told before its materials are taken.</summary>
         public bool CanReset;
@@ -62,9 +68,40 @@ namespace Homestead.Service
                 }
             }
             foreach (var node in table.Of(p.partInfo.name))
-                if (list.All(x => x.Info != node))
+                if (list.All(x => x.Info != node) && !(node.Battery && p.Modules.Contains(ServiceTable.BatteryType)))   // a battery switched off: no charge to hold
                     ServiceData.SayOnce("gone " + p.partInfo.name + node.Type, $"{p.partInfo.name} has no node «{node.Type}» of the table " +
                                         "(GameData/Homestead/Service/Nodes.cfg), or it did not read — not serviced");
+            return list;
+        }
+
+        /// <summary>A module of a part that is a node of the table; <see cref="Fields"/> — of a failure node (Kerbalism, KEF).</summary>
+        public struct NodeModule
+        {
+            public PartModule Module;
+            public ServiceNode Info;
+            public FlightRepair.Nodes Fields;
+        }
+
+        /// <summary>The modules <see cref="Of"/> makes nodes of, without reading them (a battery switched off too). One that does not tell its type is left out.</summary>
+        public static List<NodeModule> Modules(Part p)
+        {
+            var list = new List<NodeModule>();
+            var table = ServiceData.Table;
+            if (table == null || p?.partInfo == null || table.Of(p.partInfo.name).Length == 0 || p.Modules.GetModule<KerbalEVA>() != null) return list;
+            foreach (PartModule pm in p.Modules)
+            {
+                if (pm == null) continue;
+                try
+                {
+                    string type = TypeOf(pm, out var fields);
+                    var info = type == null ? null : table.Find(p.partInfo.name, type);
+                    if (info != null && list.All(x => x.Info != info)) list.Add(new NodeModule { Module = pm, Info = info, Fields = fields });
+                }
+                catch (Exception e)
+                {
+                    ServiceData.SayOnce("type " + p.partInfo.name + pm.moduleName, $"{p.partInfo.name}: its {pm.moduleName} did not read: {e}", true);
+                }
+            }
             return list;
         }
 
@@ -73,7 +110,14 @@ namespace Homestead.Service
             string type = TypeOf(pm, out var fields);
             var info = type == null ? null : table.Find(p.partInfo.name, type);
             if (info == null || list.Any(x => x.Info == info)) return null;
-            var n = new LiveNode { Part = p, Module = pm, Info = info };
+            if (info.Battery)
+                return !pm.isEnabled ? null : new LiveNode
+                {
+                    Part = p, Module = pm, Info = info, Place = ServiceData.PlaceOf(p, info), Wear = ServiceData.BatteryWear(pm), CanReset = true,
+                    Title = Loc.T("#LOC_Homestead_Service_Node_" + info.Type),
+                    Need = ServiceData.Need(p, info, ServiceCost.Share(false, ServiceData.BatteryWear(pm), table.LeastShare)),
+                };
+            var n = new LiveNode { Part = p, Module = pm, Info = info, Place = info.Place };
             // the other modules' values only for a beam generator: the «quality» of its failure node counts in its life
             var others = ShipCopies.IsBeam(pm.moduleName)
                 ? p.Modules.Cast<PartModule>().Where(x => x != null).Select(ShipCopies.LiveValues).ToArray() : new ConfigNode[0];
@@ -102,7 +146,7 @@ namespace Homestead.Service
         static bool CanRenew(PartModule pm, FlightRepair.Nodes fields)
         {
             var t = pm.GetType();
-            return fields != null
+            return fields != null || pm.moduleName == ServiceTable.BatteryType && pm.isEnabled && ServiceData.Table?.BatteryLike != null
                 || pm.moduleName == ShipCopies.TelescopeModule && Maintained(pm) != null
                 || pm.moduleName == ShipCopies.IgnitorModule && AccessTools.Field(t, "remainingIgnitions") != null && AccessTools.Field(t, "initialIgnitions") != null
                 || ShipCopies.IsBeam(pm.moduleName) && AccessTools.Field(t, "wearHours") != null && AccessTools.Field(t, "lastWearTime") != null;
@@ -118,7 +162,7 @@ namespace Homestead.Service
                 fields = FlightRepair.Nodes.Of(pm.GetType());
                 return name == ShipCopies.EngineFailuresModule ? name : fields.TypeField?.GetValue(pm) as string;
             }
-            if (name == ShipCopies.TelescopeModule || name == ShipCopies.IgnitorModule) return name;
+            if (name == ShipCopies.TelescopeModule || name == ShipCopies.IgnitorModule || name == ServiceTable.BatteryType) return name;
             return ShipCopies.IsBeam(name) ? "BeamGenerator" : null;
         }
 
@@ -162,6 +206,11 @@ namespace Homestead.Service
             if (name == ShipCopies.TelescopeModule)
             {
                 F("lastMaintained").SetValue(Module, now);
+                return;
+            }
+            if (name == ServiceTable.BatteryType)
+            {
+                ServiceData.RenewBattery(Module);
                 return;
             }
             if (name == ShipCopies.IgnitorModule)

@@ -19,7 +19,9 @@ namespace Homestead.Construction
 
         static BuildingList _list;
         static string _slab, _camp;
-        static BuildingLook _depot, _pad, _tower, _mast, _end, _wire;
+        static BuildingLook _depot, _pad, _concrete, _mark, _tower, _mast, _end, _wire;
+        /// <summary>The pieces of the roads and the ropeways: «ROAD/GATE», «ROPEWAY/MAST»…</summary>
+        static readonly Dictionary<string, BuildingLook> Ways = new Dictionary<string, BuildingLook>(StringComparer.Ordinal);
         /// <summary>Models said to be missing in KSP.log already.</summary>
         static readonly HashSet<string> Missing = new HashSet<string>(StringComparer.Ordinal);
         /// <summary>Every module the loaded parts may be: its key, title, mass and part.</summary>
@@ -41,11 +43,23 @@ namespace Homestead.Construction
                     BuildingLook One(string node) => n.HasNode(node) ? BuildingLook.Read(n.GetNode(node).GetValues, problems, node) : null;
                     _depot = One("DEPOT") ?? _depot;
                     _pad = One("PAD") ?? _pad;
+                    _concrete = One("CONCRETE_PAD") ?? _concrete;
+                    _mark = One("MARK") ?? _mark;
                     _tower = One("TOWER") ?? _tower;
                     BuildingLook OfLine(string node) => n.GetNode("LINE")?.GetNode(node) is ConfigNode l ? BuildingLook.Read(l.GetValues, problems, node) : null;
                     _mast = OfLine("MAST") ?? _mast;
                     _end = OfLine("END") ?? _end;
                     _wire = OfLine("WIRE") ?? _wire;
+                    foreach (string way in new[] { "ROAD", "ROPEWAY" })
+                        foreach (ConfigNode piece in n.GetNode(way)?.nodes ?? new ConfigNode.ConfigNodeList())
+                            if (BuildingLook.Read(piece.GetValues, problems, piece.name) is BuildingLook look) Ways[way + "/" + piece.name] = look;
+                }
+                foreach (string piece in new[] { "ROAD/GATE", "ROAD/MARK", "ROAD/STRIP", "ROAD/PORTAL", "ROAD/BRIDGE", "ROAD/TRUCK", "ROAD/POST", "ROPEWAY/MAST", "ROPEWAY/CABLE", "ROPEWAY/CAR", "ROPEWAY/STATION" })
+                {
+                    Ways.TryGetValue(piece, out var way);
+                    string lacks = way == null ? "record" : (piece == "ROPEWAY/MAST" || piece == "ROPEWAY/STATION") && !way.HasRope ? "rope"
+                        : (piece == "ROAD/STRIP" || piece == "ROAD/BRIDGE" || piece == "ROPEWAY/CABLE") && !(way.LengthM > 0) ? "length" : null;
+                    if (lacks != null) problems.Add($"{piece} has no {lacks}: not shown");
                 }
                 foreach (var p in problems) Debug.LogError($"[Homestead] buildings: {ListNode}: {p}");
                 Debug.Log($"[Homestead] buildings: {list.Models.Count()} models for {list.Recipes} recipes");
@@ -68,9 +82,26 @@ namespace Homestead.Construction
         /// <summary>What stands round the buildings (todo/look-around-tz.md); null — the mod has no record of it or no model: not shown.</summary>
         internal static BuildingLook Depot => There(List == null ? null : _depot);
         internal static BuildingLook Pad => There(List == null ? null : _pad);
+        /// <summary>The pad of concrete; null — it is a plain slab.</summary>
+        internal static BuildingLook ConcretePad => There(List == null ? null : _concrete);
+        /// <summary>The pad of concrete at a stage of its building: the forms on the soil, the wet concrete in them; null — no model for it, the soil alone
+        /// is seen (cast — the pad itself). Its top is <see cref="ConcretePad"/>'s.</summary>
+        internal static string ConcretePadAt(PadStage stage)
+        {
+            string model = stage == PadStage.Forms ? ConcretePad?.Forms : stage == PadStage.Wet ? ConcretePad?.Wet : null;
+            return model == null || Missing.Contains(model) ? null : model;
+        }
+        /// <summary>A stake of a mark, one of four; null — plain ones.</summary>
+        internal static BuildingLook Stake => There(List == null ? null : _mark);
         internal static BuildingLook Tower => There(List == null ? null : _tower);
         /// <summary>The station at an end of a power line.</summary>
         internal static BuildingLook LineEnd => There(List == null ? null : _end);
+
+        /// <summary>A piece of a road or of a ropeway («ROAD/GATE»); null — the mod has no record of it or no model: not shown.</summary>
+        internal static BuildingLook OfWay(string piece) => There(List != null && Ways.TryGetValue(piece, out var look) ? look : null);
+
+        /// <summary>The freight yard whose front the ropes of a ropeway come out of; null — no such record or model.</summary>
+        internal static BuildingLook Yard => There(List.Looks.FirstOrDefault(l => l.HasRope));
 
         static BuildingLook There(BuildingLook look) => look == null || Missing.Contains(look.Model) ? null : look;
 
@@ -158,6 +189,17 @@ namespace Homestead.Construction
             if (filter == null || filter.sharedMesh == null || !filter.sharedMesh.isReadable) return null;
             var root = look.Template.transform;
             return (filter.sharedMesh, Matrix4x4.Scale(root.localScale) * root.worldToLocalMatrix * filter.transform.localToWorldMatrix);
+        }
+
+        /// <summary>The one mesh of a model with its material, lit and dark — for what is drawn many times or laid on the ground; null — no such model, or
+        /// its mesh does not read (KSP.log says so, once).</summary>
+        internal (Mesh Mesh, Matrix4x4 Own, Material Lit, Material Dark)? PieceOf(string model)
+        {
+            var look = LookOf(model);
+            if (look == null) return null;
+            if (MeshOf(look) is ValueTuple<Mesh, Matrix4x4> m) return (m.Item1, m.Item2, look.Lit[0][0], look.Dark[0][0]);
+            if (Missing.Add(model)) Debug.LogError($"[Homestead] buildings: the model «{model}» has no mesh to read — what it shows is not seen");
+            return null;
         }
 
         /// <summary>The mast and the wires of a power line, put together by ten (SiteLines); their common material lit and dark.</summary>

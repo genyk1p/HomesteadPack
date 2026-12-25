@@ -21,6 +21,7 @@ namespace Homestead.Finance
             string a = l.Article ?? "", n = l.Note ?? "";
             if (a == "income") return FinTab.L("NoteRep", FinTab.N(Num(n), 1));
             if (a == "upkeep") return FinTab.Building(n);
+            if (a == "contract") return Exports.KerbinContracts.Title(n);
             if (a == "launch_fee_booked")
             {
                 var parts = n.Split(' ');
@@ -43,13 +44,13 @@ namespace Homestead.Finance
             return n;
         }
 
-        /// <summary>A report line's row: upkeep by building and WOLF lines by line, the rest by article.</summary>
-        public static string Key(MoneyLine l) => l.Article == "upkeep" || l.Article == "wolf" ? l.Article + "|" + l.Note : l.Article;
+        /// <summary>A report line's row: upkeep by building, contracts by good and WOLF lines by line, the rest by article.</summary>
+        public static string Key(MoneyLine l) => l.Article == "upkeep" || l.Article == "wolf" || l.Article == "contract" ? l.Article + "|" + l.Note : l.Article;
 
-        /// <summary>Rows of the report in the order of the payday (ФН2): income, step 2, departments, severance, WOLF lines.</summary>
+        /// <summary>Rows of the report in the order of the payday (ФН2): income, contracts (ЗК3), step 2, departments, severance, WOLF lines.</summary>
         static readonly string[] Order =
         {
-            "income", "upkeep", "wages", "evumin", "bonus", "launch_fee", "dept_ship", "dept_science", "dept_construction",
+            "income", "contract", "upkeep", "wages", "evumin", "bonus", "launch_fee", "dept_ship", "dept_science", "dept_construction",
             "severance_ship", "severance_science", "severance_construction", "transfer_ship", "transfer_construction", "wolf",
         };
 
@@ -65,7 +66,7 @@ namespace Homestead.Finance
             int bar = key.IndexOf('|');
             if (bar < 0) return FinanceScenario.ArticleName(key);
             string a = key.Substring(0, bar), n = key.Substring(bar + 1);
-            return a == "upkeep" ? FinTab.L("ReportUpkeep", FinTab.Building(n)) : FinTab.L("ReportWolf", WolfLine(n));
+            return a == "upkeep" ? FinTab.L("ReportUpkeep", FinTab.Building(n)) : a == "contract" ? FinTab.L("ReportContract", Exports.KerbinContracts.Title(n)) : FinTab.L("ReportWolf", WolfLine(n));
         }
 
         /// <summary>A colony line's name for the player (WolfLine_&lt;line&gt;: «плата за пуск маршрутов»); an unknown line — as it is.</summary>
@@ -80,6 +81,7 @@ namespace Homestead.Finance
     /// </summary>
     public class ReportTab : FinTab
     {
+        public override string Id => "report";
         public override string Name => L("Tab_Report");
         const float W = 96;
 
@@ -216,6 +218,7 @@ namespace Homestead.Finance
     /// by article is a button that steps through the articles present. No decisions here.</summary>
     public class JournalTab : FinTab
     {
+        public override string Id => "journal";
         public override string Name => L("Tab_Journal");
         const int Shown = 100;
         const float WDate = 92, WArticle = 176, WAmount = 80;
@@ -302,6 +305,7 @@ namespace Homestead.Finance
     /// </summary>
     public class HistoryTab : FinTab
     {
+        public override string Id => "history";
         public override string Name => L("Tab_History");
         const float ChartHeight = 70, BarGap = 2, WRange = 220;
 
@@ -409,6 +413,7 @@ namespace Homestead.Finance
     /// settings' page «Homestead: автопаузы». The module switch is in the difficulty settings.</summary>
     public class SettingsTab : FinTab
     {
+        public override string Id => "settings";
         public override string Name => L("Tab_Settings");
         HsToggle message;
         readonly List<HsToggle> autopauses = new List<HsToggle>();
@@ -418,7 +423,7 @@ namespace Homestead.Finance
         {
             Autopause.Core.AutopauseKind.ShipBuilt, Autopause.Core.AutopauseKind.RolledOut, Autopause.Core.AutopauseKind.BuildingBuilt,
             Autopause.Core.AutopauseKind.Payday, Autopause.Core.AutopauseKind.ScienceNode, Autopause.Core.AutopauseKind.DeptIdle,
-            Autopause.Core.AutopauseKind.MoneyShort, Autopause.Core.AutopauseKind.Retired, Autopause.Core.AutopauseKind.TrialPassed,
+            Autopause.Core.AutopauseKind.MoneyShort, Autopause.Core.AutopauseKind.Retired, Autopause.Core.AutopauseKind.CourseDone, Autopause.Core.AutopauseKind.TrialPassed,
         };
 
         static string A(string key, params object[] args) => KSP.Localization.Localizer.Format("#LOC_Homestead_Auto_" + key, args);
@@ -472,6 +477,7 @@ namespace Homestead.Finance
             // Ф-22: the start window again (it opens by itself only once, at the first Space Center of a career).
             var row = HsUi.Horizontal(root, "startCheck", HsStyle.Step * 2);
             HsButton.Create(row.transform, L("SetStartCheck"), () => StartWindow.Instance?.Open());
+            HsButton.Create(row.transform, KSP.Localization.Localizer.Format("#LOC_Homestead_Help_Start"), () => Homestead.Help.HelpWindow.Show(Homestead.Help.Core.HelpPlaces.Start));
         }
 
         public override bool Refresh(FinanceScenario s)

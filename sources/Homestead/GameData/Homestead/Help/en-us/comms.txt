@@ -1,0 +1,23 @@
+# Comms
+Satellites pass the signal from a planet to Kerbin. Without them a probe on the far side of the Mun is silent.
+
+![[relay]]
+
+## Three levels
+The mod takes the worst place of the planet and looks a year ahead:
+- link: at least {comm_1} % of the time;
+- link nearly always: at least {comm_2} % of the time;
+- link with a spare: the same, even if any one satellite breaks.
+Each level gives reputation once.
+
+## How many satellites
+Most often one gives the first level, two or three the second, four the third. The planet must have at least one satellite of its own with a relay antenna.
+
+## How to place them
+- Give all satellites the same orbital period. Then they do not drift into a crowd.
+- Keep them at the same distance from each other.
+- Do not put them too low: they see little from there. And not too high: the signal gets weak. The tab «Comms» tells the best height.
+
+## If a level is missing
+Window «Colonies», tab «Comms». There is a map of the planet, the worst place, and one line with the reason: what is wrong and what to do.
+The signal has to be strong. If the game says there is a link but almost no data goes, you need a stronger antenna.

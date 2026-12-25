@@ -45,11 +45,11 @@ namespace Homestead.Construction.Core
 
         public const double PartM = 1;
 
-        /// <summary>A landing pad with its middle there leaves no room for the depot in the cell.</summary>
-        public static bool PadTakes(GridCell plot, (double E, double N) pad)
+        /// <summary>A landing pad with its middle there and ramps so wide leaves no room for the depot in the cell.</summary>
+        public static bool PadTakes(GridCell plot, (double E, double N, double Reach) pad)
         {
             var (e, n) = PlanGrid.Middle(plot);
-            return Math.Abs(pad.E - e) < PadHalfM + DepotAcrossM / 2 && Math.Abs(pad.N - n) < PadHalfM + DepotAlongM / 2;
+            return Math.Abs(pad.E - e) < PadHalfM + pad.Reach + DepotAcrossM / 2 && Math.Abs(pad.N - n) < PadHalfM + pad.Reach + DepotAlongM / 2;
         }
 
         // ------------------------------------------------------------------ the floodlights
@@ -63,15 +63,15 @@ namespace Homestead.Construction.Core
         /// <summary>The towers of a base with buildings in the cells <paramref name="built"/> (without the cells of their fields): four in the
         /// depot's square, then at corners of cells that two buildings or more come to, the nearest to the depot first; none on the pipes
         /// <paramref name="spans"/>, at a cell of the <paramref name="fields"/> (the panels reach its very border) or on a landing pad
-        /// (<paramref name="pads"/> — their middles). Heading — where the back of the tower looks
+        /// (<paramref name="pads"/> — their middles, how far their ramps go). Heading — where the back of the tower looks
         /// (its front — to the depot), degrees from the north to the east. No buildings — no towers.</summary>
         public static List<(double E, double N, double Heading)> Towers(IEnumerable<GridCell> built, ICollection<GridCell> fields, IEnumerable<CampNet.Span> spans,
-            ICollection<(double E, double N)> pads)
+            ICollection<(double E, double N, double Reach)> pads)
         {
             var full = new HashSet<GridCell>(built);
             var towers = new List<(double E, double N)>();
             if (full.Count == 0) return new List<(double, double, double)>();
-            bool OffPads((double E, double N) p) => pads.All(a => Math.Max(Math.Abs(a.E - p.E), Math.Abs(a.N - p.N)) >= PadHalfM + FeetM);
+            bool OffPads((double E, double N) p) => pads.All(a => Math.Max(Math.Abs(a.E - p.E), Math.Abs(a.N - p.N)) >= PadHalfM + a.Reach + FeetM);
             foreach (int e in new[] { 1, -1 })
                 foreach (int n in new[] { 1, -1 })
                     if (OffPads((e * SquareM, n * SquareM))) towers.Add((e * SquareM, n * SquareM));

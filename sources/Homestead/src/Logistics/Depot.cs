@@ -214,6 +214,7 @@ namespace Homestead
                 }
             }
 
+            Homestead.Roads.RoadPosts.YardComes(this, inputIngredients, outputIngredients.Keys);
             // Now just proceed as if we're negotiating a single recipe!
             var recipe = new Recipe(inputIngredients, outputIngredients);
             var result = Negotiate(recipe);

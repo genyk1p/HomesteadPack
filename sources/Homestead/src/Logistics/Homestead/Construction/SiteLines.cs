@@ -22,7 +22,7 @@ namespace Homestead.Construction
         /// <summary>The masts are shown this far along the line from the point nearest to the vessel, m.</summary>
         const double AlongM = 1500;
         /// <summary>At a stock site of Kerbin (it has no base, only a point) nothing is shown this near, m.</summary>
-        const double StockM = 3000;
+        internal const double StockM = 3000;
         /// <summary>So many masts and spans are one mesh.</summary>
         const int Together = 10;
         /// <summary>So many new meshes are put together in one look (some 40 thousand points each), but while the scene is just loaded: the seconds of it.</summary>

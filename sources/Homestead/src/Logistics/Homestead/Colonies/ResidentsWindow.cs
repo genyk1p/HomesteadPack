@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Homestead.Finance;
+using Homestead.Passengers;
+using Homestead.Passengers.Core;
 using Homestead.UI;
 using Homestead.UI.Core;
 using KSP.Localization;
@@ -12,7 +14,7 @@ namespace Homestead.Colonies
 {
     /// <summary>
     /// The window «Жители» of a node (Ф-20, ФН50–ФН56; skill homestead-ui): who lives there — profession, stars, crew points, years to the
-    /// retirement — with «Снять», grey with the reason; on a node of Kerbin's surface also the kerbals of the Space Center with «Поселить».
+    /// retirement — with «Снять», grey with the reason; its guests with «Поселить» (ТУ16); on a node of Kerbin's surface also the kerbals of the Space Center with «Поселить».
     /// Both ask first. The node is picked from those with residents and those of Kerbin's surface. Opened from a node of the colonies
     /// window. Away from Kerbin's surface — the settlement of the node and its norms (А8, Settlements). Refreshed twice a second while open;
     /// rebuilt when the node, its people or the list of norms change.
@@ -25,9 +27,12 @@ namespace Homestead.Colonies
 
         HsWindow window;
         HsButton pick;
-        TextMeshProUGUI head, note, none, joinHead, joinNone, townHead, townNote;
+        /// <summary>The nodes the guests may go to over the roads; empty — no «По дороге» and no column of it.</summary>
+        List<string> goals = new List<string>();
+        TextMeshProUGUI roadColumn;
+        TextMeshProUGUI head, note, none, guestHead, joinHead, joinNone, townHead, townNote;
         HsRow columns, townColumns;
-        RectTransform rows, joins, town, norms;
+        RectTransform rows, guests, joins, town, norms;
         readonly List<TextMeshProUGUI[]> normCells = new List<TextMeshProUGUI[]>();
         string body, biome, signature, failed;
         float refreshedAt;
@@ -40,7 +45,7 @@ namespace Homestead.Colonies
         static bool Ru => Localizer.CurrentLanguage != null && Localizer.CurrentLanguage.StartsWith("ru");
 
         static List<Depot> Nodes() =>
-            Routes.Fleets.Registry?.GetDepots().OfType<Depot>().Where(d => d.IsEstablished && (d.Residents.Count > 0 || Unsettling.AtHome(d)))
+            Routes.Fleets.Registry?.GetDepots().OfType<Depot>().Where(d => d.IsEstablished && (d.Residents.Count > 0 || Unsettling.AtHome(d) || Guests.At(d.Body, d.Biome).Count > 0))
                 .OrderBy(d => d.Body, StringComparer.Ordinal).ThenBy(d => d.Biome, StringComparer.Ordinal).ToList() ?? new List<Depot>();
 
         /// <summary>The node picked — also when its last resident has left.</summary>
@@ -146,9 +151,13 @@ namespace Homestead.Colonies
             columns.Number(StarsWidth, HsStyle.SizeLabel, HsStyle.Lichen).text = L("ColStars");
             columns.Number(PointsWidth, HsStyle.SizeLabel, HsStyle.Lichen).text = L("ColPoints");
             columns.Number(TermWidth, HsStyle.SizeLabel, HsStyle.Lichen).text = L("ColTerm");
+            roadColumn = columns.Label("", ButtonWidth);
             columns.Label("", ButtonWidth);
             rows = (RectTransform)HsUi.Vertical(t, "living", 0).transform;
             none = HsUi.Text(t, L("None"), HsStyle.SizeLabel, HsStyle.Lichen);
+            guestHead = HsUi.Text(t, L("GuestHead"), HsStyle.SizeLabel, HsStyle.Lichen);
+            guestHead.margin = new Vector4(0, HsStyle.GroupGap, 0, 0);
+            guests = (RectTransform)HsUi.Vertical(t, "guests", 0).transform;
             town = (RectTransform)HsUi.Vertical(t, "town", 0).transform;
             HsUi.Gap(town, HsStyle.GroupGap);
             townHead = HsUi.Text(town, "", HsStyle.SizeLabel, HsStyle.Lichen);
@@ -170,7 +179,7 @@ namespace Homestead.Colonies
             if (nodes.Count == 0) return;
             HsDropdown.Open((RectTransform)pick.transform, nodes.Select(d => new HsDropdown.Item
             {
-                Text = d.Body + ":" + d.Biome, Note = L("Count", d.Residents.Count), Current = d.Body == body && d.Biome == biome,
+                Text = d.Body + ":" + d.Biome, Note = L("Count", d.Residents.Count, Guests.At(d.Body, d.Biome).Count), Current = d.Body == body && d.Biome == biome,
             }).ToList(), i =>
             {
                 Pick(nodes[i].Body, nodes[i].Biome);
@@ -189,14 +198,17 @@ namespace Homestead.Colonies
                 var depot = Node();
                 bool home = depot != null && Unsettling.AtHome(depot);
                 var there = home ? Unsettling.AtSpaceCenter() : new List<ProtoCrewMember>();
+                var staying = depot == null ? new List<Guest>() : Guests.At(body, biome).Where(g => Kerbal(g) != null).ToList();
+                goals = staying.Count == 0 ? new List<string>() : Guests.RoadGoals(body, biome);
                 List<Depot> nodes = null;
                 var norm = depot == null ? null : Settlements.NormsOf(depot, out nodes);
-                string sig = $"{body}:{biome}|" + (norm == null ? "-" : string.Join("#", norm.Select(n => n.Title).ToArray())) + "|" + (depot == null ? "-" : string.Join("#", depot.Residents.Select(r => r.Name).ToArray())) + "|" +
+                string sig = $"{body}:{biome}|" + string.Join("#", goals.ToArray()) + "|" + (norm == null ? "-" : string.Join("#", norm.Select(n => n.Title).ToArray())) + "|" + (depot == null ? "-" : string.Join("#", depot.Residents.Select(r => r.Name + r.Level).ToArray())) + "|" +
+                             string.Join("#", staying.Select(g => g.Name + Kerbal(g).experienceLevel).ToArray()) + "|" +
                              string.Join("#", there.Select(k => k.name + k.experienceLevel).ToArray());
                 if (sig != signature)
                 {
                     signature = null;   // set only after a rebuild that went through
-                    Rebuild(depot, there, home);
+                    Rebuild(depot, staying, there, home);
                     RebuildTown(norm);
                     signature = sig;
                     window.FitHeight();
@@ -218,17 +230,22 @@ namespace Homestead.Colonies
             }
         }
 
-        void Rebuild(Depot depot, List<ProtoCrewMember> there, bool home)
+        static ProtoCrewMember Kerbal(Guest g) => HighLogic.CurrentGame?.CrewRoster?[g.Name];
+
+        void Rebuild(Depot depot, List<Guest> staying, List<ProtoCrewMember> there, bool home)
         {
             refreshers.Clear();
             why.Clear();
-            foreach (var t in new[] { rows, joins })
+            foreach (var t in new[] { rows, guests, joins })
                 for (int i = t.childCount - 1; i >= 0; i--) Destroy(t.GetChild(i).gameObject);
             pick.SetText(depot == null ? L("NoNode") : body + ":" + biome);
             bool any = depot != null && depot.Residents.Count > 0;
-            HsUi.Show(columns.Group, any);
+            HsUi.Show(columns.Group, any || staying.Count > 0);
+            HsUi.Show(roadColumn, goals.Count > 0);
             HsUi.Show(rows, any);
             HsUi.Show(none, !any);
+            HsUi.Show(guestHead, staying.Count > 0);
+            HsUi.Show(guests, staying.Count > 0);
             HsUi.Show(joinHead, home);
             HsUi.Show(joins, home && there.Count > 0);
             HsUi.Show(joinNone, home && there.Count == 0);
@@ -237,6 +254,10 @@ namespace Homestead.Colonies
             foreach (var r in depot.Residents.OrderBy(r => Residents.TraitTitle(r.Trait), StringComparer.CurrentCulture).ThenByDescending(r => r.Level)
                          .ThenBy(r => r.Name, StringComparer.CurrentCulture))
                 Living(depot, r, n++ % 2 == 1);
+            n = 0;
+            foreach (var g in staying.OrderBy(g => Residents.TraitTitle(Kerbal(g).trait), StringComparer.CurrentCulture).ThenByDescending(g => Kerbal(g).experienceLevel)
+                         .ThenBy(g => g.Name, StringComparer.CurrentCulture))
+                Staying(depot, g, n++ % 2 == 1);
             n = 0;
             foreach (var k in there) Joining(depot, k, n++ % 2 == 1);
         }
@@ -290,6 +311,7 @@ namespace Homestead.Colonies
             // off the home world the term stands from the day of settling
             double term = Core.UnsettleRules.RetireAt(r.RetireAt, r.SettledAt, Planetarium.GetUniversalTime(), depot.Body == FlightGlobals.GetHomeBodyName());
             var row = Cells(rows, stripe, r.Name, r.Trait, r.Level, term);
+            if (goals.Count > 0) row.Label("", ButtonWidth);
             var b = HsButton.Create(row.T, L("Leave"), () => AskLeave(depot, r), false, ButtonWidth);
             refreshers.Add(() =>
             {
@@ -301,6 +323,28 @@ namespace Homestead.Colonies
                 b.SetEnabled(no == null || guest, no);
                 if (no == null) b.SetTip(L(home ? "LeaveHomeTip" : "LeaveTip"));
                 else if (guest) b.SetTip(no);
+            });
+        }
+
+        void Staying(Depot depot, Guest g, bool stripe)
+        {
+            var k = Kerbal(g);
+            var row = Cells(guests, stripe, k.displayName, k.trait, k.experienceLevel, FinanceScenario.Instance?.Crew.Get(g.Name)?.RetireAt ?? double.NaN);
+            HsButton road = null;
+            if (goals.Count > 0) road = HsButton.Create(row.T, L("Road"), () => PickRoad(road, g), false, ButtonWidth);
+            var b = HsButton.Create(row.T, L("Join"), () => AskSettle(depot, g), false, ButtonWidth);
+            refreshers.Add(() =>
+            {
+                if (road != null)
+                {
+                    string stays = Guests.RoadRefusal(g);
+                    road.SetEnabled(stays == null, stays);
+                    if (stays == null) road.SetTip(L("RoadTip"));
+                }
+                string no = Unsettling.SettleGuestRefusal(depot, g, true);
+                why[g.Name] = no;
+                b.SetEnabled(no == null, no);
+                if (no == null) b.SetTip(L("SettleTip"));
             });
         }
 
@@ -332,12 +376,49 @@ namespace Homestead.Colonies
             if (depot.Body == FlightGlobals.GetHomeBodyName() && r.RetireAt <= Planetarium.GetUniversalTime()) text += "\n" + L("AskTermOver");
             if (r.Rep > 0) text += "\n" + L("AskRep", NumberFormat.Number(r.Rep, 1, Ru));
             if (guest && !Passengers.PassengersScenario.HasTerminal(depot.Body, depot.Biome)) text += "\n" + L("AskNoTerminal");
+            if (!home) text += Unsettling.SettleAgainText(depot, r);
             Ask(L("AskLeaveTitle"), text, L("Leave"), () =>
             {
                 string failure = Unsettling.Leave(depot, r, guest, out string said);
                 return failure ?? said;
             });
         }
+
+        void AskSettle(Depot depot, Guest g)
+        {
+            string no = Unsettling.SettleGuestRefusal(depot, g);
+            if (no != null)
+            {
+                Messenger.DisplayMessage(no);
+                return;
+            }
+            var k = Kerbal(g);
+            string text = L("AskSettle", k.displayName, depot.Body + ":" + depot.Biome, Core.ResidentRules.Points(k.experienceLevel),
+                NumberFormat.Whole(Finances.Model == null ? 0 : Finance.Core.Costs.Wage(Finances.Model, k.experienceLevel), Ru));
+            Ask(L("AskJoinTitle"), text, L("Join"), () =>
+            {
+                string failure = Unsettling.SettleGuest(depot, g, out string said);
+                return failure ?? said;
+            });
+        }
+
+        /// <summary>«По дороге…»: where to — the nodes of the network with their free beds and life support.</summary>
+        void PickRoad(HsButton button, Guest g)
+        {
+            var to = goals.ToList();
+            HsDropdown.Open((RectTransform)button.transform, to.Select(b => new HsDropdown.Item { Text = g.Body + ":" + b, Note = Trips.IsSpaceCenter(g.Body, b) ? L("RoadHome") : L("RoadFree", FreeBeds(g.Body, b)) }).ToList(),
+                i => AskRoad(g, to[i]));
+        }
+
+        static int FreeBeds(string body, string biome)
+        {
+            if (!(Valve.DebtValve.DepotOf(body, biome) is Depot d)) return 0;
+            int Free(string stream) => d.GetResources().Where(r => r.ResourceName == stream).Sum(r => r.Available);
+            return Math.Max(0, Math.Min(Free("Habitation"), Free("LifeSupport")));
+        }
+
+        void AskRoad(Guest g, string to) =>
+            Ask(L("AskRoadTitle"), L(Trips.IsSpaceCenter(g.Body, to) ? "AskRoadHome" : "AskRoad", Kerbal(g)?.displayName ?? g.Name, g.Body + ":" + to), L("RoadGo"), () => Guests.MoveByRoad(g.Name, to, out string said) ?? said);
 
         void AskJoin(Depot depot, ProtoCrewMember k) =>
             Ask(L("AskJoinTitle"), L("AskJoin", k.displayName, depot.Body + ":" + depot.Biome, Core.ResidentRules.Points(k.experienceLevel),
@@ -376,7 +457,7 @@ namespace Homestead.Colonies
         /// <summary>Test (MCP): the window at the node, and what it shows.</summary>
         public static string McpShow(string b, string bi) => Show(b, bi) ?? McpState();
 
-        /// <summary>Test (MCP): «Снять» or «Поселить» of the kerbal — the question it asks (answer it with dialog_choose «HomesteadLive»).</summary>
+        /// <summary>Test (MCP): «Снять» of a resident, «Поселить» of a guest or of a kerbal at the Space Center — the question it asks (answer it with dialog_choose «HomesteadLive»).</summary>
         public static string McpPress(string name)
         {
             if (instance?.window == null || !instance.window.Visible) return "closed";
@@ -384,8 +465,22 @@ namespace Homestead.Colonies
             if (no != null) return "grey: " + no;
             var depot = instance.Node();
             var r = depot.Residents.FirstOrDefault(x => x.Name == name);
+            var g = Guests.At(depot.Body, depot.Biome).FirstOrDefault(x => x.Name == name);
             if (r != null) instance.AskLeave(depot, r);
+            else if (g != null) instance.AskSettle(depot, g);
             else instance.AskJoin(depot, Unsettling.AtSpaceCenter().First(k => k.name == name));
+            return instance.dialog != null ? "asked" : "not asked";
+        }
+
+        /// <summary>Test (MCP): «По дороге…» of a guest and the node picked — the question (answer it with dialog_choose «HomesteadLive»).</summary>
+        public static string McpRoad(string name, string to)
+        {
+            if (instance?.window == null || !instance.window.Visible) return "closed";
+            var g = Guests.At(instance.body, instance.biome).FirstOrDefault(x => x.Name == name);
+            if (g == null || !instance.goals.Contains(to)) return "no such guest or node; nodes: " + string.Join(", ", instance.goals.ToArray());
+            string no = Guests.RoadRefusal(g);
+            if (no != null) return "grey: " + no;
+            instance.AskRoad(g, to);
             return instance.dialog != null ? "asked" : "not asked";
         }
 

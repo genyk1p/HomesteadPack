@@ -68,7 +68,7 @@ namespace Homestead.Service
             var list = new List<LiveNode>();
             if (ship == null || !ship.loaded) return list;
             foreach (var p in ship.parts)
-                list.AddRange(LiveNode.Of(p).Where(n => n.CanReset && places.Contains(n.Info.Place)));
+                list.AddRange(LiveNode.Of(p).Where(n => n.CanReset && places.Contains(n.Place)));
             return list;
         }
 
@@ -311,7 +311,9 @@ namespace Homestead.Service
         void Look() =>
             funds = ShipCopies.WorkOf(Ship.BackupVessel(), Finances.Model ?? throw new InvalidOperationException("no finance model"), FinanceScenario.Instance, out dryT);
 
-        /// <summary>A part — one line: its node with the largest share, the need of the whole part.</summary>
+        /// <summary>A part — one line: its node with the largest share, the need of the whole part. Its battery is renewed with it and adds nothing (БТ15
+        /// (7): an old battery of 5 kg would cost a new pod); a part whose battery is the only node — a line of the battery: its own materials, and
+        /// of the part's price its share of the part's mass.</summary>
         public override List<LiveNode> Nodes()
         {
             var list = new List<LiveNode>();
@@ -320,7 +322,17 @@ namespace Homestead.Service
             foreach (var p in Ship.parts)
             {
                 var own = LiveNode.Of(p);
-                if (own.Count == 0) continue;
+                var battery = own.FirstOrDefault(n => n.Info.Battery);
+                own.Remove(battery);
+                if (own.Count == 0)
+                {
+                    if (battery == null) continue;
+                    double partT = double.IsNaN(battery.Info.BatteryT) ? 0 : ServiceData.MassT(p);
+                    battery.Share = ServiceCost.Share(false, battery.Wear, least) * (partT > 0 ? Math.Min(1, ServiceData.BatteryT(p, battery.Info) / partT) : 1);
+                    battery.Need.Kits = 0;   // a yard has its own tools
+                    list.Add(battery);
+                    continue;
+                }
                 double share = ServiceCost.Share(own.Any(n => n.Critical), own.Max(n => n.Wear), least);
                 var worst = own.OrderByDescending(n => n.Broken).ThenByDescending(n => n.Wear).ThenByDescending(n => n.Info.Step.N).First();
                 var need = new ServiceNeed { Nodes = own.Count };
@@ -331,6 +343,7 @@ namespace Homestead.Service
                     Part = p, Info = worst.Info, Title = string.Join(", ", own.Select(n => n.Title).Distinct().ToArray()), Wear = own.Max(n => n.Wear),
                     Age = own.Select(n => n.Age).Where(a => !double.IsNaN(a)).DefaultIfEmpty(double.NaN).Max(), Broken = own.Any(n => n.Broken),
                     Critical = own.Any(n => n.Critical), Due = own.Any(n => n.Due), Need = need, CanReset = true, Share = share,
+                    Place = ServicePlace.Yard, BatteryWear = battery?.Wear ?? double.NaN,
                 });
             }
             return list;

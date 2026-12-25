@@ -89,22 +89,44 @@ namespace Homestead.Ships
             wear = Math.Min(1, Math.Max(0, wear));
         }
 
-        /// <summary>The wear of one module of a copy with a resource (<see cref="Wear"/>; 0 — a calendar node, any other module);
-        /// <paramref name="m"/> — its saved values, <paramref name="modules"/> — those of the part (the node's «quality» of a beam
-        /// generator is in another module). Not limited to 1. A live part gives the same values by <see cref="LiveValues"/>.</summary>
+        /// <summary>The shares of a node's life used, by what wears it: ignitions, burn time, anything else (a beam generator's hours, a fusion engine's
+        /// ignitors, a telescope). Ignitions and time — at most 1 each (RepairRules): a node past its life wears no more.</summary>
+        internal struct NodeShares
+        {
+            public double Ignitions, Time, Other;
+            public bool Critical;
+        }
+
+        /// <summary>The wear of one module of a copy with a resource (<see cref="Wear"/>; 0 — a calendar node, any other module), the largest of
+        /// <see cref="Shares"/>; a beam generator's may be above 1.</summary>
         internal static double NodeWear(AvailablePart info, ConfigNode m, ConfigNode[] modules, out bool critical)
         {
-            double wear = 0;
-            critical = false;
+            var s = Shares(info, m, modules);
+            critical = s.Critical;
+            return Math.Max(Math.Max(s.Ignitions, s.Time), s.Other);
+        }
+
+        /// <summary>A Kerbalism failure node of the part with rated ignitions or burn time: it wears, not only by the calendar.</summary>
+        internal static bool HasLife(AvailablePart info, string type)
+        {
+            var c = info?.partConfig?.GetNodes("MODULE").FirstOrDefault(x => x.GetValue("name") == ReliabilityModule && x.GetValue("type") == type);
+            return c != null && (D(c.GetValue("rated_ignitions"), -1) > 0 || D(c.GetValue("rated_operation_duration"), -1) > 0);
+        }
+
+        /// <summary>The wear of one module of a copy, by what wears it; <paramref name="m"/> — its saved values, <paramref name="modules"/> — those of the
+        /// part (the node's «quality» of a beam generator is in another module). A live part gives the same values by <see cref="LiveValues"/>.</summary>
+        internal static NodeShares Shares(AvailablePart info, ConfigNode m, ConfigNode[] modules)
+        {
+            var s = new NodeShares();
             var config = info?.partConfig?.GetNodes("MODULE");
-            if (config == null) return 0;
+            if (config == null) return s;
             string name = m.GetValue("name");
             if (name == ReliabilityModule || name == EngineFailuresModule)
             {
-                critical = Bool(m, "critical");
+                s.Critical = Bool(m, "critical");
                 string type = m.GetValue("type");
                 var c = config.FirstOrDefault(x => x.GetValue("name") == name && (name != ReliabilityModule || x.GetValue("type") == type));
-                if (c == null) return 0;
+                if (c == null) return s;
                 bool quality = Bool(m, "quality");
                 int ratedIgn = (int)D(c.GetValue("rated_ignitions"), -1);
                 double ratedDur = D(c.GetValue("rated_operation_duration"), -1);
@@ -117,7 +139,7 @@ namespace Homestead.Ships
                         WarnNoLife(info.name, "life_ignitions");
                     int life = name == EngineFailuresModule ? RepairRules.IgnitionLife(c.GetValue("life_ignitions"), ratedIgn) : ratedIgn;
                     if (life > 0)
-                        wear = Math.Max(wear, RepairRules.IgnitionWear((int)D(m.GetValue("ignitions"), 0), EffectiveIgnitions(quality, life)));
+                        s.Ignitions = Math.Max(0, RepairRules.IgnitionWear((int)D(m.GetValue("ignitions"), 0), EffectiveIgnitions(quality, life)));
                 }
                 if (ratedDur > 0)
                 {
@@ -128,23 +150,23 @@ namespace Homestead.Ships
                         WarnNoLife(info.name, "life_operation_duration");
                     double life = name == EngineFailuresModule ? RepairRules.DurationLife(c.GetValue("life_operation_duration"), ratedDur) : ratedDur;
                     if (life > 0)
-                        wear = Math.Max(wear, RepairRules.DurationWear(D(m.GetValue("operation_duration"), 0), EffectiveDuration(quality, life)));
+                        s.Time = Math.Max(0, RepairRules.DurationWear(D(m.GetValue("operation_duration"), 0), EffectiveDuration(quality, life)));
                 }
             }
             else if (IsBeam(name))
             {
                 var c = config.FirstOrDefault(x => x.GetValue("name") == name);
                 double rated = D(c?.GetValue("ratedLifetimeHours"), 0);
-                if (rated <= 0) return 0;
+                if (rated <= 0) return s;
                 bool quality = modules.Any(x => x.GetValue("name") == ReliabilityModule && x.GetValue("type") == name && Bool(x, "quality"));
                 double life = rated * (quality ? D(c.GetValue("qualityLifeMultiplier"), 2) : 1);
-                wear = D(m.GetValue("wearHours"), 0) / life;
+                s.Other = D(m.GetValue("wearHours"), 0) / life;
             }
             else if (name == IgnitorModule)   // ДВ10 A: ignitions used of a KSPIE fusion engine
-                wear = RepairRules.IgnitorWear(D(m.GetValue("remainingIgnitions"), -1), D(m.GetValue("initialIgnitions"), -1));
+                s.Other = RepairRules.IgnitorWear(D(m.GetValue("remainingIgnitions"), -1), D(m.GetValue("initialIgnitions"), -1));
             else if (name == TelescopeModule)   // ДВ10 A: performance a KSPIE telescope lost since its maintenance
-                wear = RepairRules.TelescopeWear(Finance.FinanceScenario.Now(), D(m.GetValue("lastMaintained"), 0), TelescopeTimescale());
-            return wear;
+                s.Other = RepairRules.TelescopeWear(Finance.FinanceScenario.Now(), D(m.GetValue("lastMaintained"), 0), TelescopeTimescale());
+            return s;
         }
 
         /// <summary>The saved values of a live module as its node in a save holds them (its persistent fields and, for a failure
@@ -285,8 +307,8 @@ namespace Homestead.Ships
         /// counted. Returns how many nodes were reset.
         /// </summary>
         /// <param name="only">Null — the whole part (above); else only its failure nodes and KSPIE's of these names (the table's of the
-        /// maintenance, Service/Core/ServiceTable: a Reliability's type, «EngineFailures», «BeamGenerator»…), no experiments and no battery:
-        /// the maintenance of a ship away from Kerbin (Э9г, Э9д).</param>
+        /// maintenance, Service/Core/ServiceTable: a Reliability's type, «EngineFailures», «BeamGenerator»…; the battery, counted too, when
+        /// «ModuleBatteryAging» is among them), no experiments: the maintenance of a ship away from Kerbin (Э9г, Э9д, БТ15).</param>
         public static int ResetPart(ConfigNode pn, double now, bool fresh, Func<string, bool> only = null)
         {
             int n = 0;
@@ -336,6 +358,11 @@ namespace Homestead.Ships
             {
                 FreshExperiments(pn);   // not counted: the sample is not a failure node and costs nothing
                 FreshBattery(pn, now, fresh);   // not counted either: Ф39 А, the price and work of the maintenance stay as they were
+            }
+            else if (only(BatteryModule) && modules.Any(m => m.GetValue("name") == BatteryModule))
+            {
+                FreshBattery(pn, now, fresh);   // a snapshot has no RESOURCE here: BatteryAging gives the capacity back within 6 h or at the load
+                n++;
             }
             if (repairs.Count > 0)
             {
@@ -481,6 +508,14 @@ namespace Homestead.Ships
                         Set(m, "currentThrottle", "0");
                         Set(m, "manuallyOverridden", "False");
                     }
+                    else if (name == "ScoopOrbitKeeping")
+                    {
+                        // a copy of a ship that keeps its orbit with a gas scoop is off: its record is of the other ship's parts
+                        Set(m, "scoopState", "Off");
+                        Set(m, "scoopKeeping", "False");
+                        Set(m, "scoopTrialEngines", "");
+                        Set(m, "scoopStopReason", "");
+                    }
                     else if (name == "ModuleScienceExperiment")
                     {
                         Set(m, "Deployed", "False");
@@ -592,9 +627,9 @@ namespace Homestead.Ships
             {
                 if (m.GetValue("name") != BatteryModule) continue;
                 double baseCap = D(m.GetValue("baseCapacity"), -1);
-                if (baseCap > 0)
+                string res = AgedResource(pn, m, out bool known);
+                if (baseCap > 0 && known)
                 {
-                    string res = BatteryResource(pn);
                     var r = pn.GetNodes("RESOURCE").FirstOrDefault(x => x.GetValue("name") == res);
                     if (r != null && D(r.GetValue("maxAmount"), baseCap) < baseCap)
                         r.SetValue("maxAmount", baseCap.ToString("R", Inv));
@@ -608,12 +643,21 @@ namespace Homestead.Ships
             }
         }
 
-        /// <summary>The resource BatteryAging ages on this part: «resourceName» of the part's own module config (not saved in
-        /// the craft), ElectricCharge by default, as the mod's field.</summary>
-        static string BatteryResource(ConfigNode pn)
+        /// <summary>
+        /// The resource the battery module <paramref name="saved"/> of a PART node ages, as BatteryAging finds it for an unloaded ship: the
+        /// saved «agedResource» (a B9PartSwitch subtype may change it); a node from before BatteryAging 0.2.0 has none — then «resourceName» of
+        /// the part's own module config, ElectricCharge by default. <paramref name="capacityKnown"/> is false when the saved base
+        /// capacity may be in the units of another resource: no saved resource on a part that takes its capacity from itself at every
+        /// start («capacityFromPart») — it is left alone.
+        /// </summary>
+        static string AgedResource(ConfigNode pn, ConfigNode saved, out bool capacityKnown)
         {
+            capacityKnown = true;
+            string aged = saved.GetValue("agedResource");
+            if (!string.IsNullOrEmpty(aged)) return aged;
             var config = FromNode(pn).Info?.partConfig;
             var m = config?.GetNodes("MODULE").FirstOrDefault(x => x.GetValue("name") == BatteryModule);
+            capacityKnown = m == null || !Bool(m, "capacityFromPart");
             string res = m?.GetValue("resourceName");
             return string.IsNullOrEmpty(res) ? "ElectricCharge" : res;
         }

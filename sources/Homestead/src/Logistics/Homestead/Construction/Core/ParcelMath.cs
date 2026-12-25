@@ -9,7 +9,7 @@ namespace Homestead.Construction.Core
     public sealed class ParcelShip
     {
         public double CycleDays;
-        /// <summary>Its sample's leg the parcel's way, days (A -> B from its home, else B -> A).</summary>
+        /// <summary>Its sample's leg the parcel's way, days (A -> B from its home, else B -> A), with the wait for its launch window before it (ГМ11).</summary>
         public double LegDays;
         public readonly List<double> ContainersT = new List<double>();
     }
@@ -32,7 +32,7 @@ namespace Homestead.Construction.Core
         public double BiggestT;
         /// <summary>f, t a day: the whole free capacity of containers not smaller than its size (ПК11: no choice of a share).</summary>
         public double F;
-        /// <summary>The leg it waits at least, days: the longest one-way leg of the ships that carry such containers.</summary>
+        /// <summary>The leg it waits at least, days: the longest wait for a window and one-way leg of the ships that carry such containers.</summary>
         public double LegDays;
         /// <summary>T = max(leg; M ÷ f), days.</summary>
         public double Days;

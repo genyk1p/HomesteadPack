@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4 — unreleased
+
+- A long tooltip stays on the screen: near an edge it moves to where there is room for it.
+
 ## 0.4.3 — unreleased
 
 - With Surveyed Landing's ban on (its own settings, read from the game database), landing spots only in ground with SCANsat

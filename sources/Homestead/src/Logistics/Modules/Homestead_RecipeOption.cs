@@ -141,6 +141,26 @@ namespace Homestead
         [KSPField]
         public bool SurfaceOnly;
 
+        /// <summary>КТР-2 (rules_contracts.txt ЗК12): weightlessness — only at an orbital depot of any body, not on the ground.</summary>
+        [KSPField]
+        public bool OrbitOnly;
+
+        /// <summary>Why this recipe never works at the depot <paramref name="biome"/> of <paramref name="body"/>, whatever the depot has: another body
+        /// (<see cref="WorksOn"/>), the ground or the orbit; null — the place is right, or it is no question (<paramref name="biome"/> null: a planner without a
+        /// place). Asked by every door a module joins a depot by (Homestead_ConverterModule.RecipeOnBody) and before a module is paid for (Departments.ModuleBuilds,
+        /// HomeSites.Sites).</summary>
+        internal string SpotRefusal(string body, string biome)
+        {
+            if (!WorksOn(body))
+                return Localizer.Format("#LOC_Homestead_RECIPE_WRONG_BODY_MESSAGE", DisplayName, BodiesTitle);
+            if (biome == null || !SurfaceOnly && !OrbitOnly)
+                return null;
+            bool orbit = biome.StartsWith("Orbit", System.StringComparison.Ordinal);
+            if (SurfaceOnly && orbit)
+                return Localizer.Format("#LOC_Homestead_RECIPE_SURFACE_ONLY_MESSAGE", DisplayName);
+            return OrbitOnly && !orbit ? Localizer.Format("#LOC_Homestead_RECIPE_ORBIT_ONLY_MESSAGE", DisplayName) : null;
+        }
+
         /// <summary>Е4: a repository's packaging, «Metals,Dirt» — scaled by the intake the player sets (Homestead_WasteIntake, 20.2);
         /// empty — the recipe is not scaled.</summary>
         [KSPField]
@@ -316,6 +336,10 @@ namespace Homestead
             if (SurfaceOnly)
             {
                 info.AppendLine(Localizer.Format("#LOC_Homestead_RECIPE_SURFACE_ONLY"));
+            }
+            if (OrbitOnly)
+            {
+                info.AppendLine(Localizer.Format("#LOC_Homestead_RECIPE_ORBIT_ONLY"));
             }
             if (!string.IsNullOrEmpty(IntakeScaled))
             {

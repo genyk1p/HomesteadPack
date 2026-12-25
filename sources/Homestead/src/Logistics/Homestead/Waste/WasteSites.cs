@@ -23,6 +23,9 @@ namespace Homestead.Waste
         static readonly string[] DefaultWastes = { "DepletedFuel", "Actinides", "ActivatedMetal" };
         static readonly string[] DefaultIntakes = { "RepositoryHLW", "RepositoryMetal", "ReprocessingSNF" };
 
+        /// <summary>What a repository and the reprocessing give: room for the waste, not a product (the guide of the help asks).</summary>
+        internal static IEnumerable<string> Intakes => DefaultIntakes;
+
         static WasteRules _rules;
         static bool _read;
         static string _error;
@@ -145,7 +148,7 @@ namespace Homestead.Waste
         public static Dictionary<string, int> Needs(Dictionary<string, int> outputs) =>
             outputs.Where(kv => kv.Value > 0 && IsWaste(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
 
-        static int Available(IDepot depot, string resource) =>
+        internal static int Available(IDepot depot, string resource) =>
             depot?.GetResources().FirstOrDefault(s => s.ResourceName == resource)?.Available ?? 0;
 
         /// <summary>A route's id in a plan (RouteOffer.Key) and back.</summary>
@@ -155,6 +158,7 @@ namespace Homestead.Waste
         public static Valve.Core.WasteCargo EndsOf(RouteOffer offer)
         {
             var p = offer.Key.Split('|');
+            if (offer.Haul) return new Valve.Core.WasteCargo { FromBody = p[1], FromBiome = p[2], ToBody = p[1], ToBiome = p[3], Haul = true };
             return new Valve.Core.WasteCargo { FromBody = p[0], FromBiome = p[1], ToBody = p[2], ToBiome = p[3] };
         }
 
@@ -224,8 +228,10 @@ namespace Homestead.Waste
                         cut[offer] = new KeyValuePair<double, Route>(payloadFree, route);
                 }
             }
+            if (withRoutes && depot != null) offers.AddRange(RoadOffers(rules, depot, needs));
             Func<RouteOffer, string, int, double?> kgOf = (offer, res, steps) =>
             {
+                if (offer.Haul) return Routes.CargoRules.Kg(res, steps);
                 var route = RouteOf(reg, offer.Key) as Route;
                 if (route == null || Colonies.Units.Table.MassKg(res, steps) == null)
                     return null;
@@ -234,10 +240,39 @@ namespace Homestead.Waste
                 Flow.Add(cargo, res, steps);
                 return CargoKg(cargo) - before;
             };
-            var plans = WastePlanner.Plans(rules, needs, free, offers, kgOf);
+            // the roads of a network share its yards: two destinations of one plan must fit together
+            var plans = WastePlanner.Plans(rules, needs, free, offers, kgOf).Where(p =>
+            {
+                double kg = p.Cargo.Where(w => w.Route.Haul).Sum(w => w.RouteKg);
+                return p.Routes.Where(r => r.Haul).All(r => kg <= r.FreeKg + 1e-6);
+            }).ToList();
             if (plans.Count == 0)
-                refusal = HeldRefusal(rules, needs, free, offers, cut, kgOf) ?? Loc.T("#LOC_Homestead_WASTE_NOWHERE_MESSAGE", WastesText(needs));
+                refusal = HeldRefusal(rules, needs, free, offers, cut, kgOf) ?? RoadsFull(rules, needs, free, offers, kgOf) ?? Loc.T("#LOC_Homestead_WASTE_NOWHERE_MESSAGE", WastesText(needs));
             return plans;
+        }
+
+        /// <summary>ТС31: the other bases of the node's network of roads, as routes are — not on Kerbin's surface. Nothing new over a base whose recharging post has no energy.</summary>
+        static IEnumerable<RouteOffer> RoadOffers(WasteRules rules, IDepot depot, Dictionary<string, int> needs)
+        {
+            if (!Homestead.Roads.RoadSites.On || !Homestead.Roads.RoadNets.Has(depot.Body) || Colonies.Places.IsHomeSurfaceDepot(depot.Body, depot.Biome)) yield break;
+            var net = Homestead.Roads.RoadNets.Of(depot.Body);
+            if (net == null) yield break;
+            double kg = needs.Sum(n => Routes.CargoRules.Kg(n.Key, n.Value) ?? 0);
+            foreach (string to in net.Component(depot.Biome).Where(b => b != depot.Biome).OrderBy(b => b, StringComparer.Ordinal))
+            {
+                // a full network is an offer without room: the refusal then says what is in the way
+                var path = net.Path(depot.Biome, to, kg);
+                if (path.Way.Count == 0) path = net.Path(depot.Biome, to, 0);
+                var at = Valve.DebtValve.DepotOf(depot.Body, to);
+                if (at == null || path.Way.Count == 0 || Homestead.Roads.RoadHauls.PostRefusal(depot.Body, depot.Biome, path) != null) continue;
+                var there = new Dictionary<string, int>();
+                foreach (var name in rules.IntakeNames)
+                    there[name] = Math.Max(0, Available(at, name));
+                yield return new RouteOffer
+                {
+                    Key = Homestead.Roads.RoadOffer.KeyOf(depot.Body, depot.Biome, to), Haul = true, By = Homestead.Roads.RoadHauls.By(path.Way), Title = Place(depot.Body, to), FreeKg = net.MaxFlow(path.Way), DestinationFree = there,
+                };
+            }
         }
 
         /// <summary>
@@ -250,7 +285,7 @@ namespace Homestead.Waste
         {
             if (cut.Count == 0) return null;
             var whole = offers.Select(o => cut.TryGetValue(o, out var c)
-                ? new RouteOffer { Key = o.Key, Title = o.Title, FreeKg = c.Key, DestinationFree = o.DestinationFree } : o).ToList();
+                ? new RouteOffer { Key = o.Key, Haul = o.Haul, By = o.By, Title = o.Title, FreeKg = c.Key, DestinationFree = o.DestinationFree } : o).ToList();
             var plans = WastePlanner.Plans(rules, needs, free, whole, kgOf);
             if (plans.Count == 0) return null;
             var held = cut.FirstOrDefault(c => plans[0].Ways.Any(w => w.Kind == WayKind.Route && w.Route?.Key == c.Key.Key));
@@ -259,6 +294,16 @@ namespace Homestead.Waste
             Debug.Log($"[Homestead] waste: {WastesText(needs)} a day would go by {offer.Key} but the parcels on its way hold its capacity " +
                       $"({offer.FreeKg:0.###} kg free of {cut[offer].Key:0.###}) — refused (ТК15)");
             return Loc.T("#LOC_Homestead_WASTE_PARCELS_MESSAGE", WastesText(needs), Construction.Parcels.HeldText(route, offer.FreeKg));
+        }
+
+        /// <summary>No plan, but one would be found over the roads if their yards or the way itself had room: the refusal says so (a parcel often holds them for some days). Null — not that.</summary>
+        static string RoadsFull(WasteRules rules, Dictionary<string, int> needs, Dictionary<string, int> free, List<RouteOffer> offers, Func<RouteOffer, string, int, double?> kgOf)
+        {
+            var roads = offers.Where(o => o.Haul).Select(o => new RouteOffer
+                { Key = o.Key, Haul = true, By = o.By, Title = o.Title, FreeKg = double.MaxValue, DestinationFree = o.DestinationFree }).ToList();
+            if (roads.Count == 0) return null;
+            var to = WastePlanner.Plans(rules, needs, free, roads, kgOf).FirstOrDefault()?.Routes.FirstOrDefault();
+            return to == null ? null : Loc.T("#LOC_Homestead_Road_WasteFull", WastesText(needs), to.By, to.Title);
         }
 
         /// <summary>«DepletedFuel 27 г, Actinides 7 г» a day.</summary>
@@ -290,13 +335,16 @@ namespace Homestead.Waste
                     continue;
                 string how;
                 if (w.Kind == WayKind.Route)
-                    how = Loc.T("#LOC_Homestead_WASTE_BY_ROUTE", w.Route.Title, There(w.AtDestination));
+                    how = ByWay(w);
                 else
                     how = Here(w);
                 lines.Add(Loc.T("#LOC_Homestead_WASTE_LINE", w.Resource, Mass(w.Resource, w.Steps), how));
             }
             return lines;
         }
+
+        static string ByWay(Way w) => w.Route.Haul ? Loc.T("#LOC_Homestead_Road_WasteBy", w.Route.Title, There(w.AtDestination), w.Route.By)
+            : Loc.T("#LOC_Homestead_WASTE_BY_ROUTE", w.Route.Title, There(w.AtDestination));
 
         static string Here(Way w) => w.Kind == WayKind.Reprocess
             ? Loc.T("#LOC_Homestead_WASTE_TO_REPROCESSING", w.UsefulResource, Mass(w.UsefulResource, w.Useful))
@@ -322,7 +370,7 @@ namespace Homestead.Waste
             {
                 if (w.Steps <= 0)
                     continue;
-                var how = w.Kind == WayKind.Route ? Loc.T("#LOC_Homestead_WASTE_BY_ROUTE", w.Route.Title, There(w.AtDestination)) : Here(w);
+                var how = w.Kind == WayKind.Route ? ByWay(w) : Here(w);
                 ways.Add(Loc.T("#LOC_Homestead_WASTE_WAY", w.Resource, Mass(w.Resource, w.Steps), how));
             }
             free = new List<string>();
@@ -334,7 +382,7 @@ namespace Homestead.Waste
                 int left = intake != null && w.Route.DestinationFree.TryGetValue(intake, out var f) ? f : 0;
                 int units = w.AtDestination.Kind == WayKind.Reprocess ? 1
                     : rules?.IntakeOf(w.Resource)?.Units.TryGetValue(w.Resource, out var u) == true ? u : 1;
-                free.Add(Loc.T("#LOC_Homestead_WASTE_CHOICE", w.Route.Title, Mass(w.Resource, left / Math.Max(1, units)),
+                free.Add(Loc.T(w.Route.Haul ? "#LOC_Homestead_Road_WasteChoice" : "#LOC_Homestead_WASTE_CHOICE", w.Route.Title, Mass(w.Resource, left / Math.Max(1, units)),
                                Colonies.Units.Tonnes(w.Route.FreeKg)));
             }
         }
@@ -356,8 +404,10 @@ namespace Homestead.Waste
             // route — the destination's recipes of both need both there)
             foreach (var group in plan.Cargo.GroupBy(w => w.Route).ToList())
             {
-                var route = RouteOf(reg, group.Key.Key);
-                if (route == null)
+                var ends = EndsOf(group.Key);
+                var route = group.Key.Haul ? null : RouteOf(reg, group.Key.Key);
+                var destination = group.Key.Haul ? Valve.DebtValve.DepotOf(ends.ToBody, ends.ToBiome) : route?.DestinationDepot;
+                if (destination == null)
                 {
                     failed.Add($"{string.Join(", ", group.Select(w => w.Resource).ToArray())}: route {group.Key.Key} gone — the waste stays in the depot");
                     continue;
@@ -365,24 +415,27 @@ namespace Homestead.Waste
                 var carried = new List<Way>();
                 foreach (var w in group)
                 {
-                    var added = route.AddResource(w.Resource, w.Steps);
+                    // ГМ10: waste has no way — its place at the destination is taken now
+                    var added = group.Key.Haul ? Homestead.Roads.RoadHauls.Give(ends.FromBody, ends.FromBiome, ends.ToBiome, w.Resource, w.Steps, true, out _)
+                        : route is Route own ? own.AddResource(w.Resource, w.Steps, true) : route.AddResource(w.Resource, w.Steps);
                     if (added is OkNegotiationResult)
                         carried.Add(w);
                     else
                         failed.Add($"{w.Resource} {w.Steps}: route {w.Route.Key} refused ({added?.GetType().Name}" +
                                    ((added as ParcelsHoldNegotiationResult)?.Message is string held ? ": " + held : "") +
+                                   (added is Homestead.Roads.RoadRefusedNegotiationResult no ? ": " + no.Message : "") +
                                    ") — the waste stays in the depot");
                 }
                 if (carried.Count == 0)
                     continue;
                 var recipes = plan.Destination(group.Key, carried).Select(f => (IRecipe)new Recipe(f.In, f.Out)).ToList();
-                var there = route.DestinationDepot.Negotiate(recipes);
+                var there = destination.Negotiate(recipes);
                 if (went != null)
                     foreach (var w in carried)
                         went[w] = !(there is FailedNegotiationResult);
                 var what = string.Join(", ", carried.Select(w => $"{w.Resource} {w.Steps} ({w.AtDestination.Kind})").ToArray());
                 if (there is FailedNegotiationResult miss)
-                    failed.Add($"{what}: {route.DestinationBody}:{route.DestinationBiome} did not take it (" +
+                    failed.Add($"{what}: {ends.ToBody}:{ends.ToBiome} did not take it (" +
                                string.Join(", ", miss.MissingResources.Select(m => m.Key + " " + m.Value).ToArray()) +
                                ") — it arrives there and stays");
                 else
@@ -406,7 +459,7 @@ namespace Homestead.Waste
                 int need = kv.Value - (outputs.TryGetValue(kv.Key, out var o) ? o : 0);
                 if (need <= 0)
                     continue;
-                int have = Available(depot, kv.Key);
+                int have = Available(depot, kv.Key) + Roads.RoadPosts.SpareFor(depot, kv.Key, outputs.Keys);
                 if (have < need)
                     missing[kv.Key] = need - have;
             }

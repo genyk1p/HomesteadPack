@@ -10,6 +10,10 @@ namespace Homestead.Waste.Core
     {
         /// <summary>The game layer's id of the route.</summary>
         public string Key;
+        /// <summary>Over the roads between two bases of a body (ТС31), not by a route.</summary>
+        public bool Haul;
+        /// <summary>For the player, with <see cref="Haul"/>: «дорогой», «канатной линией».</summary>
+        public string By;
         /// <summary>For the player: «Mun:Lowlands #2 -> Minmus:Flats».</summary>
         public string Title;
         /// <summary>Kg a day the route can still take.</summary>

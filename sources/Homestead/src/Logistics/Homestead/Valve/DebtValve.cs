@@ -171,7 +171,7 @@ namespace Homestead.Valve
                 }
                 foreach (var kv in ValveRules.Short(c, Stream).OrderBy(x => x.Key, StringComparer.Ordinal))
                 {
-                    string title = Colonies.Units.VeinTitle(kv.Key) ?? kv.Key;
+                    string title = kv.Key == Training.Core.CourseTable.Places ? L("Places") : Colonies.Units.VeinTitle(kv.Key) ?? kv.Key;
                     string holders = Holders(reg, at, here, set, kv.Key, Stream(kv.Key).Value);
                     string line = holders.Length > 0 ? L(many ? "ShortHeldSet" : "ShortHeld", title, HomesteadUnits.Format(kv.Value), holders)
                         : L(many ? "ShortSet" : "Short", title, HomesteadUnits.Format(kv.Value));
@@ -179,17 +179,44 @@ namespace Homestead.Valve
                 }
             }
             // a route carries the waste of the whole set: their steps added up
-            foreach (var g in set.SelectMany(m => m.Cargo).GroupBy(c => $"{c.FromBody}|{c.FromBiome}|{c.ToBody}|{c.ToBiome}|{c.Resource}"))
+            foreach (var g in set.SelectMany(m => m.Cargo).GroupBy(c => $"{c.Haul}|{c.FromBody}|{c.FromBiome}|{c.ToBody}|{c.ToBiome}|{c.Resource}"))
             {
                 var cargo = g.First();
                 int steps = g.Sum(c => c.Steps);
+                if (cargo.Haul)
+                {
+                    if (Homestead.Roads.RoadHauls.Carried(cargo.FromBody, cargo.FromBiome, cargo.ToBiome, cargo.Resource) < steps)
+                        why.Add(L("RouteGone", cargo.Resource, Node(cargo.ToBody, cargo.ToBiome)));
+                    continue;
+                }
                 if (!(reg.GetRoute(cargo.FromBody, cargo.FromBiome, cargo.ToBody, cargo.ToBiome) is Route route)
                     || !route.GetResources().TryGetValue(cargo.Resource, out int has) || has < steps)
                     why.Add(L("RouteGone", cargo.Resource, Node(cargo.ToBody, cargo.ToBiome)));
             }
             string terminal = HoldsTerminal(depot, set);
             if (terminal != null) why.Add(terminal);
+            string haul = HoldsHaul(depot, set);
+            if (haul != null) why.Add(haul);
             return why.Count == 0 ? null : string.Join("\n", why.ToArray());
+        }
+
+        /// <summary>ТС24: the t·km a day the network would lack without the freight yards of the set, by what they really give (a yard waiting for its berm gives none); then the energy of the
+        /// recharging post a base with two ways or more needs once its last yard is gone.</summary>
+        static string HoldsHaul(Depot depot, IList<ModuleRecord> set)
+        {
+            int Given(string stream) => set.SelectMany(m => m.Given).Where(o => o.Key == stream).Sum(o => o.Value);
+            var less = Homestead.Roads.Core.RoadRules.Kinds.Select(k => Given(Homestead.Roads.Core.RoadRules.StreamOf(k))).ToArray();
+            if (less.All(v => v == 0) || !Homestead.Roads.RoadNets.Has(depot.Body)) return null;
+            var net = Homestead.Roads.RoadNets.Of(depot.Body);
+            if (net == null) return Homestead.Roads.RoadBuilds.L("NoRules");   // what goes over the roads is not known: the yard stays
+            var no = net.CanDropYards(new Dictionary<string, int[]> { [depot.Biome] = less });
+            if (no != null) return Homestead.Roads.RoadBuilds.L("HeldHauls", NumberFormat.Number(no.Lacks, 0, Ru), Homestead.Roads.RoadBuilds.L("Haul_" + Homestead.Roads.Core.RoadRules.IdOf(no.Kind)));
+            bool yardLeft = Homestead.Roads.Core.RoadRules.Kinds.Any(k => Homestead.Roads.RoadNets.Given(depot, k) > less[(int)k]);
+            if (yardLeft || !Homestead.Roads.Core.RoadNet.NeedsPost(false, Homestead.Roads.RoadPosts.WaysAt(depot.Body, depot.Biome))) return null;
+            string power = Homestead.Roads.RoadPosts.Power;
+            int free = Homestead.Roads.RoadPosts.FreePower(depot) + set.Sum(m => m.In.TryGetValue(power, out int v) ? v : 0) - Given(power);
+            int kw = Homestead.Roads.RoadSites.Rules.PostKW;
+            return free >= kw ? null : Homestead.Roads.RoadBuilds.L("HeldPost", kw, Math.Max(0, free));
         }
 
         static string HoldsTerminal(Depot depot, IList<ModuleRecord> set)
@@ -228,7 +255,7 @@ namespace Homestead.Valve
             int Of(IDictionary<string, int> d) => d != null && d.TryGetValue(resource, out int v) ? v : 0;
             string body = at.Body, biome = at.Biome;
             int Taken(ModuleRecord m, bool its) => (its ? Of(m.In) : 0) + m.Flows.Where(x => x.Body == body && x.Biome == biome).Sum(x => Of(x.In));
-            int Cargo(ModuleRecord m) => m.Cargo.Where(c => c.FromBody == body && c.FromBiome == biome && c.Resource == resource).Sum(c => c.Steps);
+            int Cargo(ModuleRecord m, bool haul) => m.Cargo.Where(c => c.Haul == haul && c.FromBody == body && c.FromBiome == biome && c.Resource == resource).Sum(c => c.Steps);
             try
             {
                 if (resource == "Habitation" || resource == "LifeSupport")
@@ -239,18 +266,28 @@ namespace Homestead.Valve
                 }
                 Add("Settlement", at.Needs.TryGetValue(resource, out int needs) ? needs : 0);
                 Add("Modules", at.Modules.Where(m => !set.Contains(m)).Sum(m => Taken(m, true)));
-                Add("Routes", reg.GetRoutes().Where(x => x.OriginBody == body && x.OriginBiome == biome).Sum(x => Of(x.GetResources())) - set.Sum(Cargo));
+                Add("Routes", reg.GetRoutes().Where(x => x.OriginBody == body && x.OriginBiome == biome).Sum(x => Of(x.GetResources())) - set.Sum(m => Cargo(m, false)));
+                Add("Roads", Roads.RoadHauls.GivenBy(body, biome, resource) - set.Sum(m => Cargo(m, true)));
                 Add("Hoppers", reg.GetHoppers().Where(h => ReferenceEquals(h.Depot, at)).Sum(h => Of(h.Recipe?.InputIngredients)));
                 if (resource == Solar.SolarSites.PowerResource) Add("Lines", PowerLines.GivenBy(body, biome));
+                if (resource == Roads.RoadPosts.Power) Add("Posts", Roads.RoadPosts.HeldAt(body, biome));
                 int works = ConstructionScenario.JobsOf(body, biome).Sum(j => Of(j.Booked) + (j.Build != null ? Of(j.Build.Reserved()) : 0)
-                    + (j.Upkeep != null ? Of(j.Upkeep.Reserved()) : 0)
+                    + (j.Upkeep != null ? Of(j.Upkeep.Reserved()) : 0) + (j.Way != null ? Of(j.Way.Reserved()) : 0)
                     + (resource == Jobs.FlowResource(j) ? j.Flow : 0));
                 if (YardScenario.Instance != null)
                     works += YardScenario.Instance.At(body, biome).Sum(o => Of(o.Reserved()) + Of(o.RefuelReserved()));
                 Add("Works", works);
+                Add("Ports", Ports.PortFills.HeldAt(body, biome, resource));
+                int courses = Training.TrainingScenario.Instance?.HeldAt(body, biome, resource) ?? 0;
+                if (courses > 0)
+                {
+                    known += courses;
+                    parts.Add(L("ByCourses", HomesteadUnits.Format(courses), Training.TrainingScenario.Instance.HoldersAt(body, biome, resource)));
+                }
                 Add("Brigades", ConstructionScenario.AllBrigades.Where(b => b.Body == body && b.Biome == biome).Sum(b => Of(b.Booked)));
                 Add("Acceptance", Acceptance.AcceptanceRun.HeldAt(body, biome, resource));
-                Add("Other", outgoing - known - set.Sum(m => Taken(m, here) + Cargo(m)));
+                Add("Contracts", reg.ContractSteps(body, biome, resource));
+                Add("Other", outgoing - known - set.Sum(m => Taken(m, here) + Cargo(m, false) + Cargo(m, true)));
             }
             catch (Exception e)
             {
@@ -298,6 +335,20 @@ namespace Homestead.Valve
                 var stood = new HashSet<JobRecord>(DepartmentRules.Stalled(jobs, home, now).Select(s => s.Job));
                 foreach (var s in DepartmentRules.Stalled(jobs, home, after).Where(s => !stood.Contains(s.Job)))
                     lines.Add(L("StopDept", s.Job.IsModule ? s.Job.Build.Name : yard.Find(s.Job.OrderId).Name, s.Job.Node, ModuleBuilds.Names(s.Missing)));
+            }
+            // ДО-4: the roads of the body whose builder would be left without a freight yard of their kind in its network
+            foreach (var kind in Homestead.Roads.Core.RoadRules.Kinds)
+            {
+                if (!outs.TryGetValue(Homestead.Roads.Core.RoadRules.StreamOf(kind), out int hauls)) continue;
+                var net = Homestead.Roads.RoadNets.Of(depot.Body);
+                int own = Homestead.Roads.RoadNets.Given(depot, kind);
+                if (net == null || own > hauls) continue;
+                foreach (var j in ConstructionScenario.AllJobs.Where(j => j.IsRoad && j.Body == depot.Body && Homestead.Roads.RoadsScenario.Piece(j.Way.PieceId)?.Kind == kind))
+                {
+                    var near = net.Component(j.Biome);
+                    if (near.Contains(depot.Biome) && !reg.GetDepots().Any(d => d.Body == depot.Body && d.Biome != depot.Biome && near.Contains(d.Biome) && Homestead.Roads.RoadNets.Given(d, kind) > 0))
+                        lines.Add(Homestead.Roads.RoadBuilds.L("StopRoad", j.Way.Title));
+                }
             }
             if (yard != null && outs.TryGetValue(Shipyard.LimitResource, out int limit))
             {
@@ -398,7 +449,8 @@ namespace Homestead.Valve
                 foreach (var kv in c.Outgoing) Less(streams, at, kv.Key, kv.Value, false);
             }
             foreach (var cargo in r.Cargo)
-                (reg.GetRoute(cargo.FromBody, cargo.FromBiome, cargo.ToBody, cargo.ToBiome) as Route)?.DropCargo(cargo.Resource, cargo.Steps);
+                if (cargo.Haul) Homestead.Roads.RoadHauls.DropCargo(cargo.FromBody, cargo.FromBiome, cargo.ToBiome, cargo.Resource, cargo.Steps);
+                else (reg.GetRoute(cargo.FromBody, cargo.FromBiome, cargo.ToBody, cargo.ToBiome) as Route)?.DropCargo(cargo.Resource, cargo.Steps);
             if (!string.IsNullOrEmpty(r.PlaceKey))
                 Step(r, "its one-per-biome mark", () => Colonies.OnePerBiomeScenario.Free(r.Key, r.PlaceKey));
             if (r.SolarPower >= 0 && !depot.RemoveSolarStation(r.Key, r.SolarPower))

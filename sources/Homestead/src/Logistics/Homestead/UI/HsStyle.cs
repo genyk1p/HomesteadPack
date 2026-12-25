@@ -61,6 +61,8 @@ namespace Homestead.UI
         public const float TrialsWidth = 520;
         /// <summary>Width of the screen messages window: a message wraps in about 70 characters beside its button.</summary>
         public const float MessagesWidth = 560;
+        /// <summary>The help (Help/HelpWindow): the text of a page — about 75 characters a line, as wide as its pictures; the list of pages beside it with its padding; the window.</summary>
+        public const float HelpText = 520, HelpList = 232, HelpWidth = HelpList + 1 + Pad * 2 + ScrollbarWidth + HelpText;
         /// <summary>A window is not taller than this share of the screen; past it the body scrolls.</summary>
         public const float MaxHeightShare = 0.7f;
         public const float TooltipWidth = 300;
@@ -84,6 +86,8 @@ namespace Homestead.UI
         public static readonly Color PlanWork = Hex(0xB98A3A);
         public static readonly Color PlanVessel = Hex(0x5B8DB8);
         public static readonly Color PlanDepot = Hex(0x7E8C84);
+        /// <summary>A mark of a landing place: over the ground's own colour, by half.</summary>
+        public static readonly Color PlanMark = Hex(0x8FD3FF);
         /// <summary>A reactor's zone (8.5): laid over the ground's colour, the cell keeps its own sign.</summary>
         public static readonly Color PlanZone = Hex(0x8A4E8F);
         public const float PlanZoneShare = 0.55f;
@@ -94,6 +98,16 @@ namespace Homestead.UI
         public const float PlanMap = 360, PlanKey = 12;
         /// <summary>Width of the plan's window: the map and the padding.</summary>
         public const float PlanWidth = 400;
+
+        // The map of the roads (ДО-6): the ground low, middle, high; the sea; not surveyed. The ways: a road, a ropeway, both by how full their busier side is — free, full; one being built or
+        // left half-way; the plan; the ships' routes and the power lines under them.
+        public static readonly Color MapLow = Hex(0x1E2C26), MapMiddle = Hex(0x3C5240), MapHigh = Hex(0x8C8A6C), MapSea = Hex(0x24405A), MapUnknown = Hex(0x555B58);
+        public static readonly Color MapFree = Hex(0xF2D9A0), MapFull = Hex(0xF0806E), MapBuilding = Hex(0xB98A3A), MapPlan = Hex(0x8FD3FF), MapRoute = Hex(0x7FA7C9), MapPower = Hex(0xC9B458);
+        public static readonly Color MapBase = Hex(0xEAE5D6), MapYard = Hex(0xE3B04B), MapEdge = Hex(0x101814);
+
+        // The map of the relay network (СВЗ-5): the share of the time with a link — enough for the second level, for the first, less, none; how much of the colour lies over the ground.
+        public static readonly Color[] CommSteps = { Hex(0x74B79B), Hex(0xE3C46B), Hex(0xD07A45), Hex(0x6E3038) };
+        public const float CommShare = 0.6f;
 
         /// <summary>The game's interface font, Noto Sans (no «–», «−», «→», «≈», «★», «✓», thin spaces in it).</summary>
         public static TMP_FontAsset Font => UISkinManager.TMPFont;

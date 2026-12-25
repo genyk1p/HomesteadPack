@@ -1,9 +1,9 @@
-# Credits and licenses of the Homestead pack 0.10.0
+# Credits and licenses of the Homestead pack 0.11.0
 
 The mods installed by CKAN belong to their authors, under their own licenses; none of them is inside this archive, except the changed
 files named below. They are listed at the end of this file.
 
-## Homestead 0.9.32
+## Homestead 0.9.51
 
 (c) 2026 Geny, GPL v3 (`Licenses/Homestead/GPLV3.txt`). Based on the code of Robert Palmer, (c) 2016, GPL v3: the logistics part of his
 colonization package WOLF / MKS (https://github.com/UmbraSpaceIndustries/MKS), later kept by DoktorKrogg. Not affiliated with them. The resource maps in
@@ -19,23 +19,23 @@ The telescope `GameData/Homestead/Parts/TB75M`: model and texture by simon56modd
 of all of them, as they are built here, are in the archive of sources beside this one; a link leads to the mod's own page.
 
 - **AlarmWarpGuard** 0.2.0, MIT: https://github.com/genyk1p/AlarmWarpGuard
-- **BatteryAging** 0.1.4, MIT: not released on its own
+- **BatteryAging** 0.2.0, MIT: not released on its own
 - **ClearAlarmNames** 0.1.0, MIT: https://github.com/genyk1p/ClearAlarmNames
 - **CryoCooling** 0.1.1, MIT: not released on its own
 - **ExperimentAlarm** 0.1.1, MIT: https://github.com/genyk1p/ExperimentAlarm
-- **FlightSheet** 0.4.3, GPL v3: not released on its own
+- **FlightSheet** 0.4.4, GPL v3: not released on its own
 - **IdleGimbalLock** 0.1.0, MIT: https://github.com/genyk1p/IdleGimbalLock
 - **KerbinNuclearBan** 0.5.2, MIT: not released on its own
-- **LauncherRating** 0.2.0, GPL v3: https://github.com/genyk1p/LauncherRating
+- **LauncherRating** 0.2.1, GPL v3: https://github.com/genyk1p/LauncherRating
 - **MagBootsClickFix** 0.1.0, MIT: not released on its own
 - **MechJebTweaks** 0.2.2, GPL v3: https://github.com/genyk1p/MechJebTweaks
 - **MonitorFilterSave** 0.3.0, MIT: not released on its own
-- **NearbyTransfer** 0.1.2, GPL v3: not released on its own
+- **NearbyTransfer** 0.1.3, GPL v3: not released on its own
 - **NightKSCFix** 0.1.0, MIT: not released on its own
 - **PartTitleSearch** 0.1.1, MIT: https://github.com/genyk1p/PartTitleSearch
 - **PortWeld** 0.1.2, GPL v3: not released on its own
-- **RelayFormation** 0.3.0, GPL v3: https://github.com/genyk1p/RelayFormation
-- **ScanChecklist** 0.1.1, GPL v3: not released on its own
+- **RelayFormation** 0.3.1, GPL v3: https://github.com/genyk1p/RelayFormation
+- **ScanChecklist** 0.1.2, GPL v3: not released on its own
 - **SurveyedLanding** 0.1.1, GPL v3: not released on its own
 - **UniAdapter** 0.7.0, MIT: https://github.com/genyk1p/UniAdapter
 - **WiderPAW** 0.1.0, MIT: https://github.com/genyk1p/WiderPAW
@@ -64,9 +64,9 @@ Both are for non-commercial use, under the licenses named; the changes are under
 
 ## Sources
 
-`HomesteadPack-0.10.0-source.zip`, offered beside this archive, holds the sources of everything built here: `Homestead` (commit d384c1b198),
-`KSP-Interstellar-Extended` (the fork of KSP Interstellar Extended and Interstellar Fuel Switch, commit 477de81725) and our small mods
-(commit c5a2ce01c8). If you pass this archive on, pass the sources on with it.
+`HomesteadPack-0.11.0-source.zip`, offered beside this archive, holds the sources of everything built here: `Homestead` (commit bac9ed577a),
+`KSP-Interstellar-Extended` (the fork of KSP Interstellar Extended and Interstellar Fuel Switch, commit 272cac0ae2) and our small mods
+(commit d16aa2aa26). If you pass this archive on, pass the sources on with it.
 
 ## Mods installed by CKAN
 

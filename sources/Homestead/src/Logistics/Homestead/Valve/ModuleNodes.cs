@@ -58,6 +58,7 @@ namespace Homestead.Valve
                 cn.AddValue("toBiome", c.ToBiome ?? "");
                 cn.AddValue("resource", c.Resource ?? "");
                 cn.AddValue("steps", c.Steps);
+                if (c.Haul) cn.AddValue("haul", true);
             }
         }
 
@@ -110,6 +111,7 @@ namespace Homestead.Valve
                 if (string.IsNullOrEmpty(c.FromBody) || string.IsNullOrEmpty(c.FromBiome) || string.IsNullOrEmpty(c.ToBody)
                     || string.IsNullOrEmpty(c.ToBiome) || string.IsNullOrEmpty(c.Resource) || !Int(cn, "steps", out c.Steps) || c.Steps <= 0)
                     error = "a CARGO that does not read";
+                cn.TryGetValue("haul", ref c.Haul);
                 r.Cargo.Add(c);
             }
             return error == null ? r : null;

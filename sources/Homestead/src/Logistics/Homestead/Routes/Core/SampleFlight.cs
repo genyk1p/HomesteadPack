@@ -79,12 +79,46 @@ namespace Homestead.Routes.Core
         public string BrokenBy;
         /// <summary>The planet of depot A: the body going round the star (no depot is at a star, А7).</summary>
         public string OriginPlanet;
-        /// <summary>Universal time of the connection at A and at B, s.</summary>
-        public double StartUT, ArriveUT;
+        /// <summary>Universal time of the connection at A, s.</summary>
+        public double StartUT;
+        /// <summary>When the ship came to B, and back to A (Ф1, ГМ2, ГМ15а; todo/freight-tz.md): since when it has been without a break at the depot
+        /// it connects to (<see cref="PlaceUT"/>) — waiting there for a bed or for fuel before the button is no way; the moment of the button when
+        /// that is not known. <see cref="EndUT"/> — NaN until the sample is being scored (<see cref="Finish"/>).</summary>
+        public double ArriveUT, EndUT = double.NaN;
+        /// <summary>When each leg left (<see cref="Departure"/>): [0] from A, known once at B; [1] from B, once back at A. NaN — not known: a sample
+        /// started before 0.9.37; its leg counts from the connection (<see cref="LegFrom"/>).</summary>
+        public readonly double[] DepartUT = { double.NaN, double.NaN };
+        /// <summary>The last moment at the depot each leg leaves; NaN — never seen there.</summary>
+        public readonly double[] AtDepotUT = { double.NaN, double.NaN };
+        /// <summary>This leg: the last moment the ship was held by a body — stood on it, or went round it without thrust for
+        /// <see cref="CoastS"/> on an orbit all inside its sphere of influence; by the body's name. For a pair with a launch window: one waits
+        /// for it in an orbit too.</summary>
+        public readonly Dictionary<string, double> BoundUT = new Dictionary<string, double>(StringComparer.Ordinal);
+        /// <summary>The place the ship is at, «body:biome» as the depots' names go (a base's name inside its circle, «Orbit» — a node's band), and
+        /// since when; null — not seen yet.</summary>
+        public string PlaceKey;
+        public double PlaceUT = double.NaN;
+        /// <summary>Where it stood at the last look, degrees; NaN — in the air or in space (the module tells a base founded round a standing ship
+        /// from a ship that drove into one by it).</summary>
+        public double StoodLat = double.NaN, StoodLon = double.NaN;
+        /// <summary>Since when the engines are silent.</summary>
+        public double CoastFrom = double.NaN;
+        /// <summary>A pause of the thrust this long, s, is waiting in an orbit and not a pause between burns (ГМ2: 6 hours).</summary>
+        public const double CoastS = 6 * 3600;
+        private double _coastDv;
+        private string _nextPlace;
+        private double _nextPlaceUT;
         /// <summary>Crew on board at A.</summary>
         public int Crew;
         /// <summary>Dry mass of every part at A, t, by the part's persistent id.</summary>
         public readonly Dictionary<uint, double> StartDry = new Dictionary<uint, double>();
+        /// <summary>The same parts' prices and names (ГМ13, ГМ14: one that does not come back is paid whole, every flight); empty — a sample begun before
+        /// 0.9.39.</summary>
+        public readonly Dictionary<uint, StartPart> StartParts = new Dictionary<uint, StartPart>();
+        /// <summary>What its nodes wore on the way (Ф3-1).</summary>
+        public readonly SampleWear Wear = new SampleWear();
+        /// <summary>The wear is counted from the connection to A; false — from the load of a sample begun before 0.9.39.</summary>
+        public bool WearWhole = true;
         /// <summary>Units burned, by resource: [0] — leg A -> B, [1] — leg B -> A.</summary>
         public readonly Dictionary<string, double>[] Burned = { new Dictionary<string, double>(), new Dictionary<string, double>() };
         /// <summary>Units that came into the tanks on the way, by resource, per leg (not paid).</summary>
@@ -139,7 +173,7 @@ namespace Homestead.Routes.Core
         {
             Reset();
             Phase = SamplePhase.Out;
-            StartUT = ut;
+            StartUT = AtDepotUT[0] = CoastFrom = ut;
             OriginPlanet = originPlanet;
             Crew = crew;
             foreach (var p in dry)
@@ -148,14 +182,112 @@ namespace Homestead.Routes.Core
                 _last[t.Key] = t.Value;
         }
 
-        /// <summary>Connected at B: leg 1 starts. False — not flying to B now.</summary>
-        public bool ArriveAtDestination(double ut)
+        /// <summary>Connected at B: leg 1 starts. False — not flying to B now. <paramref name="place"/> — the depot's key (as <see cref="PlaceKey"/>);
+        /// <paramref name="windowChain"/> — the bodies the ship may wait for its launch window at: from A's body up to the window's, null — the pair
+        /// has no window.</summary>
+        public bool ArriveAtDestination(double now, string place = null, IEnumerable<string> windowChain = null)
         {
             if (Phase != SamplePhase.Out)
                 return false;
+            DepartUT[0] = Departure(AtDepotUT[0], BoundUT, windowChain);
+            ArriveUT = Later(Came(place, now), DepartUT[0]);
             Phase = SamplePhase.Back;
-            ArriveUT = ut;
+            BoundUT.Clear();
+            AtDepotUT[1] = CoastFrom = now;
+            _coastDv = DeltaV[1];
             return true;
+        }
+
+        /// <summary>Back at A and being scored: when the way back left and ended. Asked again at every try — the ship may wait at A for its scoring.</summary>
+        public void Finish(double now, string place, IEnumerable<string> windowChain)
+        {
+            if (Phase != SamplePhase.Back)
+                return;
+            DepartUT[1] = Departure(AtDepotUT[1], BoundUT, windowChain);
+            EndUT = Later(Later(Came(place, now), DepartUT[1]), ArriveUT);
+        }
+
+        private double Came(string place, double now) => place != null && place == PlaceKey && PlaceUT <= now ? PlaceUT : now;
+
+        private static double Later(double a, double b) => b > a ? b : a;   // b may be NaN
+
+        /// <summary>
+        /// When a leg left (ГМ2): the last moment at its depot; with a launch window — or the last one it was held by a body of
+        /// <paramref name="windowChain"/> (null — no window), whichever is later: a window between moons or planets is waited for in a low orbit too,
+        /// and without one another orbit is already the way. The last, not the first after the connection: a ship that came back to the base, or
+        /// jumped inside its biome, has not left yet. NaN — the ship was never seen at the depot.
+        /// </summary>
+        public static double Departure(double atDepotUT, IReadOnlyDictionary<string, double> boundUT, IEnumerable<string> windowChain)
+        {
+            double left = atDepotUT;
+            if (!double.IsNaN(left) && windowChain != null)
+                foreach (string body in windowChain)
+                    if (boundUT.TryGetValue(body, out double ut) && ut > left)
+                        left = ut;
+            return left;
+        }
+
+        /// <summary>Both departures are known: the flight counts leg by leg (RouteCycle.FlightDays).</summary>
+        public bool DeparturesKnown => !double.IsNaN(DepartUT[0]) && !double.IsNaN(DepartUT[1]);
+
+        /// <summary>From when a leg counts, UT: its departure, else the connection at its depot.</summary>
+        public double LegFrom(int leg) => !double.IsNaN(DepartUT[leg]) ? DepartUT[leg] : leg == 0 ? StartUT : ArriveUT;
+
+        /// <summary>Since when the ship is on its way now, for the player: the last moment at the depot of this leg.</summary>
+        public double OnWaySince => !double.IsNaN(AtDepotUT[Leg]) ? AtDepotUT[Leg] : Leg == 0 ? StartUT : ArriveUT;
+
+        // ------------------------------------------------------------ where the ship is (Ф1), fed by the module once a second
+
+        /// <summary>The ship is at the depot this leg leaves.</summary>
+        public void AtDepot(double ut)
+        {
+            if (Recording)
+                AtDepotUT[Leg] = ut;
+        }
+
+        /// <summary>After this frame's thrust: any Δv since the last call ends the pause of the engines.</summary>
+        public void Coast(double ut)
+        {
+            if (!Recording)
+                return;
+            if (double.IsNaN(CoastFrom) || DeltaV[Leg] > _coastDv + 1e-9)
+                CoastFrom = ut;
+            _coastDv = DeltaV[Leg];
+        }
+
+        /// <summary>The ship at <paramref name="body"/>, a body its leg may wait for a window at: landed, or in an orbit (eccentricity, apoapsis
+        /// radius, the sphere of influence, m).</summary>
+        public void Bound(string body, double ut, bool landed, double ecc, double apR, double soi)
+        {
+            if (Recording && (landed || ecc < 1 && apR > 0 && apR < soi && ut - CoastFrom >= CoastS))
+                BoundUT[body] = ut;
+        }
+
+        /// <summary>
+        /// The place now (<see cref="PlaceKey"/>); null or empty — no answer (a hop, a band that could not be told): the place stays. Another
+        /// place counts from the first of two looks in a row that see it. <paramref name="renamed"/> — the ship has not moved, its ground got
+        /// another name (a base founded round it): the same place.
+        /// </summary>
+        public void Place(string key, double ut, bool renamed)
+        {
+            if (!Recording || string.IsNullOrEmpty(key))
+                return;
+            if (key == PlaceKey || renamed && PlaceKey != null && _nextPlace == null)   // a second look at new ground is not a new name
+            {
+                PlaceKey = key;
+                _nextPlace = null;
+            }
+            else if (key == _nextPlace)
+            {
+                PlaceKey = key;
+                PlaceUT = _nextPlaceUT;
+                _nextPlace = null;
+            }
+            else
+            {
+                _nextPlace = key;
+                _nextPlaceUT = ut;
+            }
         }
 
         /// <summary>Docking or a transfer from another vessel (<paramref name="by"/>): the sample no longer counts. Nothing
@@ -168,16 +300,30 @@ namespace Homestead.Routes.Core
             BrokenBy = by;
         }
 
+        /// <summary>What it has recorded so far — burned, filled, in the tanks — names <paramref name="resource"/>.</summary>
+        public bool Names(string resource) =>
+            _last.ContainsKey(resource) || Propellants.Contains(resource) || FilledAway?.ContainsKey(resource) == true
+            || Burned.Concat(Filled).Any(d => d.ContainsKey(resource));
+
         public void Reset()
         {
             Phase = SamplePhase.None;
             BrokenBy = null;
             OriginPlanet = null;
             StartUT = ArriveUT = 0;
+            EndUT = PlaceUT = StoodLat = StoodLon = CoastFrom = double.NaN;
+            PlaceKey = _nextPlace = null;
+            _coastDv = 0;
+            BoundUT.Clear();
             Crew = 0;
             StartDry.Clear();
+            StartParts.Clear();
+            Wear.Clear();
+            WearWhole = true;
+            _excused.Clear();
             for (int i = 0; i < 2; i++)
             {
+                DepartUT[i] = AtDepotUT[i] = double.NaN;
                 Burned[i].Clear();
                 Filled[i].Clear();
                 DeltaV[i] = 0;
@@ -259,8 +405,29 @@ namespace Homestead.Routes.Core
             }).Select(p => p.Key).OrderBy(r => r, StringComparer.Ordinal).ToList();
         }
 
+        /// <summary>So many units of the resource leave the tanks for a maintenance, not as fuel (ГМ18): the next falls up to that are not burned — the route
+        /// pays what was worn by itself.</summary>
+        public void Excuse(string resource, double units)
+        {
+            if (Recording && units > 0)
+                Add(_excused, resource, units);
+        }
+
+        private readonly Dictionary<string, double> _excused = new Dictionary<string, double>(StringComparer.Ordinal);
+
         private void Change(string resource, double d)
         {
+            if (d < 0 && _excused.Count > 0 && _excused.TryGetValue(resource, out double free))
+            {
+                double take = Math.Min(free, -d);
+                if (free - take > 1e-9)
+                    _excused[resource] = free - take;
+                else
+                    _excused.Remove(resource);
+                d += take;
+                if (d > -1e-9)
+                    return;   // the rounding of the tanks
+            }
             if (d < 0)
             {
                 Add(Burned[Leg], resource, -d);
@@ -466,8 +633,29 @@ namespace Homestead.Routes.Core
             set("originPlanet", OriginPlanet ?? "");
             set("startUT", StartUT.ToString("R", Inv));
             set("arriveUT", ArriveUT.ToString("R", Inv));
+            set("departUT", Two(DepartUT[0], DepartUT[1]));
+            set("atDepot", Two(AtDepotUT[0], AtDepotUT[1]));
+            if (PlaceKey != null)
+            {
+                set("place", PlaceKey + "=" + PlaceUT.ToString("R", Inv));
+                set("stood", Two(StoodLat, StoodLon));
+            }
+            // saved between the two looks at new ground: without it the first look after the load would take the ground for renamed (Place)
+            if (_nextPlace != null)
+                set("nextPlace", _nextPlace + "=" + _nextPlaceUT.ToString("R", Inv));
+            set("coastFrom", CoastFrom.ToString("R", Inv));
+            set("bound", Write(BoundUT));
             set("crew", Crew.ToString(Inv));
             set("startDry", string.Join(",", StartDry.Select(p => p.Key.ToString(Inv) + ":" + p.Value.ToString("R", Inv))));
+            // part names have neither ',' nor ':'
+            set("startParts", string.Join(",", StartParts.Select(p => p.Key.ToString(Inv) + ":" + p.Value.Cost.ToString("R", Inv) + ":" + p.Value.Name)));
+            set("wear", Wear.Save());
+            if (Wear.Started)
+                set("wearStarted", "True");
+            if (!WearWhole)
+                set("wearWhole", "False");
+            if (_excused.Count > 0)
+                set("excused", Write(_excused));
             for (int i = 0; i < 2; i++)
             {
                 set("burned" + i, Write(Burned[i]));
@@ -512,6 +700,15 @@ namespace Homestead.Routes.Core
             OriginPlanet = Empty(get("originPlanet"));
             StartUT = Number(get, "startUT");
             ArriveUT = Number(get, "arriveUT");
+            // optional (not an error): a sample started before 0.9.37 does not know when it left — its leg counts from the connection
+            Two(get, "departUT", out DepartUT[0], out DepartUT[1]);
+            Two(get, "atDepot", out AtDepotUT[0], out AtDepotUT[1]);
+            Two(get, "stood", out StoodLat, out StoodLon);
+            KeyAt(get, "place", out PlaceKey, out PlaceUT);
+            KeyAt(get, "nextPlace", out _nextPlace, out _nextPlaceUT);
+            CoastFrom = get("coastFrom") == null ? double.NaN : Number(get, "coastFrom");
+            if (get("bound") != null)
+                Read(get("bound"), BoundUT, "bound");
             Crew = (int)Number(get, "crew");
             foreach (var item in Items(get("startDry")))
             {
@@ -524,6 +721,22 @@ namespace Homestead.Routes.Core
             }
             if (StartDry.Count == 0)
                 Error("startDry");
+            // optional (not an error): a sample started before 0.9.39 — its wear counts from now
+            foreach (var item in Items(get("startParts")))
+            {
+                string[] f = item.Split(':');
+                if (f.Length == 3 && uint.TryParse(f[0], NumberStyles.Integer, Inv, out uint id) && double.TryParse(f[1], NumberStyles.Float, Inv, out double cost))
+                    StartParts[id] = new StartPart { Cost = cost, Name = f[2] };
+                else
+                    Error("startParts");
+            }
+            string wear = get("wear");
+            WearWhole = wear != null && get("wearWhole") != "False";
+            if (!Wear.Load(wear))
+                Error("wear");
+            Wear.Started = get("wearStarted") == "True";
+            if (get("excused") != null)
+                Read(get("excused"), _excused, "excused");
             for (int i = 0; i < 2; i++)
             {
                 Read(get("burned" + i), Burned[i], "burned" + i);
@@ -571,7 +784,46 @@ namespace Homestead.Routes.Core
             _known = sit[0];
             _flying = sit[1];
             _inAtmosphere = sit[2];
+            _coastDv = DeltaV[Leg];
             return true;
+        }
+
+        private static string Two(double a, double b) => a.ToString("R", Inv) + ":" + b.ToString("R", Inv);
+
+        /// <summary>Two numbers of an optional value (NaN is one of them: «not known»); missing — both NaN, unreadable — the same and the key in
+        /// <see cref="LoadErrors"/>.</summary>
+        private void Two(Func<string, string> get, string key, out double a, out double b)
+        {
+            a = b = double.NaN;
+            string s = get(key);
+            if (s == null)
+                return;
+            string[] two = s.Split(':');
+            if (two.Length == 2 && double.TryParse(two[0], NumberStyles.Float, Inv, out double x) && double.TryParse(two[1], NumberStyles.Float, Inv, out double y))
+            {
+                a = x;
+                b = y;
+            }
+            else
+                Error(key);
+        }
+
+        /// <summary>An optional «key=UT»; missing — null and NaN, unreadable — the same and the key in <see cref="LoadErrors"/>.</summary>
+        private void KeyAt(Func<string, string> get, string key, out string name, out double ut)
+        {
+            name = null;
+            ut = double.NaN;
+            string s = get(key);
+            if (s == null)
+                return;
+            int e = s.LastIndexOf('=');
+            if (e > 0 && double.TryParse(s.Substring(e + 1), NumberStyles.Float, Inv, out double v))
+            {
+                name = s.Substring(0, e);
+                ut = v;
+            }
+            else
+                Error(key);
         }
 
         private void Error(string key)

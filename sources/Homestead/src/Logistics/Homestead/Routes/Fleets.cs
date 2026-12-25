@@ -52,6 +52,8 @@ namespace Homestead.Routes
 
         /// <summary>The colony line of the month report the fleets' virtual launch fees go to (FinanceScenario.AccrueWolf).</summary>
         public const string FeesLine = "route_fees";
+        /// <summary>The line of their maintenance on Kerbin (ГМ14).</summary>
+        public const string ServiceLine = "route_service";
 
         /// <summary>
         /// Null — the colonies may take <paramref name="addPerDay"/> funds a day more of launch fees, which the obligations the
@@ -72,7 +74,8 @@ namespace Homestead.Routes
                 case Finance.Core.Obligations.Refusal.Minus:
                     return UI.HsText.Format("#LOC_Homestead_ROUTE_FLEET_FEE_MINUS", Funds(addPerMonth));
                 case Finance.Core.Obligations.Refusal.AboveThreshold:
-                    return UI.HsText.Format("#LOC_Homestead_ROUTE_FLEET_FEE_THRESHOLD", Funds(addPerMonth), Funds(taken), Funds(allowed));
+                    return UI.HsText.Format("#LOC_Homestead_ROUTE_FLEET_FEE_THRESHOLD", Funds(addPerMonth), Funds(taken), Funds(allowed))
+                        + Finance.FinanceScenario.FirstContractHint(allowed, taken) + Training.TrainingScenario.PromisedText();
                 case Finance.Core.Obligations.Refusal.Unknown:
                     return Localizer.Format("#LOC_Homestead_ROUTE_FLEET_FEE_UNKNOWN");
                 default:
@@ -114,7 +117,15 @@ namespace Homestead.Routes
 
         public static string Missing(IDepot depot, Dictionary<string, int> missing) =>
             Localizer.Format("#LOC_Homestead_ROUTE_FLEET_MISSING", $"{depot.Body}:{depot.Biome}",
-                string.Join(", ", missing.OrderBy(m => m.Key, StringComparer.Ordinal).Select(m => Title(m.Key) + " " + Amount(m.Key, m.Value))));
+                string.Join(", ", missing.OrderBy(m => m.Key, StringComparer.Ordinal).Select(m => Title(m.Key) + " " + Amount(m.Key, m.Value) + OnWay(depot, m.Key))));
+
+        /// <summary>« (в пути ещё N — date)»: what of the resource comes to the depot, by the nearest arrival; "" — nothing.</summary>
+        static string OnWay(IDepot depot, string resource)
+        {
+            var orders = Registry?.CargoOnWayTo(depot.Body, depot.Biome).Where(p => p.Value.Resource == resource).Select(p => p.Value).ToList();
+            return orders == null || orders.Count == 0 ? ""
+                : " " + Localizer.Format("#LOC_Homestead_ROUTE_FLEET_ONWAY", Amount(resource, orders.Sum(o => o.Steps)), KSPUtil.PrintDate(orders[0].ArrivesUT, false));
+        }
 
         public static string NoDepot(string key) => Localizer.Format("#LOC_Homestead_ROUTE_FLEET_NO_DEPOT", key);
 
@@ -216,6 +227,14 @@ namespace Homestead.Routes
         {
             _summary = summary;
             _summaryTitle = title;
+            try
+            {
+                Ports.PortFills.End(v);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[Homestead] routes: the refuelling of {v.vesselName} by its fuel port not ended — it ends when the ship is not found: {e}");
+            }
             Debug.Log($"[Homestead] routes: {v.vesselName} ({v.id:N}) leaves for its route: saving and going to the Space Center");
             // Not from inside the button's call: it may come in a physics frame (a part's action from an action group, kRPC),
             // and a scene change asked there leaves FlightGlobals «ready» with the old active vessel — the Space Center then
@@ -364,11 +383,11 @@ namespace Homestead.Routes
             var snap = reg.LeadOf(ship).Snapshots[ship.Id];
             if (!reg.RemoveShip(ship, true, out _, out string failure))
                 return failure;
-            if (SurfaceReturn.ToList(snap))
-                return IntoList(reg, ship, snap);
+            var copy = AfterRoute(ship, snap);
+            if (SurfaceReturn.ToList(copy))
+                return IntoList(reg, ship, copy);
             Vessel back;
-            // the crew in their seats of a copy (RouteCrew.Prepare: off assignment, a seat of a kerbal gone — empty)
-            var copy = snap.CreateCopy();
+            // the crew in their seats of the copy (RouteCrew.Prepare: off assignment, a seat of a kerbal gone — empty)
             copy.RemoveNodes(SurfaceReturn.CraftNode);
             double movedM = 0, reachM = 0;
             if (SurfaceReturn.OnGround(copy))
@@ -612,6 +631,39 @@ namespace Homestead.Routes
                 Colonies.Units.Tonnes(Waste.WasteSites.CargoKg(r.GetResources())));
         }
 
+        /// <summary>A copy of the ship's snapshot as it leaves the route now: the time stamps of its modules later by the time in the
+        /// route (<see cref="NodeTimes"/>) — of its own parts, of those in its containers and of the craft kept for the list.</summary>
+        static ConfigNode AfterRoute(FleetShip ship, ConfigNode snap)
+        {
+            var copy = snap.CreateCopy();
+            double spent = Finance.FinanceScenario.Now() - ship.InRouteSince;
+            int moved = MoveTimes(copy, spent);
+            Debug.Log($"[Homestead] routes: «{ship.Name}» ({ship.Id}): {Math.Max(0, spent) / DaySeconds:F1} days in the route, the time stamps of {moved} modules " +
+                      "moved by them");
+            return copy;
+        }
+
+        static int MoveTimes(ConfigNode n, double seconds)
+        {
+            int moved = 0;
+            foreach (ConfigNode child in n.nodes)
+            {
+                if (child.name == "MODULE")
+                {
+                    bool any = false;
+                    foreach (string field in NodeTimes.Stamps(child.GetValue("name")).Concat(NodeTimes.CatchUp))
+                        if (NodeTimes.Move(child.GetValue(field), seconds, out string later))
+                        {
+                            child.SetValue(field, later);
+                            any = true;
+                        }
+                    if (any) moved++;
+                }
+                moved += MoveTimes(child, seconds);
+            }
+            return moved;
+        }
+
         /// <summary>
         /// The snapshot back in the game as a vessel (Game.AddVessel). Its ids are its own (its vessel left the game): new ones
         /// only where something now has them — the vessel's Guid and persistent id, a part's flight id (then the vessel's
@@ -730,6 +782,7 @@ namespace Homestead.Routes
                 return "no such ship, or the vessel is not loaded";
             var snap = Snapshot(v, ship.Crew > 0);
             lead.Snapshots[shipId] = snap;
+            ship.ScoredUT = Finance.FinanceScenario.Now();   // its stamps are of now (AfterRoute)
             MissingParts.Remove(shipId);
             return $"«{ship.Name}»: {snap.GetValue("sit")} at {snap.GetValue("lat")}, {snap.GetValue("lon")}, alt {snap.GetValue("alt")}; " +
                    $"craft for the list: {(SurfaceReturn.ToList(snap) ? "kept" : "none")}";
@@ -804,6 +857,22 @@ namespace Homestead.Routes
                 return "no route";
             var r = steps >= 0 ? route.AddResource(resource, steps) : route.RemoveResource(resource, -steps);
             return r is ParcelsHoldNegotiationResult held ? r.GetType().Name + ": " + held.Message : r?.GetType().Name ?? "null";
+        }
+
+        /// <summary>Test: the cargo of every route on its way and when more of it would come, days from now.</summary>
+        public static string McpOrders()
+        {
+            var reg = Registry;
+            if (reg == null)
+                return "no registry";
+            double now = Finance.FinanceScenario.Now();
+            string D(double ut) => ((ut - now) / DaySeconds).ToString("F4", System.Globalization.CultureInfo.InvariantCulture);
+            return string.Join("\n", reg.GetRoutes().OfType<Route>().Select(r =>
+                $"{r.OriginBody}:{r.OriginBiome} -> {r.DestinationBody}:{r.DestinationBiome}: {r.CargoKg:F0} of {r.Payload} kg; all [" +
+                string.Join(", ", r.GetResources().Select(p => p.Key + " " + p.Value).ToArray()) + "]; on the way [" +
+                string.Join(", ", r.OnWay.All.Select(o => $"{o.Resource} {o.Steps} in {D(o.ArrivesUT)} d").ToArray()) + "]; carriers [" +
+                string.Join(", ", CargoCarriers.Of(r, now).OrderBy(c => c.ArrivesUT).Select(c => $"{c.KgPerDay:F1} kg/d in {D(c.ArrivesUT)} d (way {c.LegDays:F3}" +
+                    $"{(double.IsNaN(c.OpensUT) ? "" : ", window in " + D(c.OpensUT))})").ToArray()) + "]").ToArray());
         }
     }
 

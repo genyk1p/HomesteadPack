@@ -9,7 +9,7 @@ namespace Homestead.Construction
 {
     /// <summary>
     /// «Отнести» (ECONOMY_draft.txt 24.11, Р89, Р92; stage 7, portion 7-2в): a vessel with no kerbal aboard, or debris, standing in a
-    /// square of a work of the node's queue pauses that work (JobsSlab.SquaresWait, LookAtSlab — the window's button under it); the
+    /// square of a work of the node's queue (or on a landing pad or a mark: ПЛ16) pauses that work (JobsSlab.SquaresWait, LookAtSlab — the window's button under it); the
     /// brigades carry it «по координатам» to the nearest place outside the works where every cell it holds is free and dry (Core/CarryRules,
     /// within 300 m, inside the base's circle). A vessel afloat is not carried (the brigades carry off the ground). The work: the vessel's tonnes in CP·days (Р40 «время = масса ÷ CP»), heavier than the
     /// brigades lift — it waits for a crane (Р52 б). A vessel with kerbals aboard goes by itself (no carry); so does the active one (the
@@ -47,7 +47,7 @@ namespace Homestead.Construction
             if (v.Active) return Localizer.Format("#LOC_Homestead_Carry_Active", v.Name);
             if (v.Splashed) return Localizer.Format("#LOC_Homestead_Carry_Splashed", v.Name);
             if (CarryOf(v.Id) != null) return Localizer.Format("#LOC_Homestead_Carry_Already", v.Name);
-            if (!v.Cells.Any(BasePlan.WorkCells(body, biome).Contains)) return Localizer.Format("#LOC_Homestead_Carry_NotInSquare", v.Name);
+            if (!BasePlan.InTheWay(body, biome, v)) return Localizer.Format("#LOC_Homestead_Carry_NotInSquare", v.Name);
             var (live, proto) = BasePlan.Locate(v.Id);
             mass = BasePlan.MassOf(live, proto);
             if (!(mass > 0) || double.IsInfinity(mass))
@@ -136,7 +136,7 @@ namespace Homestead.Construction
                 return null;
             }
             Brigades.SeenKey(key);
-            if (!v.Cells.Any(BasePlan.WorkCells(j.Body, j.Biome).Contains))
+            if (!BasePlan.InTheWay(j.Body, j.Biome, v))
             {
                 gone = Localizer.Format("#LOC_Homestead_Carry_GoneFree");
                 return null;
@@ -259,7 +259,7 @@ namespace Homestead.Construction
             var site = BasePlan.SiteOf(j.Body, j.Biome);
             var b = FlightGlobals.GetBodyByName(j.Body);
             var taken = BasePlan.TakenOf(j.Body, j.Biome, site, b, j.VesselId);
-            var shift = CarryRules.Shift(v.Cells, c => PlanGrid.Inside(c, site.Radius) && taken.Free(c) && !BasePlan.Wet(b, site, c), CarryRings);
+            var shift = CarryRules.Shift(v.Cells, c => PlanGrid.Inside(c, site.Radius) && taken.Free(c) && !taken.Marks.Contains(c) && !BasePlan.Wet(b, site, c), CarryRings);
             if (shift == null)
             {
                 CarryWait(j, Localizer.Format("#LOC_Homestead_Carry_NoRoom", v.Name));

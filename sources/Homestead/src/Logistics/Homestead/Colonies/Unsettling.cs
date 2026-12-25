@@ -43,6 +43,8 @@ namespace Homestead.Colonies
         {
             if (!r.Crew) return L("NotCrew");
             if (r.Kerbal == null || !r.Whole) return L("Unread");
+            string course = Training.TrainingScenario.BusyAt(depot.Body, depot.Biome, r.Name, true);   // ТУ11: he learns or teaches
+            if (course != null) return course;
             string points = r.Trait + Homestead_CrewModule.CREW_RESOURCE_SUFFIX;
             // А8, ФН57: a medic's points held for the settlement's needs do not hold him
             int lack = UnsettleRules.Lacking(r.Points, Free(depot, points) + Settlements.Lets(depot, points));
@@ -133,7 +135,11 @@ namespace Homestead.Colonies
                     guest.RestHeldUT = UnsettleRules.RestHeldAt(r.SettledAt, depot.Modules.Where(m => m.Berm == Radiation.Core.Berm.Unshielded).Min(m => m.Ut));
                 PassengersScenario.Instance.GuestList.Add(guest);
             }
-            else RouteCrew.OffAssignment(k);
+            else
+            {
+                RouteCrew.OffAssignment(k);
+                Guests.CloseJournal(k);   // he came with a ship that joined the node: its flight counts now
+            }
             if (r.Rep > 0 && Reputation.Instance != null)
                 Reputation.Instance.SetReputation((float)UnsettleRules.RepAfter(Reputation.Instance.reputation, r.Rep), TransactionReasons.None);
             Debug.Log($"[Homestead] colonies: {r.Name} ({r.Trait} {r.Level}, {r.Points} crew points) left {node} after " +
@@ -172,11 +178,97 @@ namespace Homestead.Colonies
             return aevumin ? L("TermYears", string.Join(", ", old.ToArray()), m.SettleMinYears.ToString("0.#")) : L("TermShare", string.Join(", ", old.ToArray()), (m.SettleMinTermShare * 100).ToString("0"));
         }
 
+        /// <summary>ТУ17, Cr2-4: up to when a resident who leaves now may settle again («» — his term does not hold him); in red when his guest's course for the next star would end later.</summary>
+        internal static string SettleAgainText(Depot depot, Resident r)
+        {
+            var m = Finances.Model;
+            if (m == null || !Finances.Enabled || !r.Crew) return "";
+            double now = Planetarium.GetUniversalTime();
+            double retire = UnsettleRules.RetireAt(r.RetireAt, r.SettledAt, now, depot.Body == FlightGlobals.GetHomeBodyName());
+            double before = UnsettleRules.SettleBefore(UnsettleRules.HiredAt(r.HiredAt, r.RetireAt, retire), retire, Aevumin.AevuminRules.Active, m.SettleMinTermShare, m.SettleMinYears, KSPUtil.dateTimeFormatter.Year);
+            if (double.IsInfinity(before)) return "";
+            if (before <= now) return "\n<color=#F0806E>" + L("AgainNever") + "</color>";
+            string text = L("AgainBefore", FinTab.Date(before));
+            var table = Training.TrainingScenario.Table;
+            if (table == null || table.GroupOf(r.Trait) == null || Training.TrainingScenario.Academies().Count == 0) return "\n" + text;
+            int next = Training.TrainingScenario.TrainedOf(depot, r.Name) + 1;
+            bool late = next <= table.MaxStar && now + table.HalfYearsOf(next, false) * Training.TrainingRules.HalfYear > before;
+            return "\n" + (late ? "<color=#F0806E>" + text + " " + L("AgainLate", next) + "</color>" : text);
+        }
+
         /// <summary>ФН49: the kerbals at the Space Center free to settle.</summary>
         public static List<ProtoCrewMember> AtSpaceCenter() =>
             Roster == null ? new List<ProtoCrewMember>()
                 : Roster.Crew.Where(k => k.rosterStatus == ProtoCrewMember.RosterStatus.Available && !k.inactive).OrderBy(k => k.trait, StringComparer.Ordinal)
                     .ThenByDescending(k => k.experienceLevel).ThenBy(k => k.name, StringComparer.Ordinal).ToList();
+
+        // ------------------------------------------------------------ a guest becomes a resident (П42; rules_training.txt ТУ16)
+
+        /// <summary>Why the guest of the node cannot settle in it now, for the player; null — he can. The same questions as at a ship's crew joining: the term, the money, the norms of the
+        /// settlement (with his own points: a medic who comes sixth is the medic they need); his bed and life support he has. <paramref name="polled"/> — asked by a window all the time.</summary>
+        public static string SettleGuestRefusal(Depot depot, Guest guest, bool polled = false)
+        {
+            if (!PassengersScenario.IsLoaded) return Localizer.Format("#LOC_Homestead_PAX_NOT_LOADED");
+            string course = guest == null ? null : Training.TrainingScenario.BusyAt(depot.Body, depot.Biome, guest.Name);
+            if (course != null) return course;
+            var k = guest == null ? null : Roster?[guest.Name];
+            if (k == null || guest.Body != depot.Body || guest.Biome != depot.Biome || !Trips.Free(guest)) return Localizer.Format("#LOC_Homestead_PAX_GUEST_NONE", k?.displayName ?? guest?.Name ?? "?");
+            if (Tickets.Holds(guest.Name)) return L("HasTicket", k.displayName);
+            var one = Residents.Of(new[] { k }, out string failed, false);
+            if (one == null) return failed;
+            return TermRefusal(one) ?? FinanceScenario.SettleRefusal(one, polled)
+                   ?? (AtHome(depot) ? null : Settlements.GrowthRefusal(depot, 1, new[] { Homestead_CrewModule.GetCrewRecipe(new List<ProtoCrewMember> { k }) }, null));
+        }
+
+        /// <summary>The guest becomes a resident of his node: his bed and life support stay his, his crew points come, he is erased from the game's roster as a ship's crew is. Null — done
+        /// (<paramref name="said"/> — what to tell the player), else why not: he is a guest as before (Kerbalism may have his health back already; the copy stays with his record).</summary>
+        public static string SettleGuest(Depot depot, Guest guest, out string said)
+        {
+            said = null;
+            string why = SettleGuestRefusal(depot, guest);
+            if (why != null) return why;
+            var k = Roster[guest.Name];
+            string title = k.displayName, node = depot.Body + ":" + depot.Biome;
+            // his health as at any leaving (ФН53): reset after 30 days of rest, else the copy kept when he came; the capture below takes it into his record
+            bool back = Guests.HealthAtLeaving(guest, out bool rested, out bool kept);
+            if (!back && kept) return L("GuestHealth", title);
+            var one = Residents.Of(new[] { k }, out string failed);
+            if (one == null) return failed;
+            var r = one[0];
+            string points = r.Trait + Homestead_CrewModule.CREW_RESOURCE_SUFFIX;
+            if (!(depot.NegotiateProvider(new Dictionary<string, int> { [points] = r.Points }) is OkNegotiationResult))
+            {
+                Debug.LogError($"[Homestead] colonies: {r.Name} of {node}: {r.Points} {points} not taken by the depot, he stays a guest");
+                return Localizer.Format("#LOC_Homestead_UI_ActionFailedPlain");
+            }
+            // off the list by hand and before he is erased: Guests.Drop (his «death» comes to it) would give his bed and life support back
+            PassengersScenario.Instance.GuestList.Remove(guest);
+            try
+            {
+                Poof.Expunge(k);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[Homestead] colonies: {r.Name} of {node}, a guest who settles, not erased from the roster cleanly: {e}");
+            }
+            // looks whether he is gone from the roster: one who is still there is no resident
+            Residents.Settle(depot, one, depot.Body == FlightGlobals.GetHomeBodyName());
+            if (!depot.Residents.Contains(r))
+            {
+                // Residents.Settle has booked the settlement's needs again: his points may be held for them already
+                Settlements.LetGo(depot, points, r.Points);
+                if (!(depot.NegotiateProvider(new Dictionary<string, int> { [points] = -r.Points }) is OkNegotiationResult))
+                    Debug.LogError($"[Homestead] colonies: {r.Name} did not settle at {node}, his {r.Points} {points} not taken back from it");
+                Settlements.Book(depot);
+                PassengersScenario.Instance.GuestList.Add(guest);
+                return L("GuestStays", title, node);
+            }
+            Debug.Log($"[Homestead] colonies: the guest {r.Name} settled at {node} after {(Planetarium.GetUniversalTime() - guest.SinceUT) / Fleets.DaySeconds:F1} days; health " +
+                      $"{(!back ? "as Kerbalism has it" : rested ? "reset (rested)" : kept ? "as kept" : "as Kerbalism has it (no copy)")}");
+            Diagnostics.CareerEvents.Fire("settle", () => Diagnostics.CareerEvents.F("kerbal", r.Name, "node", node, "points", r.Points, "guest", true));
+            said = L("Joined", title, node);
+            return null;
+        }
 
         /// <summary>ФН48: on Kerbin's surface a resident needs a bed only; life support is booked where the node has it free.</summary>
         static bool TakesLife(IDepot depot) => Free(depot, LifeSupport) > 0;

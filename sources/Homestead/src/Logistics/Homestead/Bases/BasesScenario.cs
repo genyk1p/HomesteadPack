@@ -60,6 +60,21 @@ namespace Homestead.Bases
         [GameParameters.CustomParameterUI("#LOC_Homestead_Set_Buildings", toolTip = "#LOC_Homestead_Set_Buildings_Tip", autoPersistance = true)]
         public bool BaseBuildings = true;
 
+        /// <summary>«Груз маршрутов в пути», on by default (todo/freight-tz.md Ф2, ГМ33): what is given to a route comes to the other depot after the ship's way, and
+        /// after its launch window; parcels wait for the window too. Off — at once, parcels after their way alone; what is on the way comes at once.</summary>
+        [GameParameters.CustomParameterUI("#LOC_Homestead_Set_CargoOnWay", toolTip = "#LOC_Homestead_Set_CargoOnWay_Tip", autoPersistance = true)]
+        public bool CargoOnWay = true;
+
+        /// <summary>«Дороги», on by default (todo/roads-tz.md, ТС44): the tab «Дороги» of the colonies window, building ways, giving cargo and parcels to them. Off — nothing new: what is
+        /// built stands, what goes goes and may be taken off, a way being built waits with a reason.</summary>
+        [GameParameters.CustomParameterUI("#LOC_Homestead_Set_Roads", toolTip = "#LOC_Homestead_Set_Roads_Tip", autoPersistance = true)]
+        public bool Roads = true;
+
+        /// <summary>«Обучение на базах», on by default (todo/training-tz.md, ТУ19): the academies and the courses of the bases. Off — no new academy and no new course; those going go to their
+        /// end. A guest may settle whatever it says.</summary>
+        [GameParameters.CustomParameterUI("#LOC_Homestead_Set_BaseTraining", toolTip = "#LOC_Homestead_Set_BaseTraining_Tip", autoPersistance = true)]
+        public bool BaseTraining = true;
+
         private static BasesOptions Current => HighLogic.CurrentGame?.Parameters?.CustomParams<BasesOptions>();
 
         public static bool RequireScanOn => Current?.RequireScan ?? false;
@@ -72,6 +87,9 @@ namespace Homestead.Bases
         public static bool ProspectingOn => Current?.Prospecting ?? false;
         public static bool AcceptanceOn => Current?.ShipAcceptance ?? false;
         public static bool BuildingsOn => Current?.BaseBuildings ?? false;
+        public static bool CargoOnWayOn => Current?.CargoOnWay ?? false;
+        public static bool RoadsOn => Current?.Roads ?? false;
+        public static bool BaseTrainingOn => Current?.BaseTraining ?? false;
         public static double Radius => Current?.BaseRadius ?? 1000;
         public static double MinRadius => 200;
         public static double MaxSlope => Current?.SiteSlope ?? 5;
@@ -152,7 +170,8 @@ namespace Homestead.Bases
         bool _caughtUp;
 
         /// <summary>The first frame after the load (every scenario and Kerbalism have loaded): bases and anchored nodes without a
-        /// radiation level get it (И3, once — <see cref="Homestead.Radiation.RadiationSites.CatchUp"/>), and without a light for
+        /// radiation level get it (И3, once — <see cref="Homestead.Radiation.RadiationSites.CatchUp"/>), surveyed biomes — the map
+        /// veins that came to the mod later (<see cref="Homestead.Prospect.LateVeins.CatchUp"/>), and places without a light for
         /// solar stations (Д3 — <see cref="Homestead.Solar.SolarSites.CatchUp"/>, not in the editor). Every frame out of the editor:
         /// the horizon of a queued place a few ms on (<see cref="Homestead.Solar.SolarSites.Pump"/>).</summary>
         void Update()
@@ -169,6 +188,14 @@ namespace Homestead.Bases
                 catch (System.Exception e)
                 {
                     Debug.LogError("[Homestead] radiation: the places of the save not counted (next scene tries again): " + e);
+                }
+                try
+                {
+                    Homestead.Prospect.LateVeins.CatchUp(registry);
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogError("[Homestead] late veins: the biomes of the save not asked (next scene tries again): " + e);
                 }
                 if (!editor)
                     try

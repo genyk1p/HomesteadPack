@@ -65,19 +65,8 @@ namespace Homestead.Yard
                                                        "with its reserve until it ends");
             }
             foreach (var t in o.Tanks.Values)
-                SetTankStep(o, t);
+                TankOrders.SetStep(o, t);
             o.Prepared = true;
-        }
-
-        /// <summary>Units of the tank's resource one step of its stream gives (0 — the stream has no step or the resource no
-        /// density: it does not fill; KSP.log says why, once).</summary>
-        static void SetTankStep(YardOrder o, YardTank t)
-        {
-            bool known = Colonies.Units.Table.TryGet(t.Stream, out var info);
-            t.Stock.PerStep = known ? RosterRules.UnitsPerStep(t.Stream == t.Resource, info.StepOfUnit, info.StepKg, t.DensityT) : 0;
-            if (!(t.Stock.PerStep > 0))
-                SayOnce("tankstep " + o.Id + t.Resource, $"[Homestead] yard: «{o.Name}»: {t.Resource} cannot be refuelled — " +
-                    (!known ? $"no depot step of {t.Stream} (Economy/Units.cfg)" : $"{t.Stream} step {info.StepKg} kg, {t.Resource} density {t.DensityT} t"));
         }
 
         /// <summary>A ship of the roster by id, its tanks prepared; null with <paramref name="why"/>. <paramref name="container"/> — a
@@ -110,248 +99,45 @@ namespace Homestead.Yard
         // ------------------------------------------------------------------ refuelling (Y-8, РС23)
 
         /// <summary>
-        /// РС23: the ship <paramref name="id"/>'s <paramref name="resource"/> is refuelled with <paramref name="pour"/> units more (up
-        /// to its tanks' capacity) from its stream at <paramref name="steps"/> steps a day (at least 1, at most what is free — the
-        /// caller reads the flow that stood; a refuelling going on — its target and flow change; NaN — the target of the refuelling
-        /// going on kept, only the flow changes: up to full when none goes on). Null — done; else why not (nothing changed).
+        /// РС23: the ship <paramref name="id"/>'s <paramref name="resource"/> is refuelled (<see cref="TankOrders.Refuel"/>). Null — done; else why not
+        /// (nothing changed).
         /// </summary>
         public static string Refuel(string id, string resource, double pour, int steps)
         {
             var o = Roster(id, out string why);
-            if (o == null) return why;
-            if (string.IsNullOrEmpty(resource) || !o.Tanks.TryGetValue(resource, out var t))
-                return L("NoTank", ResTitle(resource), o.Name);
-            var depot = DepotOf(o);
-            if (depot == null) return Messenger.MISSING_DEPOT_MESSAGE;
-            GatherTanks(o, depot);
-            if (!(t.Stock.PerStep > 0)) return L("RefuelNoStep", ResTitle(resource), ResTitle(t.Stream));
-            // NaN: the target as it is (gathered just now — a pour of «what was left» would raise it by what came since the last tick)
-            double target = double.IsNaN(pour) ? (t.Refuelling ? t.Stock.Need : t.Capacity) : RosterRules.Target(t.Stock.Got, t.Capacity, pour);
-            if (!(target > t.Stock.Got + RosterRules.Eps)) return L("TankFull", ResTitle(resource));
-            var stream = depot.GetResources()?.FirstOrDefault(x => x.ResourceName == t.Stream);
-            int free = Math.Max(0, stream?.Available ?? 0);
-            int own = Math.Max(0, t.Stock.Flow);
-            if (free + own <= 0)
-                return L("RefuelNoFlow", ResTitle(t.Stream), TankAmount(t, target - t.Stock.Got), ResTitle(resource));
-            double wasNeed = t.Stock.Need;
-            t.Stock.Need = target;
-            int delta = YardStockRules.Change(t.Stock, Math.Max(1, steps), free, out int flow);
-            if (delta > 0 && depot.NegotiateConsumer(new Dictionary<string, int>(StringComparer.Ordinal) { [t.Stream] = delta }) is FailedNegotiationResult)
-            {
-                t.Stock.Need = wasNeed;
-                return L("FlowShort", ResTitle(t.Stream), StreamAmount(t, free));
-            }
-            if (delta < 0)
-                Brigades.Release(new Dictionary<string, int>(StringComparer.Ordinal) { [t.Stream] = -delta }, o.Body + ":" + o.Biome,
-                    "yard roster «" + o.Name + "»", depot);
-            int was = t.Stock.Flow;
-            t.Stock.Flow = flow;
-            t.Stock.FlowUT = Now;
-            Debug.Log($"[Homestead] yard: «{o.Name}» at {o.Body}:{o.Biome}: refuels {resource} up to {target:0.###} of {t.Capacity:0.###} units " +
-                      $"(in {t.Stock.Got:0.###}) from {t.Stream}: reserve {was} -> {flow} steps a day (asked {steps}, free was {free}), " +
-                      $"{t.Stock.PerStep:0.######} units a step");
-            return null;
+            return o == null ? why : TankOrders.Refuel(o, resource, pour, steps);
         }
 
         /// <summary>РС23: the refuelling of <paramref name="resource"/> stops — what was filled stays, the reserve goes back.</summary>
         public static string StopRefuel(string id, string resource)
         {
             var o = Roster(id, out string why);
-            if (o == null) return why;
-            if (string.IsNullOrEmpty(resource) || !o.Tanks.TryGetValue(resource, out var t))
-                return L("NoTank", ResTitle(resource), o.Name);
-            var depot = DepotOf(o);
-            if (depot != null) GatherTanks(o, depot);
-            t.Stock.Need = t.Stock.Got;
-            EndTankReserve(o, t, depot);
-            Debug.Log($"[Homestead] yard: «{o.Name}» at {o.Body}:{o.Biome}: the refuelling of {resource} stopped at {t.Stock.Got:0.###} units");
-            return null;
+            return o == null ? why : TankOrders.Stop(o, resource);
         }
 
         /// <summary>
-        /// «Авто» of the refuelling (РС23, РС38: the same as the materials', no brigades): the steps a day each refuelled resource
-        /// would get to pour <paramref name="pour"/> units (by resource; a resource not given — what is still empty) — the slowest
-        /// all its free flow, the others a margin faster. Nothing is set. Null with <paramref name="why"/>.
+        /// «Авто» of the refuelling (РС23, РС38; <see cref="TankOrders.Auto"/>). Null with <paramref name="why"/>.
         /// </summary>
         public static AutoResult RefuelAuto(string id, IDictionary<string, double> pour, out string why)
         {
             var o = Roster(id, out why);
-            if (o == null) return null;
-            var depot = DepotOf(o);
-            if (depot == null)
-            {
-                why = Messenger.MISSING_DEPOT_MESSAGE;
-                return null;
-            }
-            double margin = YardParts.Table?.AutoMargin ?? double.NaN;
-            if (!(margin >= 0))
-            {
-                why = L("RefuseNoTables");
-                return null;
-            }
-            GatherTanks(o, depot);
-            var streams = depot.GetResources();
-            // РС23: a resource with no stream at the node (or no step) cannot be refuelled at all — it is named, but it does not set
-            // the term, or every other tank would get its whole free stream. Tanks of one stream (the cabin's Nitrogen and LqdNitrogen
-            // tanks) share its free steps: one material for AutoFlow, its flow split by what each pours.
-            var need = new Dictionary<string, double>(StringComparer.Ordinal);
-            var groups = new Dictionary<string, List<YardTank>>(StringComparer.Ordinal);
-            string noFlow = null;
-            foreach (var t in o.Tanks.Values)
-            {
-                double q = pour != null && pour.TryGetValue(t.Resource, out double p) ? Math.Max(0, Math.Min(p, t.Room)) : t.Room;
-                // AutoFlow counts in tonnes and kg a step: the units to pour as their mass
-                need[t.Resource] = q * t.DensityT;
-                if (!(need[t.Resource] > 0)) continue;
-                int free = Math.Max(0, streams?.FirstOrDefault(x => x.ResourceName == t.Stream)?.Available ?? 0)
-                           + o.Tanks.Values.Where(x => x.Stream == t.Stream).Sum(x => Math.Max(0, x.Stock.Flow));
-                if (free <= 0 || !(t.Stock.PerStep > 0) || !(StreamStepKg(t.Stream) > 0))
-                {
-                    noFlow = noFlow ?? t.Resource;
-                    continue;
-                }
-                if (!groups.TryGetValue(t.Stream, out var g)) groups[t.Stream] = g = new List<YardTank>();
-                g.Add(t);
-            }
-            var list = groups.Select(kv => new AutoMaterial
-            {
-                Name = kv.Key, NeedT = kv.Value.Sum(t => need[t.Resource]), StepKg = StreamStepKg(kv.Key),
-                FreeSteps = Math.Max(0, streams?.FirstOrDefault(x => x.ResourceName == kv.Key)?.Available ?? 0)
-                            + o.Tanks.Values.Where(x => x.Stream == kv.Key).Sum(x => Math.Max(0, x.Stock.Flow)),
-            }).ToList();
-            var a = AutoFlow.Fill(list, 0, 0, margin);
-            var r = new AutoResult { Days = a.Days, BrigadeDays = a.BrigadeDays, NoFlow = noFlow };
-            foreach (var t in o.Tanks.Values)
-                r.FlowSteps[t.Resource] = 0;
-            foreach (var kv in groups)
-            {
-                a.FlowSteps.TryGetValue(kv.Key, out int flow);
-                double all = kv.Value.Sum(t => need[t.Resource]);
-                int left = flow;
-                // by share of what each pours, the remainder to the largest; a tank of a flowing stream gets a step at least
-                foreach (var t in kv.Value.OrderBy(t => need[t.Resource]))
-                {
-                    int f = t == kv.Value.OrderBy(x => need[x.Resource]).Last() ? left
-                        : Math.Min(left, Math.Max(flow > 0 ? 1 : 0, (int)Math.Floor(flow * need[t.Resource] / all)));
-                    r.FlowSteps[t.Resource] = f;
-                    left -= f;
-                }
-                if (kv.Key == a.Bottleneck) r.Bottleneck = kv.Value.OrderBy(t => need[t.Resource]).Last().Resource;
-            }
-            return r;
+            return o == null ? null : TankOrders.Auto(o, pour, out why);
         }
 
-        static double StreamStepKg(string stream) =>
-            Colonies.Units.Table.TryGet(stream, out var info) && info.StepKg > 0 ? info.StepKg : 0;
-
-        /// <summary>The refuelling of the ship's tanks by the clock (Tick): each tank with a reserve gets its steps since it was counted
-        /// last; a tank at its target gives its reserve back. The last refuelling ended — a message.</summary>
+        /// <summary>The refuelling of the ship's tanks by the clock (Tick).</summary>
         internal static void GatherTanks(YardOrder o, IDepot depot)
         {
             Prepare(o);
-            double now = Now;
-            bool before = o.Tanks.Values.Any(t => t.Refuelling);
-            foreach (var t in o.Tanks.Values)
-            {
-                var s = t.Stock;
-                if (s.Flow > 0 && !s.In && s.PerStep > 0)
-                {
-                    double days = DaySeconds > 0 && s.FlowUT >= 0 && s.FlowUT <= now ? (now - s.FlowUT) / DaySeconds : 0;
-                    s.Got = YardStockRules.Gather(s.Got, s.Need, s.Flow, s.PerStep, days);
-                    s.FlowUT = now;
-                }
-                else if (s.Flow > 0 && !(s.PerStep > 0))
-                    SayOnce("tankstep " + o.Id + t.Resource, $"[Homestead] yard: «{o.Name}»: no depot step of {t.Stream} — {t.Resource} does not fill");
-                if (s.In && s.Flow > 0)
-                {
-                    s.Got = s.Need;
-                    int flow = s.Flow;
-                    try
-                    {
-                        EndTankReserve(o, t, depot);
-                        Debug.Log($"[Homestead] yard: «{o.Name}» at {o.Body}:{o.Biome}: {t.Resource} filled to {s.Got:0.###} of {t.Capacity:0.###} " +
-                                  $"units — its reserve of {flow} steps a day of {t.Stream} ended");
-                    }
-                    catch (Exception e)
-                    {
-                        // tried again every second while the reserve is held: said once
-                        SayOnce("tankend " + o.Id + t.Resource, $"[Homestead] yard: «{o.Name}»: {t.Resource} filled, but its reserve of {flow} steps " +
-                                                                 $"a day of {t.Stream} not given back (tried again every second): {e}");
-                    }
-                }
-            }
-            if (before && !o.Tanks.Values.Any(t => t.Refuelling))
-                Messenger.DisplayMessage(L("RefuelDone", o.Body + ":" + o.Biome, o.Name));
+            TankOrders.Gather(o, depot);
         }
-
-        /// <summary>A tank's reserve back to its stream (or kept to give back when the depot is there).</summary>
-        static void EndTankReserve(YardOrder o, YardTank t, IDepot depot)
-        {
-            if (t.Stock.Flow <= 0) return;
-            var booked = new Dictionary<string, int>(StringComparer.Ordinal) { [t.Stream] = t.Stock.Flow };
-            if (depot != null)
-                Brigades.Release(booked, o.Body + ":" + o.Biome, "yard roster «" + o.Name + "»", depot);
-            else if (ConstructionScenario.IsLoaded)
-            {
-                ConstructionScenario.AddPendingRelease(o.Body, o.Biome, booked);
-                Debug.LogError($"[Homestead] yard: no depot {o.Body}:{o.Biome} now — the refuelling reserve of «{o.Name}» ({t.Stock.Flow} steps a " +
-                               $"day of {t.Stream}) kept to give back when the depot is there");
-            }
-            else
-                Debug.LogError($"[Homestead] yard: no depot {o.Body}:{o.Biome} and no construction scenario now — the refuelling reserve of " +
-                               $"«{o.Name}» ({t.Stock.Flow} steps a day of {t.Stream}) is NOT given back (the stream's outgoing keeps it)");
-            t.Stock.Flow = 0;
-        }
-
-        /// <summary>All the ship's refuelling reserves back (a scrap; a launch, 7-6д).</summary>
-        internal static void EndTankReserves(YardOrder o)
-        {
-            if (o.Tanks.Values.All(t => t.Stock.Flow <= 0)) return;
-            var depot = DepotOf(o);
-            foreach (var t in o.Tanks.Values)
-                try
-                {
-                    EndTankReserve(o, t, depot);
-                }
-                catch (Exception e)
-                {
-                    Debug.LogError($"[Homestead] yard: «{o.Name}» at {o.Body}:{o.Biome}: the refuelling reserve of {t.Stock.Flow} steps a day of " +
-                                   $"{t.Stream} not given back: {e}");
-                }
-        }
-
-        /// <summary>Б18 for a ship in the roster: its refuelling reserves are in its depot's streams (else KSP.log says so).</summary>
-        static void CheckTanks(YardOrder o, IDepot depot)
-        {
-            var streams = depot.GetResources();
-            foreach (var kv in o.RefuelReserved())
-            {
-                var s = streams.FirstOrDefault(x => x.ResourceName == kv.Key);
-                if (s == null || s.Outgoing < kv.Value)
-                    Debug.LogError($"[Homestead] yard: «{o.Name}» at {o.Body}:{o.Biome} refuels with {kv.Value} steps a day of {kv.Key}, " +
-                                   $"but the stream's outgoing is {(s == null ? "none (no stream)" : s.Outgoing.ToString())} — the save's sums differ");
-            }
-        }
-
-        /// <summary>«1,20 кг» / «959 ед.» — an amount of a tank in its measure: kg for Nitrogen (the cabin's nitrogen is counted by
-        /// mass, РС22 д), units otherwise.</summary>
-        internal static string TankAmount(YardTank t, double units)
-        {
-            if (t.Resource == ResourceClass.Nitrogen && t.DensityT > 0)
-                return L("Kg", NumberFormat.Number(Math.Max(0, units) * t.DensityT * 1000, units * t.DensityT * 1000 < 10 ? 3 : 1, Ru) ?? "0");
-            return L("Units", Num3(units));
-        }
-
-        /// <summary>The stream's steps a day in the tank's measure («0,8 кг» of the cabin's nitrogen for its LqdNitrogen).</summary>
-        static string StreamAmount(YardTank t, int steps) => TankAmount(t, Math.Max(0, steps) * t.Stock.PerStep);
 
         // ------------------------------------------------------------------ crew (РС17)
 
-        /// <summary>РС17: who the list of the ship may offer — the node's guests without a ticket.</summary>
+        /// <summary>РС17: who the list of the ship may offer — the node's guests without a ticket and not on a course.</summary>
         public static List<string> CrewOffered(YardOrder o)
         {
             var guests = Guests.At(o.Body, o.Biome).Select(g => g.Name).ToList();
-            var ticket = new HashSet<string>(guests.Where(g => Tickets.Of(g) != null), StringComparer.Ordinal);
+            var ticket = new HashSet<string>(guests.Where(g => Tickets.Of(g) != null || Training.TrainingScenario.BusyAt(o.Body, o.Biome, g) != null), StringComparer.Ordinal);
             return CrewList.Offered(guests, ticket);
         }
 
@@ -360,7 +146,8 @@ namespace Homestead.Yard
         {
             var guests = new HashSet<string>(Guests.At(o.Body, o.Biome).Select(g => g.Name), StringComparer.Ordinal);
             var ticket = new HashSet<string>(o.Crew.Where(k => Tickets.Of(k) != null), StringComparer.Ordinal);
-            return CrewList.Missing(o.Crew, guests, ticket);
+            var course = new HashSet<string>(o.Crew.Where(k => Training.TrainingScenario.BusyAt(o.Body, o.Biome, k) != null), StringComparer.Ordinal);
+            return CrewList.Missing(o.Crew, guests, ticket, course);
         }
 
         /// <summary>
@@ -431,7 +218,7 @@ namespace Homestead.Yard
             if (!fin.YardRefund(o.Price, o.Name)) return L("NoFunds");
             // the money is back: whatever fails after must not leave the ship to be scrapped again
             sc.Remove(o);
-            EndTankReserves(o);
+            TankOrders.EndReserves(o);
             Debug.Log($"[Homestead] yard: «{o.Name}» at {o.Body}:{o.Biome} scrapped from the roster — {o.Price:F2} given back; filled lost: " +
                       string.Join(", ", o.Tanks.Values.Where(t => t.Stock.Got > 0).Select(t => $"{t.Resource} {t.Stock.Got:0.###}").ToArray()));
             return null;
@@ -472,7 +259,7 @@ namespace Homestead.Yard
             var missing = CrewMissingNow(o);
             if (missing.Count > 0)
                 return L("LaunchCrewMissing", o.Name, string.Join("; ", missing.Select(kv =>
-                    L(kv.Value == CrewMissing.Ticket ? "LaunchTicket" : "LaunchNotGuest", kv.Key)).ToArray()));
+                    L(kv.Value == CrewMissing.Ticket ? "LaunchTicket" : kv.Value == CrewMissing.Course ? "LaunchCourse" : "LaunchNotGuest", kv.Key)).ToArray()));
             var depot = DepotOf(o) as Depot;
             var body = FlightGlobals.GetBodyByName(o.Body);
             if (depot == null || body == null)
@@ -572,7 +359,7 @@ namespace Homestead.Yard
             // made: from here on only what the record, the guests and the experience need — a failure is said, the vessel stays
             made = pv;
             YardScenario.Instance.Remove(o);
-            EndTankReserves(o);
+            TankOrders.EndReserves(o);
             foreach (var kv in going)
                 try
                 {
@@ -825,7 +612,7 @@ namespace Homestead.Yard
             foreach (var t in o.Tanks.Values)
                 sb.Append($"\n  {t.Resource} from {t.Stream}: {t.Stock.Got:0.######}/{t.Capacity:0.######} units, target {t.Stock.Need:0.######}, " +
                           $"flow {t.Stock.Flow}@{t.Stock.FlowUT:0}, {t.Stock.PerStep:0.#########} units a step, density {t.DensityT:0.#########}; " +
-                          $"{TankAmount(t, t.Stock.Got)}");
+                          $"{TankOrders.Amount(t, t.Stock.Got)}");
             foreach (var w in WarningTexts(o))
                 sb.Append("\n  ! " + w);
             sb.Append("\n  all capacities: " + string.Join(", ", f.Capacity.Select(kv => $"{kv.Key} {kv.Value:0.###} ({YardTanks.ClassOf(kv.Key)})").ToArray()));

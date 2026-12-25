@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 — unreleased
+
+- A long tooltip stays on the screen: near an edge it moves to where there is room for it.
+
 ## 0.1.1 — 2026-12-11
 
 - Bodies hidden by the game's level of knowledge (Homestead's discovery of celestial bodies) are not listed.

@@ -431,6 +431,7 @@ namespace Homestead.Finance
                 Funds = funds, WolfDebt = WolfDebt, Reputation = Reputation.CurrentRep,
                 Upkeep = UpkeepTotalNow(), Wages = WagesNow(), Evumin = AevuminForecast(), Bonuses = Crew.BonusesDue,
                 LaunchFees = LaunchFeesMonth, WolfLines = WolfMonthTotal + BookWolf(NextPayday > now ? NextPayday : now, false),
+                Contracts = ContractMonthTotal + BookContracts(NextPayday > now ? NextPayday : now, false),
             };
             foreach (var d in Depts) input.Sums[(int)d.Kind] = d.Sum;
             foreach (var d in Depts) input.Floors[(int)d.Kind] = SumFloor(d.Kind);   // СЕР28; the forecast counts no trips (СЕР26)

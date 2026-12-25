@@ -32,6 +32,15 @@ namespace Homestead.Acceptance
             public ResourceLedger Ledger;
             public readonly List<PartResource> Open = new List<PartResource>();
             public double[] Levels, Rooms;
+            /// <summary>Of each open tank: the share that goes by itself, a second (<see cref="KspieSide.Fades"/>).</summary>
+            public readonly List<double> Fades = new List<double>();
+
+            public double Faded(double seconds)
+            {
+                double sum = 0;
+                for (int i = 0; i < Open.Count; i++) sum += Fades[i] * Open[i].amount * seconds;
+                return sum;
+            }
 
             public double Now()
             {
@@ -45,7 +54,9 @@ namespace Homestead.Acceptance
         {
             public PartResource Tank;
             public bool Open;
-            /// <summary>Of a closed tank.</summary>
+            /// <summary>Closed for good: it must hold <see cref="Level"/>. The arrow of a KSPIE battery's tank stops nothing (<see cref="LiveResource.Fades"/>): it is
+            /// watched as an open one.</summary>
+            public bool Closed;
             public double Level;
         }
 
@@ -62,6 +73,8 @@ namespace Homestead.Acceptance
             public List<ReactorAboard> Reactors;
             public List<Part> AllParts;
             public Dictionary<string, double> DoseLimits;
+            /// <summary>A gas scoop was on when the measurement began.</summary>
+            public bool Scoop;
         }
 
         internal struct CrewSupply
@@ -181,6 +194,8 @@ namespace Homestead.Acceptance
             if (FlightInputHandler.state.mainThrottle > 0) why.Add(L("Throttle"));
             var engine = v.FindPartModulesImplementing<ModuleEngines>().FirstOrDefault(Pushes);
             if (engine != null) why.Add(L("EngineOn", engine.part.partInfo?.title));
+            // ГМ26: what a fuel port pours would count as the station's own output
+            if (Ports.PortFills.Of(v) != null) why.Add(KSP.Localization.Localizer.Format("#LOC_Homestead_Port_StopIt"));
             if (v.GetCrewCount() > 0)
             {
                 foreach (var s in CrewSupplies(v, Length))
@@ -252,15 +267,20 @@ namespace Homestead.Acceptance
         {
             if (flows == null) return JoinRules.Plan(f.DryT, f.DryCost, f.Power, kW, null, null, null, Waste.WasteSites.IsWaste);
             var recipes = JoinRules.Choose(processes.OrderBy(p => p, StringComparer.Ordinal), AcceptanceConfig.Processes, f.Body, flows, Trials.FieldTrials.IsRecipeOpen, without);
-            var mines = JoinRules.Mine(MinedSteps(flows, without, out var eaten), eaten, AcceptanceConfig.Processes[KspieSide.Harvest], f.Body, Trials.FieldTrials.IsRecipeOpen, without);
+            // СГ13: the scoop by the gas it collects
+            var scoop = f.Scoop;
+            if (scoop != null && scoop.GasT > 0)
+                for (int i = 0; i < recipes.Count; i++)
+                    if (recipes[i].Recipe.Key == AcceptanceConfig.ScoopAt(f.Body)?.Key) recipes[i] = JoinRules.ScoopOf(recipes[i].Recipe, scoop.GasT, scoop.Eats);
+            var mines = JoinRules.Mine(MinedSteps(flows, recipes, without, out var eaten), eaten, AcceptanceConfig.Processes[KspieSide.Harvest], f.Body, Trials.FieldTrials.IsRecipeOpen, without);
             return JoinRules.Plan(f.DryT, f.DryCost, f.Power, kW, recipes, mines, flows, Waste.WasteSites.IsWaste, m.DrawnKW);
         }
 
         /// <summary>Steps a day the drills dug, by the resources of the model: a gas (Nitrogen, Ammonia) as its liquid, by mass. A stock
         /// drill does not tell how much: what is left of it after the processes aboard. <paramref name="eaten"/> — these of which the
-        /// processes aboard took. What the model does not know (Alumina) goes to
-        /// <paramref name="without"/> when the processes live by it: the node has no vein to charge for it.</summary>
-        static Dictionary<string, double> MinedSteps(Dictionary<string, double> flows, List<string> without, out HashSet<string> eaten)
+        /// processes aboard took. What the model has no vein of (Alumina) is dug as Minerals, by what the processes ate of it (В-acc-6); one the
+        /// model says nothing of goes to <paramref name="without"/> when they live by it: the node has no vein to charge for it.</summary>
+        static Dictionary<string, double> MinedSteps(Dictionary<string, double> flows, List<JoinRules.Running> recipes, List<string> without, out HashSet<string> eaten)
         {
             var mined = new Dictionary<string, double>(StringComparer.Ordinal);
             eaten = new HashSet<string>(StringComparer.Ordinal);
@@ -273,7 +293,15 @@ namespace Homestead.Acceptance
                 var gas = PartResourceLibrary.Instance.GetDefinition(l.Name);
                 if (gas == null || !Colonies.Units.Table.TryGet(name, out var step))
                 {
-                    if (ate) without?.Add(l.Name);
+                    if (!ate) continue;
+                    double? vein = gas == null ? null : JoinRules.MineralsFor(AcceptanceConfig.Raws, l.Name, units * gas.density, m.PerDay(l) * gas.density, recipes);
+                    if (vein == null || !Colonies.Units.Table.TryGet(RawVein.Vein, out var minerals)) without?.Add(l.Name);
+                    else
+                    {
+                        mined.TryGetValue(RawVein.Vein, out double before);
+                        mined[RawVein.Vein] = before + vein.Value * 1000 / minerals.StepKg;
+                        eaten.Add(RawVein.Vein);
+                    }
                     continue;
                 }
                 if (ate) eaten.Add(name);
@@ -285,8 +313,21 @@ namespace Homestead.Acceptance
             return mined;
         }
 
-        /// <summary>The plan before the measurement: the declared power station alone.</summary>
-        internal static JoinPlan PlanBefore(ShipFacts f, int kW) => PlanOf(f, kW, null, null);
+        /// <summary>The plan before the measurement: the declared power station alone; a ship with a gas scoop — what the measure of its mass would give too (СГ12), so
+        /// that the energy of the node and the money are asked before the time is spent.</summary>
+        internal static JoinPlan PlanBefore(ShipFacts f, int kW)
+        {
+            var scoop = ScoopOf(f);
+            return scoop != null ? JoinRules.ScoopOption(f.DryT, f.DryCost, f.Power, kW, scoop, f.Scoop.GasT, Waste.WasteSites.IsWaste, f.Scoop.Tanks.Contains) : PlanOf(f, kW, null, null);
+        }
+
+        /// <summary>The measure for the ship's gas scoop (СГ11), when it is on and may be taken here; null — none.</summary>
+        internal static AnalogRecipe ScoopOf(ShipFacts f) =>
+            f?.Scoop != null && f.Scoop.Keeping && f.Scoop.GasT > 0 ? AcceptanceConfig.ScoopAt(f.Body) : null;
+
+        /// <summary>A gas of the scoop being measured, by the game's name.</summary>
+        internal static bool IsScoopGas(string resource) =>
+            ship != null && ship.Scoop && ScoopOf(facts) is AnalogRecipe scoop && scoop.Out.ContainsKey(AcceptanceConfig.AliasOf(resource) ?? resource);
 
         /// <summary>The plan by the measurement so far; <paramref name="without"/> — its processes of no recipe.</summary>
         internal static JoinPlan PlanNow(List<string> without = null)
@@ -294,12 +335,31 @@ namespace Homestead.Acceptance
             var flows = new Dictionary<string, double>(StringComparer.Ordinal);
             foreach (var l in m.Ledgers.Values)
             {
-                if (l.Energy || !l.Swapped && !l.Fuel || !Colonies.Units.Table.TryGet(l.Name, out var step)) continue;
-                double steps = m.PerDay(l) / step.StepOfUnit;
-                if (Math.Abs(steps) >= 1e-3) flows[l.Name] = steps;
+                if (l.Energy || !l.Swapped && !l.Fuel || !InSteps(l.Name, m.PerDay(l), out string name, out double steps)) continue;
+                if (Math.Abs(steps) < 1e-3) continue;
+                flows.TryGetValue(name, out double was);   // a gas and the same as a liquid (ALIAS)
+                flows[name] = was + steps;
             }
             return PlanOf(facts, declaredKW, flows, without);
         }
+
+        /// <summary>Units of a resource of the game as steps of the node's: its own, or the one it is there under another name (ALIAS, by mass). False — the node has none.</summary>
+        internal static bool InSteps(string resource, double units, out string name, out double steps)
+        {
+            name = resource;
+            steps = 0;
+            if (Colonies.Units.Table.TryGet(resource, out var own))
+            {
+                steps = units / own.StepOfUnit;
+                return true;
+            }
+            name = AcceptanceConfig.AliasOf(resource);
+            if (name == null || !Colonies.Units.Table.TryGet(name, out var other)) return false;
+            steps = JoinRules.StepsByMass(units, PartResourceLibrary.Instance.GetDefinition(resource)?.density ?? 0, other.StepKg);
+            return true;
+        }
+
+        static bool OfNode(string resource) => Colonies.Units.Table.TryGet(resource, out _) || AcceptanceConfig.AliasOf(resource) != null;
 
         /// <summary>ПМ6: the node holds what the ship takes by the measurement so far — more when the pace grows; null — held.</summary>
         static string BookNow() => trial || facts.Depot == null ? null : ShipJoining.Book(facts.Depot, ShipJoining.Needs(facts, PlanNow()), booked);
@@ -369,12 +429,31 @@ namespace Homestead.Acceptance
             var why = new List<string>();
             if (f.PowerWhy != null) why.Add(f.PowerWhy);
             var now = RunningNow(f.Vessel);
+            if (KspieSide.ScoopsFreely(f.Vessel, now))
+            {
+                why.Add(L("ScoopFree"));
+                now.Remove("kspie:AtmosphereProcessor");
+            }
+            string scoop = ScoopRefusal(f);
+            if (scoop != null) why.Add(scoop);
             foreach (var p in now.OrderBy(x => x, StringComparer.Ordinal)) why.AddRange(ProcessRefusals(p, f.Body));
             var verdict = ShipJoining.Check(f, PlanBefore(f, kW));
             if (verdict.Ok && f.Depot == null) why.Add(L("NoNode"));
             why.AddRange(verdict.Why);
             if (why.Count == 0 && kW <= 0 && now.Count == 0) why.Add(L("NothingToTake"));
             return why;
+        }
+
+        /// <summary>СГ14: a dish aboard above the air that does not collect; null — nothing against it. A body the scoops are not measured for — ProcessRefusals.</summary>
+        static string ScoopRefusal(ShipFacts f)
+        {
+            var s = f.Scoop;
+            var v = f.Vessel;
+            if (s == null || v.LandedOrSplashed || !v.mainBody.atmosphere || v.altitude < v.mainBody.atmosphereDepth) return null;
+            if (s.OldFork) return L("ScoopOldFork");
+            if (s.State == "WaitDocked") return L("ScoopDocked", s.Extra);
+            if (!s.Keeping) return s.StopReason.Length == 0 ? L("ScoopOff") : L(s.Refused ? "ScoopRefused" : "ScoopStopped", s.StopReason);
+            return null;
         }
 
         /// <summary>The processes running aboard at this moment, Kerbalism's too.</summary>
@@ -404,7 +483,7 @@ namespace Homestead.Acceptance
                 yield break;
             }
             var here = recipes.Where(r => r.WorksOn(body)).ToList();
-            if (here.Count == 0) yield return L("NoProcessHere", name);
+            if (here.Count == 0) yield return process == JoinRules.Scoop && body == "Nara" ? L("ScoopNara") : L("NoProcessHere", name);
             else if (!here.Any(r => Trials.FieldTrials.IsRecipeOpen(r.Key)))
                 yield return Trials.FieldTrials.ClosedMessage(here[0].Key, Trials.FieldTrials.RecipeTitle(here[0].Key));
         }
@@ -442,6 +521,7 @@ namespace Homestead.Acceptance
             Reactors = KspieSide.Reactors(v),
             AllParts = new List<Part>(v.parts),
             DoseLimits = KerbalismSide.DoseLimits(v),
+            Scoop = KspieSide.Scoop(v)?.Keeping == true,
         };
 
         /// <summary>ПМ7, ПМ8: the ledgers of the ship's resources, its tanks as they are now.</summary>
@@ -469,14 +549,19 @@ namespace Homestead.Acceptance
                         m.Ledgers[name] = ledger = new ResourceLedger
                         {
                             Name = name, Energy = energy, Fuel = burnt,
-                            Swapped = energy || !burnt && !AcceptanceConfig.IsCrewOnly(name) && Colonies.Units.Table.TryGet(name, out _),
+                            Swapped = energy || !burnt && !AcceptanceConfig.IsCrewOnly(name) && OfNode(name),
                         };
                         if (ledger.Swapped && !energy) ledger.Least = AcceptanceConfig.Crew.MealRate(KerbalismSide.Brokers(ship.Vessel, name)) * AcceptNumbers.MealsHeld;
                         live[ledger] = new LiveResource { Ledger = ledger };
                     }
-                    ledger.Tanks.Add(new TankRecord { Part = p.persistentId, Level = r.amount, Room = r.maxAmount, Closed = !r.flowState });
-                    valves.Add(new Valve { Tank = r, Open = r.flowState, Level = r.amount });
-                    if (r.flowState) live[ledger].Open.Add(r);
+                    double fades = ledger.Swapped ? 0 : KspieSide.Fades(p, name);
+                    // a KSPIE battery fades, feeds its bus and is charged from it past the arrow
+                    bool closed = !r.flowState && !(fades > 0);
+                    ledger.Tanks.Add(new TankRecord { Part = p.persistentId, Level = r.amount, Room = r.maxAmount, Closed = closed });
+                    valves.Add(new Valve { Tank = r, Open = r.flowState, Closed = closed, Level = r.amount });
+                    if (closed) continue;
+                    live[ledger].Open.Add(r);
+                    live[ledger].Fades.Add(fades);
                 }
             foreach (var res in live.Values)
             {
@@ -514,7 +599,10 @@ namespace Homestead.Acceptance
                 foreach (var r in minedNow)
                     if (r.Value < 0) stockDrills.Add(r.Key);
                 m.Draw(KspieSide.PlantsKW(v) + AcceptanceConfig.Crew.PlantsRate(KerbalismSide.Brokers(v, Energy), KspieSide.TanksTitle), elapsed);
+                var phase = m.Phase;
                 bool level = m.Step(elapsed, l => Read(v, l, elapsed), HeatShare(v));
+                // СГ14: in the warm-up a shortage of power is not judged; with the counted day its average starts anew
+                if (ship.Scoop && m.Phase != phase && m.Phase != MeasurePhase.Result) KspieSide.ScoopMeasure(v, true, m.Phase != MeasurePhase.Warmup);
                 Write(level);
                 Pace(v);
                 if (m.PhaseSeconds < bookedAt) bookedAt = 0;   // a new phase
@@ -562,6 +650,7 @@ namespace Homestead.Acceptance
             ReadTanks();
             m.Begin();
             swapped = true;
+            if (ship.Scoop) KspieSide.ScoopMeasure(ship.Vessel, true, true);
             Write(true);
             Debug.Log($"[Homestead] acceptance: {ship.Vessel.vesselName} on rails at UT {Planetarium.GetUniversalTime():F0}, " +
                       $"{ship.Reactors.Count} reactors; the trial's level {AcceptanceConfig.Numbers.LevelProbe:P0}: " +
@@ -578,7 +667,7 @@ namespace Homestead.Acceptance
             return new StepReading
             {
                 Now = live[l].Now(), Crew = AcceptanceConfig.Crew.CrewRate(brokers) * elapsed,
-                Mined = Brokers.MinedRate(brokers) * elapsed + Math.Max(0, dug),
+                Mined = Brokers.MinedRate(brokers) * elapsed + Math.Max(0, dug), Fades = live[l].Faded(elapsed),
             };
         }
 
@@ -627,11 +716,16 @@ namespace Homestead.Acceptance
                 m.Failed(MeasureFail.Orbit);
             foreach (var valve in valves)
                 if (valve.Tank.flowState != valve.Open || valve.Tank.part == null || valve.Tank.part.Resources.Get(valve.Tank.info.id) != valve.Tank
-                    || !valve.Open && Math.Abs(valve.Tank.amount - valve.Level) > 1e-6 * Math.Max(1, valve.Tank.maxAmount))
+                    || valve.Closed && Math.Abs(valve.Tank.amount - valve.Level) > 1e-6 * Math.Max(1, valve.Tank.maxAmount))
                 {
                     m.Failed(MeasureFail.Tanks, valve.Tank.resourceName);
                     break;
                 }
+            if (ship.Scoop)
+            {
+                var scoop = KspieSide.Scoop(v);
+                if (scoop == null || !scoop.Keeping) m.Failed(MeasureFail.Scoop, scoop == null || scoop.StopReason.Length == 0 ? L("ScoopByHand") : scoop.StopReason);
+            }
             if (m.Phase == MeasurePhase.Day)
                 foreach (var r in ship.Reactors)
                     if (r.WasOn && !KspieSide.On(r.Module)) m.Failed(MeasureFail.Reactor, r.Part.partInfo?.title);
@@ -686,6 +780,20 @@ namespace Homestead.Acceptance
                 swapped = false;
                 InputLockManager.RemoveControlLock(LockId);
                 StopLoad();
+                UsualScoop();
+            }
+        }
+
+        /// <summary>The scoop goes back to its own rules: full tanks make it wait again.</summary>
+        static void UsualScoop()
+        {
+            try
+            {
+                if (ship != null && ship.Scoop) KspieSide.ScoopMeasure(ship.Vessel, false, true);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[Homestead] acceptance: the gas scoop still thinks it is measured (until the ship is loaded again): {e}");
             }
         }
 
@@ -726,10 +834,15 @@ namespace Homestead.Acceptance
             if (plan.Empty) verdict.Why.Insert(0, L("NothingToTake"));
             double? kg = JoinRules.MassFromNothing(plan, StepKg);
             if (kg != null) verdict.Why.Insert(0, L("FromNothing", Amount(kg.Value)));
+            // СГ13: the propellant the scoop's engine takes of the tanks: they hold a day of it at least
+            if (ScoopOf(facts) != null)
+                foreach (var l in m.Ledgers.Values)
+                    if (-m.PerDay(l) > l.Room && facts.Scoop.Eats.Contains(AcceptanceConfig.AliasOf(l.Name) ?? l.Name))
+                        verdict.Why.Insert(0, L("ScoopSmallTank", Title(l.Name), Amount(-m.PerDay(l)), Amount(l.Room)));
             return verdict;
         }
 
-        static double StepKg(string resource)
+        internal static double StepKg(string resource)
         {
             return Colonies.Units.Table.TryGet(resource, out var s) ? s.StepKg : 0;
         }
@@ -788,8 +901,8 @@ namespace Homestead.Acceptance
             {
                 double day = m.PerDay(l);
                 if (l.Energy || Math.Abs(day) < 1e-9) continue;
-                lines.Add($"{l.Name} {day:0.######}/day" + (Colonies.Units.Table.TryGet(l.Name, out var s)
-                    ? $" = {Measurement.Steps(day, s.StepOfUnit)} steps" : " (not of the model)"));
+                lines.Add($"{l.Name} {day:0.######}/day" + (InSteps(l.Name, day, out string name, out double steps)
+                    ? $" = {steps:F0} steps{(name == l.Name ? "" : " of " + name)}" : " (not of the model)"));
             }
             var e = m.Energy;
             if (m.DrawnKW > 0) lines.Add($"the processes took {m.DrawnKW:0.#} kW");

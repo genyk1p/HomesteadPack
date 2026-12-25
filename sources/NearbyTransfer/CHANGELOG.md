@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 — unreleased
+
+- A long tooltip stays on the screen: near an edge it moves to where there is room for it.
+
 ## 0.1.2 (2026-12-13)
 
 - A docking port with a part on its docking face is taken also when an engineer put the part there in flight: until the

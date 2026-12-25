@@ -21,17 +21,17 @@ namespace Homestead
         // stage 1 — no Fuel, Prototypes, TransportCredits, Mulch, no Oxygen vein).
         public static readonly List<string> DefaultHarvestableResources = new List<string>
         {
-            "Dirt", "ExoticMinerals", "Gypsum", "Hydrates", "MetallicOre", "Minerals",
+            "Dirt", "ExoticMinerals", "Gypsum", "Hydrates", "MetallicOre", "MeteoricMetal", "Minerals",
             "Ore", "RareMetals", "Silicates", "Substrate", "Uraninite", "Water", "XenonGas"
         };
 
         public static readonly List<string> DefaultRefinedResources = new List<string>
         {
             "Actinides", "Aluminium", "Antimatter", "Boron", "Chemicals", "DepletedFuel", "DepletedUranium",
-            "DiatomicMetastableHelium", "EnrichedUranium", "Fertilizer", "FusionPellets", "Hydrazine", "LiquidFuel", "Lithium6",
+            "DiatomicMetastableHelium", "EnrichedUranium", "Fertilizer", "FusionPellets", "LiquidFuel", "Lithium6",
             "LqdAmmonia", "LqdArgon", "LqdDeuterium", "LqdHe3", "LqdHelium", "LqdHydrogen", "LqdMethane", "LqdNitrogen",
-            "LqdOxygen", "LqdTritium", "Metals", "MonoPropellant", "MtlHydrogen", "Oxidizer", "Polymers", "Power",
-            "RefinedExotics", "Silicon", "SolidFuel", "XenonGas"
+            "LqdOxygen", "LqdTritium", "Metals", "MonoPropellant", "MtlHydrogen", "Oxidizer", "Platinoids", "Polymers", "Power",
+            "ProteinCrystals", "RefinedExotics", "Silicon", "SolidFuel", "XenonGas"
         };
 
         public static readonly List<string> DefaultAssembledResources = new List<string>

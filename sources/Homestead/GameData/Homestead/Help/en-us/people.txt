@@ -1,0 +1,24 @@
+# People of a base
+Residents run the modules. Without them many plants do not join.
+
+## What each one needs
+A place to live (Habitation) and life support (LifeSupport). Modules give both.
+
+## The more people, the more they need
+- Up to {needs_1} residents, simple housing is enough.
+- From the sixth on they need normal housing, a club, a medic and household goods (ColonySupplies).
+- From the twenty-first on they also need comfortable housing and a garden under a dome. A biologist looks after the garden.
+Is something short? New residents do not settle, but the old ones stay and everything keeps working.
+
+## The settlement
+Bases closer than {settle_km} km to each other are one settlement. The club can stand at one base and the people live at another.
+
+## How to settle
+- Bring kerbals on a ship that has a module for the base, and press «Connect to depot». The whole crew become residents.
+- A guest settles with a button: window «Residents», «Settle».
+
+## How to bring someone home
+Window «Residents», button «Remove». The kerbal becomes a guest and leaves by ship or by ticket. On the ground the ship has to land on the landing pad of the base, and a ticket needs a terminal. If a module would be short of hands, the mod does not let them go and says why.
+
+## Money
+Residents get wages. The first time each kerbal settles away from Kerbin gives reputation: {settle_rep} point. The orbit of Kerbin does not count.

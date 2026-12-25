@@ -19,6 +19,8 @@ namespace Homestead.ColonyUI
     /// coverage of each scan, the state («взята» / «осталось N %» / «набрано, засчитывается» / «недоступна: атмосфера выше датчиков»,
     /// that one in Mist) and the points. A milestone covered and not taken asks the scenario for a check at once. Counted every
     /// 0,75 s (SCANsat's coverage is not cheap); the body rows are rebuilt when the bodies change.
+    /// The third line of a body — the levels of its relay network (todo/comm-milestones-tz.md СВЗ-5; the tab «Связь» tells the rest), with the switch «Вехи связи» on; without SCANsat it
+    /// is the only one.
     /// </summary>
     public class MilestonesTab : ColonyTab
     {
@@ -40,20 +42,22 @@ namespace Homestead.ColonyUI
 
         static string L(string key, params object[] args) => Localizer.Format("#LOC_Homestead_Milestones_" + key, args);
 
-        /// <summary>The tab is there: a career with SCANsat (its scenario is a career one).</summary>
+        /// <summary>The tab is there: a career (its scenario is a career one) with SCANsat or with the milestones of relay networks.</summary>
         internal static bool Wanted =>
-            HighLogic.CurrentGame?.Mode == Game.Modes.CAREER && ScanSatBridge.Found;
+            HighLogic.CurrentGame?.Mode == Game.Modes.CAREER && (ScanSatBridge.Found || CommWatch.Wanted);
 
         sealed class Row
         {
             public string Name;
-            public Line Map, Resources;
+            public readonly List<Line> Lines = new List<Line>();
         }
 
         sealed class Line
         {
-            public string Coverage, State, Points;
+            public string Label, Coverage, State, Points;
             public bool Unavailable, Taken;
+            /// <summary>Something is still to take here: the body goes to the top of the list.</summary>
+            public bool Open;
         }
 
         public override void Build(Transform body)
@@ -104,19 +108,20 @@ namespace Homestead.ColonyUI
             if (failedText.gameObject.activeSelf != failed)
             {
                 HsUi.Show(failedText, failed);
-                HsUi.Show(head, !failed);
                 HsUi.Show(discovery, !failed);
                 HsUi.Show(rows, !failed);
-                HsUi.Show(note, !failed);
                 changed = true;
             }
+            // the head and the note are of the survey
+            HsUi.Show(head, !failed && ScanSatBridge.Found);
+            HsUi.Show(note, !failed && ScanSatBridge.Found);
             if (failed)
             {
                 state.Add("failed: " + lastError);
                 return changed;
             }
             HsHint.Set(head, L("Head", Percent(m.ScanMilestoneCoverage)), "Milestones");
-            state.Add("head: " + L("Head", Percent(m.ScanMilestoneCoverage)));
+            if (ScanSatBridge.Found) state.Add("head: " + L("Head", Percent(m.ScanMilestoneCoverage)));
 
             while (discoveryPool.Count < disc.Count) discoveryPool.Add(HsUi.Text(discovery, "", HsStyle.SizeLabel, HsStyle.Birch));
             for (int i = 0; i < discoveryPool.Count; i++)
@@ -131,7 +136,7 @@ namespace Homestead.ColonyUI
                 }
             }
 
-            string sig = string.Join("|", list.Select(r => r.Name).ToArray());
+            string sig = string.Join("|", list.Select(r => r.Name + ":" + string.Join(",", r.Lines.Select(l => l.Label).ToArray())).ToArray());
             if (sig != signature)
             {
                 signature = null;
@@ -146,18 +151,16 @@ namespace Homestead.ColonyUI
                 {
                     HsUi.Gap(rows, HsStyle.Step * 2);
                     new HsRow(rows, false).Label(r.Name, -1, HsStyle.SizeTable, HsStyle.Birch, true);
-                    lineCells.Add(LineRow(L("Map"), false));
-                    lineCells.Add(LineRow(L("Resources"), true));
+                    for (int i = 0; i < r.Lines.Count; i++) lineCells.Add(LineRow(r.Lines[i].Label, i % 2 == 1));
                 }
                 signature = sig;
                 changed = true;
             }
-            for (int i = 0; i < list.Count; i++)
+            int cell = 0;
+            foreach (var r in list)
             {
-                Write(lineCells[i * 2], list[i].Map);
-                Write(lineCells[i * 2 + 1], list[i].Resources);
-                state.Add($"{list[i].Name}: map {list[i].Map.Coverage} {list[i].Map.State} {list[i].Map.Points}; " +
-                          $"resources {list[i].Resources.Coverage} {list[i].Resources.State} {list[i].Resources.Points}");
+                foreach (var l in r.Lines) Write(lineCells[cell++], l);
+                state.Add(r.Name + ": " + string.Join("; ", r.Lines.Select(l => $"{l.Label} {l.Coverage} {l.State} {l.Points}").ToArray()));
             }
             countedAt = Time.realtimeSinceStartup;
             return changed;
@@ -196,12 +199,12 @@ namespace Homestead.ColonyUI
                 {
                     // a hidden body is not shown even when SCANsat has scanned it (ДС-1)
                     if (!ScanSatBridge.Discovered(b)) continue;
-                    var map = ScanSatBridge.Coverages(MilestoneKind.Map, b);
-                    var res = ScanSatBridge.Coverages(MilestoneKind.Resources, b);
                     var row = new Row { Name = b.displayName.LocalizeRemoveGender() };
-                    row.Map = Make(m, s, b, MilestoneKind.Map, map, m.ScanMapPointsPerRv, ref ask);
-                    row.Resources = Make(m, s, b, MilestoneKind.Resources, res, m.ScanResourcesPointsPerRv, ref ask);
-                    list.Add((row, Open(row.Map) || Open(row.Resources)));
+                    if (ScanSatBridge.Found)
+                        foreach (var kind in new[] { MilestoneKind.Map, MilestoneKind.Resources })
+                            row.Lines.Add(Make(m, s, b, kind, ScanSatBridge.Coverages(kind, b), MilestonesScenario.PerRv(m, kind), ref ask));
+                    if (CommWatch.Wanted) row.Lines.Add(Link(m, s, b));
+                    list.Add((row, row.Lines.Any(l => l.Open)));
                 }
                 catch (Exception e)
                 {
@@ -211,15 +214,45 @@ namespace Homestead.ColonyUI
                     string name;
                     try { name = b.displayName.LocalizeRemoveGender(); }
                     catch { name = b.name; }
-                    var bad = new Line { Coverage = "", State = ColonyWindow.L("LineFailed"), Points = "" };
-                    list.Add((new Row { Name = name, Map = bad, Resources = bad }, true));
+                    var bad = new Row { Name = name };
+                    bad.Lines.Add(new Line { Label = "", Coverage = "", State = ColonyWindow.L("LineFailed"), Points = "" });
+                    list.Add((bad, true));
                 }
             if (ask) s?.RequestCheck();
             // СК15: first the bodies with a milestone still to take and reachable, then the rest; the bodies' order kept inside (stable)
             return list.OrderBy(x => x.open ? 0 : 1).Select(x => x.row).ToList();
         }
 
-        static bool Open(Line l) => !l.Taken && !l.Unavailable;
+        /// <summary>The levels of the body's relay network (СВЗ-5): what it holds now, how many are taken, the points of the next one (all taken — of the three).</summary>
+        static Line Link(Finance.Core.FinanceModel m, MilestonesScenario s, CelestialBody b)
+        {
+            string C(string key, params object[] args) => Localizer.Format("#LOC_Homestead_Comm_" + key, args);
+            var line = new Line { Label = C("Row"), Coverage = "", State = "", Points = "" };
+            string off = CommWatch.Broken ? ColonyWindow.L("LineFailed") : CommWatch.On ? null : C("Off");
+            var shot = off == null ? CommWatch.Latest : null;
+            int body = shot?.Bodies.IndexOf(b) ?? -1;
+            if (b.isHomeWorld && (shot == null || shot.GroundStations))
+            {
+                line.Coverage = off ?? (shot == null ? "" : C("Stations"));
+                line.Unavailable = true;
+                return line;
+            }
+            int taken = Enumerable.Range(1, 3).Count(l => s?.IsTaken(b.name, MilestoneMath.Link(l)) == true);
+            double each = MilestoneMath.Points(b.scienceValues.RecoveryValue, m.Comm.PointsPerRv);
+            line.Taken = taken == 3;
+            line.State = C("TakenOf", taken);
+            line.Points = L("Points", MilestonesScenario.Points(line.Taken ? each * 3 : each));
+            if (off != null) line.Coverage = off;
+            else if (body >= 0 && !line.Taken)   // all taken — the body is counted no more
+            {
+                bool own = shot.Scene.Relays.Any(r => r.Body == body);
+                var now = CommWatch.Find(b.name)?.Result;
+                line.Coverage = !own ? C("NoRelays") : now == null ? C(TimeWarp.CurrentRate > m.Comm.MaxWarp ? "Warp" : "Counting") : C("Share", CommTab.Percent(now.Worst), CommTab.Percent(now.WithoutOne));
+                line.Open = own;
+                line.Unavailable = !own;
+            }
+            return line;
+        }
 
         static Line Make(Finance.Core.FinanceModel m, MilestonesScenario s, CelestialBody b, MilestoneKind kind, double[] cov,
             double perRv, ref bool ask)
@@ -227,6 +260,7 @@ namespace Homestead.ColonyUI
             var scans = MilestoneMath.Scans(kind);
             var line = new Line
             {
+                Label = L(kind == MilestoneKind.Map ? "Map" : "Resources"),
                 Coverage = string.Join(", ", scans.Select((sc, i) => L("Percent", ScanLabel(sc), Percent(Math.Floor(cov[i] * 10) / 10))).ToArray()),
                 Unavailable = !ScanSatBridge.Available(kind, b),
             };
@@ -243,6 +277,7 @@ namespace Homestead.ColonyUI
             }
             else if (line.Unavailable) line.State = L("Unavailable");
             else line.State = L("Left", left.Value);
+            line.Open = !line.Taken && !line.Unavailable;
             return line;
         }
 

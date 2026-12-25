@@ -54,6 +54,9 @@ namespace Homestead.ColonyUI
             (reg?.GetDepots() ?? new List<IDepot>())
             .OrderBy(d => d.Body, StringComparer.Ordinal).ThenBy(d => d.Biome, StringComparer.Ordinal).ToList();
 
+        /// <summary>kW the depot's recharging post gives back to the yard of the plan; 0 — no post, or no yard in the plan.</summary>
+        int postSpare;
+
         static string Key(IDepot d) => d.Body + ":" + d.Biome;
 
         // ------------------------------------------------------------------ build
@@ -175,6 +178,8 @@ namespace Homestead.ColonyUI
             }
             // В5: the colonies' money with the crew assigned now living here
             foreach (var (line, red) in MoneyLines()) said.Add((line, red));
+            // ЗК22: what the ship's modules would bring by Kerbin's contracts, all at once
+            foreach (var line in Exports.ExportFacts.PlanLines(() => recipe.OutputIngredients)) said.Add((line, false));
             // А8: the settlement with that crew
             var settlement = Colonies.Settlements.PlannerLine(depot as Depot, kerbals, recipe,
                 Colonies.Settlements.HousingOf(parts.SelectMany(p => p.FindModulesImplementing<IRecipeProvider>()).Select(JoiningModule.Of)),
@@ -182,10 +187,19 @@ namespace Homestead.ColonyUI
             if (settlement != null) said.Add((settlement, settlementRed));
             if (hasHoppers && hasNonHoppers) said.Add((Localizer.Format("#LOC_Homestead_INVALID_HOPPER_PART_ATTACHMENT_MESSAGE"), true));
 
+            var touched = recipe.InputIngredients.Keys.Union(recipe.OutputIngredients.Keys).OrderBy(r => r, StringComparer.Ordinal).ToList();
+            // Ф2: what the plan needs or gives and a route is bringing — the depot does not have it yet, the table does not count it
+            if (reg is ScenarioPersister routes)
+                foreach (var p in routes.CargoOnWayTo(depot.Body, depot.Biome).Where(p => touched.Contains(p.Value.Resource)))
+                    said.Add((ColonyWindow.L("OnWayFrom", p.Value.Resource, Homestead.Routes.CargoArrivals.Text(p.Value), p.Key.OriginBody + ":" + p.Key.OriginBiome), false));
+
+            // ТС43: a freight yard frees the energy of the recharging post at its base
+            postSpare = Roads.RoadPosts.SpareFor(depot, Roads.RoadPosts.Power, recipe.OutputIngredients.Keys);
+            if (postSpare > 0) said.Add((Roads.RoadBuilds.L("PostSpare", postSpare), false));
+
             changed |= WriteLines(said);
 
             var depotResources = depot.GetResources();
-            var touched = recipe.InputIngredients.Keys.Union(recipe.OutputIngredients.Keys).OrderBy(r => r, StringComparer.Ordinal).ToList();
             string suffix = Homestead_DepotModule.HARVESTABLE_RESOURCE_SUFFIX;
             var resources = touched.Where(r => !r.EndsWith(suffix)).ToList();
             var veins = touched.Where(r => r.EndsWith(suffix)).ToList();
@@ -232,7 +246,7 @@ namespace Homestead.ColonyUI
                 var d = depotResources.FirstOrDefault(r => r.ResourceName == name);
                 int gives = recipe.OutputIngredients.TryGetValue(name, out int o) ? o : 0;
                 int takes = recipe.InputIngredients.TryGetValue(name, out int n) ? n : 0;
-                int available = d?.Available ?? 0;
+                int available = (d?.Available ?? 0) + (name == Roads.RoadPosts.Power ? postSpare : 0);
                 // a vein: harvesting takes from what is left; a vein the vessel finds (an output) adds to it
                 int after = vein && takes != 0 ? available - takes : available + gives - takes;
                 var cells = pool[i];

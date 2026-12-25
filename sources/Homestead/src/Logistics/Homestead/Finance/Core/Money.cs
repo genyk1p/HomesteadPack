@@ -165,15 +165,37 @@ namespace Homestead.Finance.Core
         /// Allowed WOLF lines, funds per month (ФН20): PayoutShare × the smaller payout — at the equilibrium of the average
         /// inflow and at the reputation now; payout = income − upkeep − wages − department sums at this moment (no
         /// average). Not below zero. <paramref name="cutBy"/> — the same after cutting the sums by this much (the window
-        /// shows it with the severance price).
+        /// shows it with the severance price). ЗК5: <paramref name="contracts"/> — what Kerbin's signed contracts pay a month, in the
+        /// same share: a payout below zero is covered by them first, and only the rest may be promised.
         /// </summary>
         public static double Allowed(FinanceModel m, double reputationNow, double inflowPerMonth, double upkeepAndWages,
-                                     double sums, double cutBy = 0)
+                                     double sums, double cutBy = 0, double contracts = 0)
         {
             double s = Math.Max(0, sums - Math.Max(0, cutBy));
             double pe = Payday.IncomeAfterGrace(m, EquilibriumRep(m, inflowPerMonth)) - upkeepAndWages - s;   // ДН14: no grace
             double pn = Payday.IncomeAfterGrace(m, reputationNow) - upkeepAndWages - s;
-            return Math.Max(0, m.PayoutShare * Math.Min(pe, pn));
+            return Math.Max(0, m.PayoutShare * (Math.Min(pe, pn) + Math.Max(0, contracts)));
+        }
+
+        /// <summary>
+        /// ЗК5: what would make room for obligations of <paramref name="need"/> funds a month in all. <paramref name="cut"/> — how much to take off the department sums, in
+        /// steps of the window (RoundSum), when that alone is enough; <paramref name="points"/> — how many points of reputation the last <see cref="InflowMonths"/> months are
+        /// short, when only the average inflow holds it (the payout at the reputation now would do). NaN — that way does not lead there.
+        /// </summary>
+        public static void WaysOut(FinanceModel m, double reputationNow, double inflowPerMonth, double upkeepAndWages, double sums, double contracts, double need,
+                                   out double cut, out double points)
+        {
+            cut = points = double.NaN;
+            if (!(m.PayoutShare > 0) || double.IsNaN(need) || double.IsInfinity(need)) return;
+            sums = Math.Max(0, sums);
+            double income = Math.Max(0, need) / m.PayoutShare - Math.Max(0, contracts) + upkeepAndWages + sums;   // what the income must be, the sums as they are
+            double pe = Payday.IncomeAfterGrace(m, EquilibriumRep(m, inflowPerMonth)), pn = Payday.IncomeAfterGrace(m, reputationNow);
+            double lack = income - Math.Min(pe, pn);
+            if (lack <= 0) return;
+            if (lack <= sums) cut = Math.Min(sums, Payday.RoundUp(lack, m.RoundSum));
+            if (pn < income || !(m.RepIncomePerPoint > 0) || !(m.RepDecay > 0 && m.RepDecay < 1)) return;
+            double rep = (income - m.BaseIncome) / m.RepIncomePerPoint;
+            if (rep <= m.RepMax) points = InflowMonths * (rep * m.RepDecay / (1 - m.RepDecay) - Math.Max(0, inflowPerMonth));
         }
 
         /// <summary>ФН19: the WOLF debt shrinks only from what is left after the department sums; it starts shrinking when

@@ -24,16 +24,27 @@ namespace Homestead.Training
         public double Start;
         public double End;
         public int Cost;
+
+        /// <summary>A course at a base (TrainingScenario.Bases.cs): its zone is «body:biome» of the depot, the space center's is KSC.</summary>
+        public bool AtBase => Zone != TrainingRules.ZONE_KSC;
+        public string Body => Zone.Substring(0, Math.Max(0, Zone.IndexOf(':')));
+        public string Biome => Zone.Substring(Zone.IndexOf(':') + 1);
+        /// <summary>At a base only: the star learnt now and when it is; the pupil, the teacher is a resident (else a guest: a resident's name may be a guest's too); his real star after the whole course, counted once at its beginning (Cr2-3); the steps a day of the
+        /// depot's streams it holds, the academy's place too.</summary>
+        public int Step, EndLevel;
+        public double StepEnd;
+        public bool Resident, TeacherResident;
+        public Dictionary<string, int> Booked;
     }
 
     /// <summary>
-    /// Teachers and courses of every training zone (for now only the space center, "KSC"). Teachers and students
+    /// Teachers and courses of every training zone: the space center, "KSC", here; the bases with an academy — TrainingScenario.Bases.cs. The center's teachers and students
     /// are "on assignment": stock inactive flag, so they cannot be put into a vessel. A teacher stays until removed;
     /// a student comes back on his own when the course ends (inactiveTimeEnd = end of the course).
     /// </summary>
     [KSPScenario(ScenarioCreationOptions.AddToAllGames,
         GameScenes.SPACECENTER, GameScenes.FLIGHT, GameScenes.TRACKSTATION, GameScenes.EDITOR)]
-    public class TrainingScenario : ScenarioModule
+    public partial class TrainingScenario : ScenarioModule
     {
         public static TrainingScenario Instance { get; private set; }
 
@@ -59,6 +70,7 @@ namespace Homestead.Training
         {
             Teachers.Clear();
             Courses.Clear();
+            ClearBases();
             foreach (var t in node.GetNodes("TEACHER"))
             {
                 Teachers.Add(new TrainingTeacher
@@ -77,6 +89,11 @@ namespace Homestead.Training
                     Teacher = c.GetValue("teacher"),
                     Trait = c.GetValue("trait"),
                 };
+                if (course.AtBase)
+                {
+                    if (LoadBase(c, course)) Courses.Add(course);
+                    continue;
+                }
                 int.TryParse(c.GetValue("from"), out course.From);
                 int.TryParse(c.GetValue("to"), out course.To);
                 double.TryParse(c.GetValue("start"), out course.Start);
@@ -116,10 +133,12 @@ namespace Homestead.Training
                 n.AddValue("trait", c.Trait);
                 n.AddValue("from", c.From);
                 n.AddValue("to", c.To);
-                n.AddValue("start", c.Start.ToString("R"));
-                n.AddValue("end", c.End.ToString("R"));
+                n.AddValue("start", c.Start.ToString("R", Inv));
+                n.AddValue("end", c.End.ToString("R", Inv));
                 n.AddValue("cost", c.Cost);
+                if (c.AtBase) SaveBase(n, c);
             }
+            foreach (var n in _unread) node.AddNode("COURSE", n.CreateCopy());
         }
         #endregion
 
@@ -131,9 +150,10 @@ namespace Homestead.Training
 
         public bool IsTeacher(string name) => Teachers.Any(t => t.Name == name);
 
-        public TrainingCourse CourseOfTeacher(string teacher) => Courses.FirstOrDefault(c => c.Teacher == teacher);
+        /// <summary>The space center's course of the teacher, of the student (a base's — <see cref="BusyAt"/>).</summary>
+        public TrainingCourse CourseOfTeacher(string teacher) => Courses.FirstOrDefault(c => !c.AtBase && c.Teacher == teacher);
 
-        public TrainingCourse CourseOfStudent(string student) => Courses.FirstOrDefault(c => c.Student == student);
+        public TrainingCourse CourseOfStudent(string student) => Courses.FirstOrDefault(c => !c.AtBase && c.Student == student);
         #endregion
 
         #region Commands
@@ -238,6 +258,7 @@ namespace Homestead.Training
             if (HighLogic.CurrentGame.Mode == Game.Modes.CAREER && Funding.Instance != null && cost > 0)
                 Funding.Instance.AddFunds(-cost, TransactionReasons.CrewRecruited);
             Courses.Add(course);
+            Autopause.Autopauses.Changed = true;
             student.inactiveTimeEnd = course.End;
             student.inactive = true;
             Debug.Log($"[Homestead] training: {student.name} trains with {teacher.Name} {from}* -> {to}*, cost {cost}, ends at UT {course.End:F0}");
@@ -248,7 +269,8 @@ namespace Homestead.Training
         #region Ticking
         private void Update()
         {
-            if (HighLogic.CurrentGame == null)
+            // Not in the editor: after «Revert to VAB» the game is back at the launch, but its clock still shows the last minute of the flight (FinanceScenario.Now) — the courses would end ahead of time.
+            if (HighLogic.CurrentGame == null || HighLogic.LoadedSceneIsEditor)
                 return;
             var now = Planetarium.GetUniversalTime();
             if (now < _nextCheck)
@@ -260,7 +282,7 @@ namespace Homestead.Training
         private void Tick(double now)
         {
             // Finished courses
-            foreach (var course in Courses.Where(c => c.End <= now).ToList())
+            foreach (var course in Courses.Where(c => !c.AtBase && c.End <= now).ToList())
             {
                 Courses.Remove(course);
                 var student = TrainingRules.Find(course.Student);
@@ -273,10 +295,11 @@ namespace Homestead.Training
                     TrainingRules.GrantTrainedLevel(student, course.To);
                 student.inactive = false;
                 student.inactiveTimeEnd = 0;
-                ScreenMessages.PostScreenMessage(
-                    Loc.T("#LOC_Homestead_Training_Finished", student.displayName, course.To, student.experienceLevel), 8f);
+                Stop(course.Zone, Loc.T("#LOC_Homestead_Training_Finished", student.displayName, course.To, student.experienceLevel));
                 Debug.Log($"[Homestead] training: {student.name} finished, trained {course.To}*, level now {student.experienceLevel}*");
             }
+
+            TickBases(now);
 
             // Teachers who left the roster (retired, quit): the teaching post is free again.
             foreach (var teacher in Teachers.ToList())

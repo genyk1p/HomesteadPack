@@ -112,11 +112,8 @@ namespace Homestead.Ships
         #endregion
 
         #region Numbers of a copy
-        /// <summary>The copy's type (РЕД3): part name and its TweakScale size, rounded — a live part holds it as float, a node
-        /// as text.</summary>
-        static string TypeOf(string name, double scale) =>
-            name + (double.IsNaN(scale) ? "" : "@" + Math.Round(scale, 4).ToString("R", Inv));
-
+        /// <summary>The copy's type (РЕД3): part name, its TweakScale size, rounded — a live part holds it as float, a node as text — and
+        /// the cells of a battery that has a choice of them (БТ-К1).</summary>
         static string TypeOf(Part p)
         {
             double scale = double.NaN;
@@ -125,13 +122,13 @@ namespace Homestead.Ships
             if (f != null)
                 try { scale = Convert.ToDouble(f.GetValue(ts), Inv); }
                 catch (Exception e) { RefitWarnOnce("scale " + p.partInfo.name, $"{p.partInfo.name}: TweakScale size not read ({e.Message}) — compared without it"); }
-            return TypeOf(p.partInfo.name, scale);
+            return CopyType.Make(p.partInfo.name, scale, B9Switch.Subtype(p, B9Switch.BatteryFill));
         }
 
-        /// <summary>The size from <see cref="Source.Scale"/>, read from a node and from a snapshot alike: an item of a slot comes as a
+        /// <summary>The size from <see cref="Source.Scale"/> (and the cells from <see cref="Source.Fill"/>), read from a node and from a snapshot alike: an item of a slot comes as a
         /// snapshot, and without its size it was never of one type with the same part on the hull — an item put onto the hull was
         /// «scrap + new» instead of a pair (РК-К10, T-КЛ4).</summary>
-        static string TypeOf(Source s) => TypeOf(s.Info?.name ?? s.Name, s.Scale);
+        static string TypeOf(Source s) => CopyType.Make(s.Info?.name ?? s.Name, s.Scale, s.Fill);
 
         /// <summary>The markup a live part's own work takes at the counter of now (as EditorCost, without its items), for its
         /// dry price <paramref name="dry"/>; a copy of a launcher in the vessel — × S(k) of its series too (круг «serial», СЕР5:
@@ -510,6 +507,11 @@ namespace Homestead.Ships
                 bool wasBroken = Bool(m, "broken");
                 foreach (var f in fields)
                     if (m.HasValue(f) && src.HasValue(f)) m.SetValue(f, src.GetValue(f));
+                // An Interstellar store switched to plain charge or back is the same battery: its wear stays, but the capacity and the drain
+                // of the store's node are in the units of the other resource — BatteryAging takes both anew at the launch (БТ14). So does a
+                // node from before BatteryAging 0.2.0 whose units are not known (a cabin that aged its plain charge and ages kWh now).
+                if (name == BatteryModule && (AgedResource(from, src, out bool known) != AgedResource(to, m, out _) || !known))
+                    foreach (var f in new[] { "baseCapacity", "drainRate" }) Set(m, f, "-1");
                 // A Ctrl+Z renumbers the editor's parts (the pair then goes by type): a part saved broken, its modules off, may
                 // get a twin's record that is not broken — its modules back on, else the engine stays off for good. The other
                 // way Kerbalism switches the modules off itself at the start.

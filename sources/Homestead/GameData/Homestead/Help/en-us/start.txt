@@ -1,0 +1,59 @@
+# Where to start
+This is the way from an empty space center to a base that works by itself. Take the steps in order. The mod marks a step when it is done. There is no hurry: the whole way takes years of game time.
+
+@step settings
+## Check the settings
+The window «Getting started» opens by itself in a new career. Press «Fix» on every line with a wrong value.
+Closed it? Open Finances, tab «Settings», button «Check the game settings».
+@page money
+
+@step payday
+## Launch a ship and wait for the payday
+Build a small rocket and press the launch button in the VAB. It does not fly at once: the ship department builds it first. When it is ready, roll it out and launch it in the window «Ships».
+Money comes every {payday_days} days. The more reputation you have, the more money you get.
+@page ships
+@page departments
+
+@step map
+## Map the Mun
+Send a satellite with SCANsat scanners to the Mun: high-resolution altimetry and biomes. Without a map you cannot found a base.
+The map gives reputation. An orbit over the poles is best: it sees everything.
+@page milestones
+@page site
+
+@step depot
+## Set up a depot
+The depot is the heart of a base. Land it on flat ground and press «Establish depot».
+This ship must have no kerbals and no other base modules: all of it becomes the depot.
+@page colony
+@page site
+
+@step power
+## Give the base power
+Bring a solar station or a small nuclear plant. Land near the depot and press «Connect to depot».
+Almost nothing works without power, so it comes first.
+@page power
+
+@step production
+## Start mining
+First survey the biome next to the depot. The survey tells how much ore there is, and a drill does not join without it.
+Then set up a drill. It always works, even when you are far away.
+Before the flight open the window «Colonies» in the VAB, tab «Planner». It tells what the base will be short of.
+@page site
+@page production
+
+@step route
+## Open a route
+Fly it once yourself: there, back, and land at the same depot. After that the ship flies without you and carries cargo.
+It is easy to begin the first route on Kerbin. Set up a base there and order a supply: food, water, oxygen and MaterialKits.
+@page routes
+@page contracts
+
+@step people
+## Settle kerbals
+You need a habitation module and a life support module. Every day they take food, water, oxygen and MaterialKits. So the route comes first, then the people.
+Bring the kerbals on the same ship. When you connect it to the depot, the crew stays to live at the base and works for it.
+With people you can set up plants. From here on your bases help each other while you build the next one.
+@page people
+@page crew
+@page build

@@ -122,9 +122,9 @@ namespace Homestead.Trials
             closedTab = new ClosedTrialsTab();
             licensesTab = new LicensesTab();
             openTab = new OpenTrialsTab();
-            window.AddTab(TrialsText.L("Tab_Closed"));
-            window.AddTab(TrialsText.L("Tab_Licenses"));
-            window.AddTab(TrialsText.L("Tab_Open"));
+            window.AddTab(TrialsText.L("Tab_Closed"), "closed");
+            window.AddTab(TrialsText.L("Tab_Licenses"), "licenses");
+            window.AddTab(TrialsText.L("Tab_Open"), "open");
             // a group opened or closed by a click: its details filled now, not at the next refresh
             closedTab.Build(window.Body, () => Refresh(true));
             licensesTab.Build(window.Body, () => Refresh(true));
@@ -208,8 +208,11 @@ namespace Homestead.Trials
         internal static string Time(double seconds) =>
             double.IsNaN(seconds) || double.IsInfinity(seconds) ? L("None") : KSPUtil.PrintTime(Math.Max(1, seconds), 2, false);
 
+        /// <summary>The trial of the gas scoop: twelve gases, any of them.</summary>
+        internal static bool AnyGas(TrialGroup g) => g.Processes.Any(p => p.Name == FieldTrials.ScoopProcess);
+
         /// <summary>The resources the group's processes count (its own and a process's own, ИС-К13), by the game's names.</summary>
-        internal static string Resources(TrialGroup g) =>
+        internal static string Resources(TrialGroup g) => AnyGas(g) ? L("AnyScoopGas") :
             string.Join(", ", g.CountedResources.Select(ResourceName).ToArray());
 
         /// <summary>The resource's name in the game, without the grammar mark of the Russian names («Монотопливо^n»): joined
@@ -412,7 +415,7 @@ namespace Homestead.Trials
 
         void Details(double done, List<TrialTester> fresh, bool researched)
         {
-            HsUi.Set(opens, TrialsText.Label("Opens") + string.Join(", ", g.Recipes.Select(TrialsText.Recipe).ToArray()) + ".");
+            HsUi.Set(opens, TrialsText.Label("Opens") + string.Join(", ", g.Recipes.Select(TrialsText.Recipe).Distinct().ToArray()) + ".");
 
             // what tests it: the sample part (and the node that opens it), the processes
             var partTitle = Part != null ? Part.title : g.Part;
@@ -476,11 +479,14 @@ namespace Homestead.Trials
                 case "stock":
                     text = TrialsText.L("ProcStock", title);
                     break;
+                case "kspie" when p.Name == FieldTrials.ScoopProcess:
+                    text = title;   // not of a refinery's window
+                    break;
                 default:
                     text = title == null ? TrialsText.L("ProcFactory") : TrialsText.L("ProcKspie", title);
                     break;
             }
-            // ИС-К13: a process counting its own resource (KSPIE's Hydrazine for MonoPropellant's group) says which
+            // ИС-К13: a process counting its own resource (KSPIE's Methane for LqdMethane's group) says which
             return text != null && p.Resource != null ? TrialsText.L("ProcOwnResource", text, TrialsText.ResourceName(p.Resource)) : text;
         }
 
@@ -515,10 +521,10 @@ namespace Homestead.Trials
                             lines.Add(TrialsText.L("TesterGoingShort", t.VesselName));
                         break;
                     case TrialOutcome.Full:
-                        lines.Add(TrialsText.Warn(TrialsText.L("TesterFull", t.VesselName, TrialsText.Resources(g))));
+                        lines.Add(TrialsText.Warn(TrialsText.L(TrialsText.AnyGas(g) ? "TesterFullGas" : "TesterFull", t.VesselName, TrialsText.Resources(g))));
                         break;
                     case TrialOutcome.WrongPlace:
-                        lines.Add(TrialsText.Warn(TrialsText.L("TesterPlace", t.VesselName)));
+                        lines.Add(TrialsText.Warn(TrialsText.L(g.Place == "atmosphere" ? "TesterPlaceAir" : "TesterPlace", t.VesselName)));
                         break;
                     case TrialOutcome.Thrown:
                         lines.Add(TrialsText.Warn(TrialsText.L("TesterThrown", t.VesselName, TrialsText.Resources(g))));
@@ -590,7 +596,7 @@ namespace Homestead.Trials
                     changed = true;
                 }
                 if (on)
-                    HsUi.Set(r.recipes, string.Join(", ", g.Recipes.Select(TrialsText.Recipe).ToArray()));
+                    HsUi.Set(r.recipes, string.Join(", ", g.Recipes.Select(TrialsText.Recipe).Distinct().ToArray()));
             }
             HsUi.Set(main, TrialsText.L("Passed", open, table.Groups.Count));
             if (none.gameObject.activeSelf != (open == 0))

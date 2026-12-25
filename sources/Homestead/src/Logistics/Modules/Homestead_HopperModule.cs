@@ -62,8 +62,8 @@ namespace Homestead
 
         [KSPField(isPersistant = true)]
         public bool IsConnectedToDepot = false;
-        /// <summary>Б16: checks in a row the hopper was out of its node's band (it disconnects at two).</summary>
-        private int _outOfBandChecks;
+        /// <summary>Checks in a row the vessel was away from its depot (it disconnects at two): <see cref="Homestead.Colonies.Core.HopperPlace"/>.</summary>
+        private int _awayChecks;
 
         [KSPField(isPersistant = true)]
         private string DepotBiome = string.Empty;
@@ -251,9 +251,10 @@ namespace Homestead
                 var biome = Homestead_AbstractPartModule.GetVesselBiome(vessel);
                 var depot = _registry.GetDepot(DepotBody, DepotBiome);
 
-                if (depot == null || depot.Body != body || depot.Biome != biome)
+                // no record at the depot: it gives this hopper nothing (its share turned over to less than a step — HydrazineSave)
+                if (depot == null || depot.Body != body || depot.Biome != biome || ReservedAtDepot() == null)
                 {
-                    Debug.LogWarning($"[Homestead] Hopper lost connection to its depot {DepotBody}:{DepotBiome} (here {body}:{biome}).");
+                    Debug.LogWarning($"[Homestead] Hopper lost connection to its depot {DepotBody}:{DepotBiome} (here {body}:{biome}; the depot's record of it {(ReservedAtDepot() == null ? "none" : "is there")}).");
                     Messenger.DisplayMessage(LOST_CONNECTION_MESSAGE + (DepotBiome == "Orbit" ? Messenger.OrbitRefusal(DepotBody, body == DepotBody ? biome : "") : ""));
                     StopResourceConverter();
                     ReleaseResources();
@@ -273,12 +274,16 @@ namespace Homestead
             Events["DisconnectFromDepotEvent"].guiActive = IsConnectedToDepot;
         }
 
+        /// <summary>The vessel leaves the game — or only its own Vessel: docked to a heavier one, its parts live on in that. The share goes back
+        /// either way; a hopper left running then stops at its next look (<see cref="Update"/>) and pours nothing till then (<see cref="PrepareRecipe"/>).</summary>
         public void OnVesselDestroyed()
         {
             Debug.Log("[Homestead] Vessel with hopper attached was destroyed.");
             ReleaseResources();
             vessel.OnJustAboutToBeDestroyed -= OnVesselDestroyed;
             GameEvents.OnVesselRecoveryRequested.Remove(OnVesselRecovered);
+            Events["DisconnectFromDepotEvent"].guiActive = false;
+            Events["ConnectToDepotEvent"].guiActive = true;
         }
 
         void OnVesselRecovered(Vessel vessel)
@@ -327,8 +332,8 @@ namespace Homestead
 
             // Homestead: upstream's guard against changing the loadout of a connected hopper (Homestead_HopperBay.LoadSetup)
             // never runs: KSP calls the base class event. A connected hopper whose loadout no longer matches what the
-            // depot reserved for it produces nothing.
-            if (IsConnectedToDepot && LoadoutMismatch())
+            // depot reserved for it produces nothing. Nor does one without a depot (OnVesselDestroyed at a docking).
+            if (IsConnectedToDepot ? LoadoutMismatch() : HighLogic.LoadedSceneIsFlight)
                 return new ConversionRecipe();
 
             if (MaxAmount <= 0 || Amount >= MaxAmount)
@@ -348,6 +353,10 @@ namespace Homestead
             return scaled;
         }
 
+        /// <summary>What its depot gives this hopper; null — the depot has no record of it.</summary>
+        internal IRecipe ReservedAtDepot() =>
+            (_registry ?? FindObjectOfType<Homestead_ScenarioModule>()?.ServiceManager?.GetService<IRegistryCollection>())?.GetHoppers().FirstOrDefault(r => r.Id == HopperId)?.Recipe;
+
         private string _mismatchCheckedFor;
         private bool _mismatch;
 
@@ -359,11 +368,12 @@ namespace Homestead
             if (key == _mismatchCheckedFor)
                 return _mismatch;
             _mismatchCheckedFor = key;
-            var reserved = _registry.GetHoppers().FirstOrDefault(h => h.Id == HopperId)?.Recipe;
-            _mismatch = reserved != null
-                && !reserved.InputIngredients.Keys.OrderBy(k => k).SequenceEqual(HomesteadRecipe.InputIngredients.Keys.OrderBy(k => k));
+            var reserved = ReservedAtDepot();
+            // no record: the depot gives it nothing (its share turned over to less than a step, a node that did not read)
+            _mismatch = reserved == null
+                || !reserved.InputIngredients.Keys.OrderBy(k => k).SequenceEqual(HomesteadRecipe.InputIngredients.Keys.OrderBy(k => k));
             if (_mismatch)
-                Debug.LogWarning($"[Homestead] hopper {HopperId}: loadout changed while connected ({InputResources}), no output until it is set back or reconnected");
+                Debug.LogWarning($"[Homestead] hopper {HopperId}: {(reserved == null ? "its depot has no record of it" : "loadout changed while connected")} ({InputResources}), no output until it is set back or reconnected");
             return _mismatch;
         }
 
@@ -411,17 +421,17 @@ namespace Homestead
             {
                 // Homestead: give back exactly what the depot reserved for this hopper (registry), not what the
                 // part config says now.
-                var reserved = _registry.GetHoppers().FirstOrDefault(h => h.Id == HopperId)?.Recipe ?? HomesteadRecipe;
-                var resourcesToRelease = new Dictionary<string, int>();
-                foreach (var input in reserved.InputIngredients)
+                var reserved = ReservedAtDepot();
+                if (reserved == null)
+                    Debug.LogWarning($"[Homestead] hopper {HopperId}: its depot has no record of it — nothing to give back");
+                else
                 {
-                    resourcesToRelease.Add(input.Key, input.Value * -1);
-                }
-
-                var result = depot.NegotiateConsumer(resourcesToRelease);
-                if (result is FailedNegotiationResult)
-                {
-                    Debug.LogError("[Homestead] Could not release hopper resources back to depot.");
+                    var resourcesToRelease = reserved.InputIngredients.ToDictionary(i => i.Key, i => -i.Value);
+                    var result = depot.NegotiateConsumer(resourcesToRelease);
+                    if (result is FailedNegotiationResult)
+                    {
+                        Debug.LogError("[Homestead] Could not release hopper resources back to depot.");
+                    }
                 }
 
                 IsConnectedToDepot = false;
@@ -440,17 +450,25 @@ namespace Homestead
                 {
                     _nextBiomeUpdate = now + 1d;  // wait one second between biome updates
                     CurrentBiome = Homestead_AbstractPartModule.GetVesselBiome(vessel);
-                    // Б16: a hopper of an orbital node keeps to its band all the time — out of it (or away from the node's body), it
-                    // loses the depot; two checks in a row, so a frame of a wrong situation (undocking, a staging) does not count; an
-                    // unknown band is no answer
-                    bool otherBody = vessel.mainBody.name != DepotBody;
-                    bool outside = IsConnectedToDepot && DepotBiome == "Orbit" && (otherBody
-                        || (CurrentBiome != "Orbit" && !CurrentBiome.EndsWith(Homestead.Colonies.Core.OrbitBand.Unknown)));
-                    _outOfBandChecks = outside ? _outOfBandChecks + 1 : 0;
-                    if (outside && _outOfBandChecks >= 2)
+                    if (!IsConnectedToDepot && IsActivated)
                     {
-                        Debug.LogWarning($"[Homestead] hopper of {vessel.vesselName} left the band of {DepotBody}:Orbit " +
-                                         $"({(otherBody ? "at " + vessel.mainBody.name : CurrentBiome)}) — disconnected, its share released");
+                        // it lost its depot running: docked to a heavier vessel (or saved so before 0.9.36)
+                        Debug.LogWarning($"[Homestead] hopper of {vessel.vesselName} runs without a depot — stopped");
+                        StopResourceConverter();
+                        Messenger.DisplayMessage(LOST_CONNECTION_MESSAGE);
+                    }
+                    // a hopper keeps to its depot all the time — to a node's band (Б16), to the ground of a base or a biome; two checks in a row
+                    bool otherBody = vessel.mainBody.name != DepotBody;
+                    bool onGround = vessel.situation == Vessel.Situations.LANDED || vessel.situation == Vessel.Situations.SPLASHED
+                                    || vessel.situation == Vessel.Situations.PRELAUNCH;
+                    bool away = IsConnectedToDepot
+                        && Homestead.Colonies.Core.HopperPlace.Left(DepotBiome, otherBody, CurrentBiome, onGround, vessel.radarAltitude);
+                    _awayChecks = away ? _awayChecks + 1 : 0;
+                    if (_awayChecks >= 2)
+                    {
+                        string here = otherBody ? "at " + vessel.mainBody.name
+                            : CurrentBiome.Length > 0 ? CurrentBiome : $"{vessel.situation}, {vessel.radarAltitude:F0} m over the ground";
+                        Debug.LogWarning($"[Homestead] hopper of {vessel.vesselName} left its depot {DepotBody}:{DepotBiome} ({here}) — disconnected, its share released");
                         StopResourceConverter();
                         ReleaseResources();
                         vessel.OnJustAboutToBeDestroyed -= OnVesselDestroyed;
@@ -458,8 +476,8 @@ namespace Homestead
                         IsConnectedToDepot = false;
                         Events["DisconnectFromDepotEvent"].guiActive = false;
                         Events["ConnectToDepotEvent"].guiActive = true;
-                        Messenger.DisplayMessage(LOST_CONNECTION_MESSAGE + Messenger.OrbitRefusal(DepotBody, otherBody ? "" : CurrentBiome));
-                        _outOfBandChecks = 0;
+                        Messenger.DisplayMessage(LOST_CONNECTION_MESSAGE + (DepotBiome == "Orbit" ? Messenger.OrbitRefusal(DepotBody, otherBody ? "" : CurrentBiome) : ""));
+                        _awayChecks = 0;
                     }
                 }
             }

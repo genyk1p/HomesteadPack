@@ -1,0 +1,22 @@
+# A base on Kerbin and contracts
+A base on Kerbin takes cargo in and sends it on. There is almost no reason to mine there: on Kerbin it is easier to buy.
+
+## How to set it up
+You need no ship. Window «Finances», tab «Departments», button «Building on Kerbin». The construction department sets up the depot and the modules itself.
+
+## Supply
+A base on Kerbin can buy almost any cargo. Window «Colonies», tab «Routes», button «Supply». Type how many kilograms a day you need. The money is taken on the payday.
+From there a [[routes|route]] carries the cargo.
+
+## Contracts
+Kerbin pays for three rare goods:
+- helium-3 is taken from the soil of the Mun and other bodies without air; a little is collected at Jool too, but from the Mun it is ten times cheaper;
+- platinum metals come together with metal from meteorites in craters;
+- protein crystals grow in a laboratory in orbit.
+Bring them to a base on Kerbin. Then tab «Routes», button «Kerbin's contracts».
+
+## Good to know
+- A contract is forever. You cannot lower or cancel it.
+- The money comes every month and does not melt like reputation.
+- The more you bring, the less a kilogram pays. The first module pays best.
+- The window counts what one more module would bring. Look there before you build.

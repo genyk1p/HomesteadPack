@@ -217,10 +217,13 @@ namespace Homestead.ColonyUI
             string sig = body.name + "|" + resource + "|" + wholeText + "|" +
                          string.Join("\n", rows.Select(r => r.Biome + r.State + string.Join(",", r.Values.Select(v => v.Key + v.Value).ToArray())).ToArray());
             if (sig == signature) return false;
+            // ЗК15: what the meteoric metal is for — with it chosen, or on a body that has it
+            var veinNotes = Resources(body, map).Where(r => resource == null || r == resource).Select(Exports.ExportFacts.VeinNote).Where(s => s != null).Distinct().ToArray();
             signature = sig;
             HsUi.Show(none, false);
             HsUi.Set(whole, wholeText ?? "");
             HsUi.Show(whole, wholeText != null);
+            HsUi.Set(note, L("Note") + (veinNotes.Length > 0 ? "\n" + string.Join("\n", veinNotes) : ""));
             HsUi.Show(note, true);
             HsUi.Show(content, true);
             Rebuild(rows);

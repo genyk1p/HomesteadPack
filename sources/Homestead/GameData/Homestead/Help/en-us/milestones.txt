@@ -1,0 +1,17 @@
+# Milestones
+A milestone is a reward for a big deed. It comes once, as reputation. You do not have to take a contract: do it, and it is yours.
+
+## Maps
+Each planet and moon with a surface has two milestones:
+- the map: high-resolution altimetry and biomes;
+- the resources: a high-resolution resource map.
+You need to scan {scan} % of the whole surface. The farther the planet, the bigger the reward.
+
+## Comms
+A network of satellites at a planet gives three more milestones. Read more: [[comms|Comms]].
+
+## Where to look
+Window «Colonies», tab «Milestones». It shows what is taken and how much is left.
+
+## Advice
+The reputation of a milestone melts like any other. So map new planets all the time, not once in a game.

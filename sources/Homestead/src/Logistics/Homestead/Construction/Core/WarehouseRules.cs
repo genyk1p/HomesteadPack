@@ -59,6 +59,8 @@ namespace Homestead.Construction.Core
         /// <summary>«Advanced» modules need a landing pad at the base (Р37): a surface warehouse off Kerbin.</summary>
         public bool PadLock;
         public bool HasPad;
+        /// <summary>Why it has none ready, for the player.</summary>
+        public string NoPad;
     }
 
     public enum PlaceVerdict

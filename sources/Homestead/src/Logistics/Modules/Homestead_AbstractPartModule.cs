@@ -76,18 +76,23 @@ namespace Homestead
         /// <summary>
         /// todo/eng-tz.md Э9д: connecting a module takes the whole ship it is on into the colony (Poof) — a ship with a workshop on board has
         /// the button next to «Maintenance». Asked when every check has passed and the ship has more than this one part;
-        /// <paramref name="again"/> — the connection anew (everything is checked again). True — asked, the caller returns.
+        /// <paramref name="again"/> — the connection anew (everything is checked again). <paramref name="warning"/> — something the player is to know
+        /// first (no level place for a landing pad round a new depot, how high the orbital base is to stand for a gas scoop): with it a ship of one
+        /// part is asked about too, in the same window; <paramref name="yes"/> — the key of the button then (null — «all the same»). True —
+        /// asked, the caller returns.
         /// </summary>
-        protected bool AskVanish(System.Action again)
+        protected bool AskVanish(System.Action again, string warning = null, string yes = null)
         {
             bool said = _vanishConfirmed;
             _vanishConfirmed = false;
-            if (said || vessel.parts.Count <= 1) return false;
+            bool vanishes = vessel.parts.Count > 1;
+            if (said || !vanishes && warning == null) return false;
+            var text = (warning == null ? "" : warning + (vanishes ? "\n\n" : "")) +
+                       (vanishes ? Localizer.Format("#LOC_Homestead_Upkeep_VanishText", vessel.vesselName, vessel.parts.Count, vessel.GetCrewCount()) : "");
             PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new MultiOptionDialog("HomesteadVanish",
-                    Localizer.Format("#LOC_Homestead_Upkeep_VanishText", vessel.vesselName, vessel.parts.Count, vessel.GetCrewCount()),
-                    Localizer.Format("#LOC_Homestead_Upkeep_VanishTitle"), HighLogic.UISkin,
-                    new DialogGUIButton(Localizer.Format("#LOC_Homestead_Upkeep_VanishYes"), () =>
+                    text, Localizer.Format(vanishes ? "#LOC_Homestead_Upkeep_VanishTitle" : "#LOC_Homestead_Pad_FoundTitle"), HighLogic.UISkin,
+                    new DialogGUIButton(Localizer.Format(warning == null ? "#LOC_Homestead_Upkeep_VanishYes" : yes ?? "#LOC_Homestead_Pad_FoundYes"), () =>
                     {
                         // called by the dialog's button: nothing above it would catch or say a failure
                         try
@@ -106,7 +111,7 @@ namespace Homestead
                             _vanishConfirmed = false;
                         }
                     }),
-                    new DialogGUIButton(Localizer.Format("#LOC_Homestead_Upkeep_VanishNo"), () => { })),
+                    new DialogGUIButton(Localizer.Format(warning == null ? "#LOC_Homestead_Upkeep_VanishNo" : "#LOC_Homestead_Plan_Cancel"), () => { })),
                 false, HighLogic.UISkin);
             return true;
         }

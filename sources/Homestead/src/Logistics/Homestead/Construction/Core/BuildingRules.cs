@@ -21,8 +21,8 @@ namespace Homestead.Construction.Core
     }
 
     /// <summary>How the modules of some recipes look: a BUILDING of HOMESTEAD_BUILDINGS; or what stands round the buildings
-    /// (<see cref="AroundRules"/>, <see cref="MastRules"/>): a DEPOT, a PAD, a TOWER of it, a MAST, an END, a WIRE of its LINE — these have no
-    /// recipes.</summary>
+    /// (<see cref="AroundRules"/>, <see cref="MastRules"/>): a DEPOT, a PAD, a TOWER of it, a MAST, an END, a WIRE of its LINE, the pieces of
+    /// a ROAD and of a ROPEWAY (Roads/SiteWays) — these have no recipes.</summary>
     public sealed class BuildingLook
     {
         public string Model;
@@ -42,8 +42,19 @@ namespace Homestead.Construction.Core
         public string Flag, Light;
         /// <summary>The wires of a power line are fixed here, the middle between the two, m, the model's axes; the line goes to its −z.</summary>
         public double WireY, WireZ;
-        /// <summary>The length of the model of the wires, m; 0 — not given.</summary>
+        /// <summary>The length of the model of the wires, of a rope, of a piece of a bridge, m; 0 — not given.</summary>
         public double LengthM;
+        /// <summary>Where the level surface of a pad's model is, m over its zero.</summary>
+        public double TopM;
+        /// <summary>The models of a pad of concrete while it is built, their zero and top as the pad's own: the forms with the rebar on the soil, the wet
+        /// concrete in them; null — none.</summary>
+        public string Forms, Wet;
+        /// <summary>The two ropes of a ropeway go through it (a mast, a station) or out of its front (a yard): half the way between them, their height,
+        /// how far along z from its middle they come out, m, the model's axes; none — <see cref="HasRope"/> is false.</summary>
+        public double RopeX, RopeY, RopeZ;
+        public bool HasRope;
+        /// <summary>The node of the model with the cargo of a truck; null — none.</summary>
+        public string Box;
 
         /// <summary>A BUILDING by its <paramref name="values"/> (all the values of a key); what is wrong goes to <paramref name="problems"/>, the
         /// rest counts. Null — no model. <paramref name="node"/> — another node than a BUILDING: it has no recipes.</summary>
@@ -51,7 +62,7 @@ namespace Homestead.Construction.Core
         {
             List<string> All(string key) => (values(key) ?? new string[0]).Select(v => (v ?? "").Trim()).Where(v => v.Length > 0).ToList();
             string One(string key) => All(key).FirstOrDefault();
-            var look = new BuildingLook { Model = One("model"), Recipes = All("recipe"), Part = One("part"), Field = One("field"), Flag = One("flag"), Light = One("light") };
+            var look = new BuildingLook { Model = One("model"), Recipes = All("recipe"), Part = One("part"), Field = One("field"), Flag = One("flag"), Light = One("light"), Box = One("box"), Forms = One("forms"), Wet = One("wet") };
             if (look.Model == null)
             {
                 problems.Add($"a {node ?? "BUILDING"} without a model ({(look.Recipes.Count == 0 ? "no recipes" : string.Join(", ", look.Recipes.ToArray()))})");
@@ -80,7 +91,13 @@ namespace Homestead.Construction.Core
                 if (Math.Abs(p[2]) + Math.Abs(p[3]) == 1 && p[2] * p[3] == 0) look.Port = new LinePort { X = p[0], Z = p[1], DX = p[2], DZ = p[3] };
                 else problems.Add($"{look.Model}: port = {port}: the way out is not along x or z");
             if (One("wire") is string wire && Numbers("wire", wire, 2) is double[] w) (look.WireY, look.WireZ) = (w[0], w[1]);
+            if (One("rope") is string rope && Numbers("rope", rope, 3) is double[] r)
+            {
+                (look.RopeX, look.RopeY, look.RopeZ) = (r[0], r[1], r[2]);
+                look.HasRope = true;
+            }
             if (One("length") is string length && Numbers("length", length, 1) is double[] m) look.LengthM = m[0];
+            if (One("top") is string top && Numbers("top", top, 1) is double[] t) look.TopM = t[0];
             return look;
         }
     }

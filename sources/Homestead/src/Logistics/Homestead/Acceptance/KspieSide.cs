@@ -23,6 +23,28 @@ namespace Homestead.Acceptance
         public string Mode, FuelTitle;
     }
 
+    /// <summary>The keeping of a low orbit while a dish collects gas (KSPIE's ScoopOrbitKeeping, ours), as it stands on a ship.</summary>
+    internal sealed class ScoopAboard
+    {
+        /// <summary>The fork is older than the mode: the dish has no module of it.</summary>
+        public bool OldFork;
+        public PartModule Module;
+        /// <summary>«Off», «Working», «WaitFull», «WaitDocked».</summary>
+        public string State = "Off";
+        /// <summary>On: it works, or waits for room in the tanks.</summary>
+        public bool Keeping;
+        /// <summary>Why it stopped, a word of the player's language; what is docked to it.</summary>
+        public string StopReason = "", Extra = "";
+        /// <summary>The reason is of a trial that did not succeed: a whole sentence, the scoop never ran.</summary>
+        public bool Refused;
+        /// <summary>t of gas a day it collects, its engine's share too.</summary>
+        public double GasT;
+        /// <summary>The propellant of its engines, by the names of the node.</summary>
+        public List<string> Eats = new List<string>();
+        /// <summary>What the ship has tanks for, by the names of the node.</summary>
+        public HashSet<string> Tanks = new HashSet<string>();
+    }
+
     /// <summary>KSPIE for the acceptance of ships, by name: without it a ship simply has no reactors of its own.</summary>
     internal static class KspieSide
     {
@@ -30,6 +52,21 @@ namespace Homestead.Acceptance
         static Type reactor;
         static bool looked;
         static readonly HashSet<string> warned = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>The share of <paramref name="resource"/> in a tank of the part that goes by itself, a second (KSPIE's FNRadioactiveDecay whose
+        /// product is none or a bus, WasteHeat — a battery's own discharge; it takes from the tank past its arrow; tritium that becomes helium is not that). 0 — none.</summary>
+        internal static double Fades(Part p, string resource)
+        {
+            double k = 0;
+            foreach (PartModule pm in p.Modules)
+            {
+                if (pm == null || pm.moduleName != "ModuleElementRadioactiveDecay" && pm.moduleName != "FNRadioactiveDecay") continue;
+                var t = pm.GetType();
+                if (HarmonyLib.AccessTools.Field(t, "resourceName")?.GetValue(pm) as string == resource && (!(HarmonyLib.AccessTools.Field(t, "decayProduct")?.GetValue(pm) is string product) || product.Length == 0 || AcceptanceConfig.IsBus(product))
+                    && HarmonyLib.AccessTools.Field(t, "decayConstant")?.GetValue(pm) is double c && c > 0) k += c;
+            }
+            return k;
+        }
 
         internal static Type Reactor
         {
@@ -155,6 +192,62 @@ namespace Homestead.Acceptance
             return full > 0 ? Number(r.Module, "MaximumPower") / full : 1;
         }
 
+        const string ScoopModule = "ScoopOrbitKeeping", ScoopDish = "kspieParticleScoop";
+
+        /// <summary>The gas scoop of a ship: the module that is on, else the first one; null — no dish aboard. One place reads its fields: a fork without them
+        /// is <see cref="ScoopAboard.OldFork"/>, not an error.</summary>
+        internal static ScoopAboard Scoop(Vessel v)
+        {
+            ScoopAboard best = null;
+            foreach (var p in v.parts)
+            {
+                var module = p.Modules.Cast<PartModule>().FirstOrDefault(m => m != null && m.moduleName == ScoopModule);
+                if (module == null)
+                {
+                    if (p.partInfo?.name == ScoopDish) best = best ?? new ScoopAboard { OldFork = true };
+                    continue;
+                }
+                ScoopAboard now;
+                try
+                {
+                    now = new ScoopAboard
+                    {
+                        Module = module, State = (string)Get(module, "scoopState"), Keeping = (bool)Get(module, "scoopKeeping"),
+                        StopReason = (string)Get(module, "scoopStopReason") ?? "", Refused = (bool)Get(module, "scoopRefused"), Extra = (string)Get(module, "scoopExtra") ?? "", GasT = Number(module, "scoopGasTPerDay"),
+                    };
+                    now.Eats = ((string)Get(module, "scoopPropellant") ?? "").Split(';').Select(x => x.Split('=')[0]).Where(x => x.Length > 0)
+                        .Select(x => AcceptanceConfig.AliasOf(x) ?? x).ToList();
+                    now.Tanks = new HashSet<string>(v.parts.SelectMany(q => q.Resources).Where(r => r.flowState && r.maxAmount > 0).Select(r => AcceptanceConfig.AliasOf(r.resourceName) ?? r.resourceName));
+                }
+                catch (MissingMemberException e)
+                {
+                    if (warned.Add(ScoopModule)) Debug.LogError($"[Homestead] acceptance: the gas scoop of KSPIE is not read (another version of the fork): {e.Message}");
+                    now = new ScoopAboard { OldFork = true };
+                }
+                // the one that works, else the one that waits, else the one that says why it stopped
+                int Weight(ScoopAboard s) => s == null ? -1 : s.OldFork ? 0 : s.Keeping ? 4 : s.State != "Off" ? 3 : s.StopReason.Length > 0 ? 2 : 1;
+                if (Weight(now) > Weight(best)) best = now;
+            }
+            return best;
+        }
+
+        /// <summary>СГ14: tells every gas scoop of a ship how it is measured (KSPIE's ScoopMeasure): <paramref name="vent"/> — full tanks do not make it wait,
+        /// <paramref name="judge"/> — a shortage of power stops it. Both starts its average anew.</summary>
+        internal static void ScoopMeasure(Vessel v, bool vent, bool judge)
+        {
+            if (v == null) return;
+            foreach (var p in v.parts)
+                if (p != null)
+                    foreach (PartModule m in p.Modules)
+                        if (m != null && m.moduleName == ScoopModule)
+                            (AccessTools.Method(m.GetType(), "ScoopMeasure", new[] { typeof(bool), typeof(bool) }) ?? throw new MissingMethodException(m.GetType().Name, "ScoopMeasure"))
+                                .Invoke(m, new object[] { vent, judge });
+        }
+
+        /// <summary>The dish collects above the air by the refinery's process, with no engine (KSPIE's difficulty setting is off): no node takes that.</summary>
+        internal static bool ScoopsFreely(Vessel v, ICollection<string> running) =>
+            running.Contains("kspie:AtmosphereProcessor") && !v.LandedOrSplashed && v.mainBody.atmosphere && v.altitude > v.mainBody.atmosphereDepth;
+
         static Type refinery;
         static bool refineryLooked;
         static Type Refinery
@@ -174,6 +267,7 @@ namespace Homestead.Acceptance
         /// «stock:name of the converter», «harvest:drill». Kerbalism's are read from its brokers.</summary>
         internal static void Running(Vessel v, HashSet<string> into)
         {
+            if (Scoop(v)?.Keeping == true) into.Add(Core.JoinRules.Scoop);
             foreach (var p in v.parts)
                 foreach (PartModule m in p.Modules)
                 {

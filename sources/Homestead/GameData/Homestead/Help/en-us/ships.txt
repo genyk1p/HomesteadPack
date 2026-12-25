@@ -1,0 +1,24 @@
+# Ships: from a plan to a launch
+A ship does not appear on the pad at once. It is built, rolled out, and only then launched.
+
+![[ships]]
+
+## How to launch
+- Press the launch button in the VAB or the hangar. The money is taken at once and the ship joins the queue.
+- Wait. A heavy ship takes longer. Many small parts add work too.
+- Open the window «Ships»: click the launch pad, or press «Ships and store» in the finances.
+- Press «Roll out», then «Launch». You choose the crew at the launch.
+
+## How to bring it back
+After a landing on Kerbin press the recover button while you are still at the ship. The mod asks what to do. From the tracking station the ship is just sold.
+- «Recover». Parts that have flown bring back no more than {flown_back} % of the price.
+- «To the VAB list». The ship stays yours and flies again. It needs maintenance first, but that costs much less than a new ship.
+
+## How to change a ship
+You can change a stored ship. Window «Ships», button «Edit»: it opens in the VAB. New parts cost what they cost when a ship is built, removed ones bring back 25 % of the price. Then the ship department does the work.
+
+## How to pay less
+- A new part is dear. The more often it flies, the cheaper the next one is.
+- Put different ships on the same rocket. Each next copy of that rocket is cheaper.
+- Bring back what you can.
+- The launch fee: a rocket pays {launch_base} f and {launch_per_t} f a tonne, a plane {plane_base} f and {plane_per_t} f a tonne.

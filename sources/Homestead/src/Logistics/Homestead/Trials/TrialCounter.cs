@@ -374,12 +374,11 @@ namespace Homestead.Trials
                 // output, the rest is dropped, and so is everything where nothing counts (below)
                 if (kspieDrain != null)
                     kspieDrain(v, kspieSink);
-                var here = FieldTrials.CountsHere(v);
                 // Credit may open a group: the list is rebuilt at the next step (FieldTrials.Invalidate), not now
                 foreach (var g in stepGroups)
                 {
                     var outcome = step.Explain(g, kgPerUnit, missing, out var madeKg, out var kg, out var roomKg);
-                    if (!here)
+                    if (!FieldTrials.CountsHere(v, g))
                     {
                         // made, or a mode «all» group partly made, where nothing counts: the place is the reason; a full tank or
                         // nothing made stays what it is (moving the vessel would not help)

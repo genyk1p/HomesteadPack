@@ -21,11 +21,16 @@ namespace Homestead.Finance.Core
         public double[] Floors = new double[3];
         /// <summary>Step 5: WOLF lines of the month (virtual launch fees, supplies, depot wages), charged after everything.</summary>
         public double WolfLines;
+        /// <summary>What Kerbin's contracts pay for the month (ЗК3): they cover the WOLF lines, the rest is income of the day.</summary>
+        public double Contracts;
     }
 
     public sealed class PaydayResult
     {
+        /// <summary>Income of the reputation (step 1).</summary>
         public double Income;
+        /// <summary>ЗК3: what the contracts paid over the WOLF lines of the month — income of the day too, seen by the lack of money (step 4).</summary>
+        public double Spare;
         /// <summary>The payday's number and the base of its income (ДН14), for the report and the career log.</summary>
         public int Number;
         public double Base;
@@ -53,14 +58,15 @@ namespace Homestead.Finance.Core
     /// Payday (ФН2), one order:
     /// 1) income = max(0, reputation × income per point + the base of this payday), by the reputation now; the base is
     ///    BaseIncomeStart for the first BaseIncomeStartPaydays paydays of a game, BaseIncome after them (ДН14, a grace of
-    ///    the start), the payday's number taken from its time (<see cref="NumberAt"/>);
+    ///    the start), the payday's number taken from its time (<see cref="NumberAt"/>); the contracts of Kerbin (ЗК3) pay the
+    ///    WOLF lines of the month first, what is over is income of this step too;
     /// 2) upkeep, wages, Aevumin, bonuses, launch fees of the month;
     /// 3) department sums for the next month;
     /// 4) lack of money (ФН17): looks at funds + WOLF debt at the start of the day + income − step 2 − step 3; below zero —
     ///    sums are cut construction, science, ships, each by the lack rounded up to RoundSum but not below its floor
     ///    (СЕР28: the ship department keeps the routes' reserve), with severance (ФН11);
     ///    then WOLF debt = min(debt, max(0, −funds));
-    /// 5) WOLF lines after everything, below zero too: what goes below zero adds to the WOLF debt (ФН19);
+    /// 5) WOLF lines the contracts did not cover, after everything, below zero too: what goes below zero adds to the WOLF debt (ФН19);
     /// 6) reputation decay (ФН22).
     /// The report and the alarm (step 7) are the caller's.
     /// </summary>
@@ -107,7 +113,10 @@ namespace Homestead.Finance.Core
             for (int d = 0; d < 3; d++) r.Sums[d] = Math.Max(0, i.Sums[d]);
             double debt0 = Debt(i.Funds, i.WolfDebt);
 
-            double lack = -(i.Funds + debt0 + r.Income - r.Expenses - r.SumsTotal);
+            // ЗК3: were the contracts paid last, the lack of money would cut the departments on the very day their money comes
+            double contracts = Math.Max(0, i.Contracts), lines = Math.Max(0, i.WolfLines), spare = Math.Max(0, contracts - lines);
+            r.Spare = spare;
+            double lack = -(i.Funds + debt0 + r.Income + spare - r.Expenses - r.SumsTotal);
             if (lack > 0)
                 foreach (var d in Depts.CutOrder)
                 {
@@ -121,7 +130,7 @@ namespace Homestead.Finance.Core
                     lack -= cut;
                 }
 
-            double funds = i.Funds + r.Income - r.Expenses - r.SumsTotal - r.Severance;
+            double funds = i.Funds + r.Income + spare - r.Expenses - r.SumsTotal - r.Severance;
             double debt = Math.Min(debt0, Math.Max(0, -funds));
             // СЕР30: closed when every sum is at its floor (no reserve — 0, as before) and the account is below zero.
             bool atFloors = true;
@@ -129,7 +138,7 @@ namespace Homestead.Finance.Core
                 if (r.Sums[d] > Math.Max(0, i.Floors?[d] ?? 0) + 1e-6) atFloors = false;
             r.CloseFacilities = atFloors && funds + debt < 0;
 
-            double wolf = Math.Max(0, i.WolfLines);
+            double wolf = Math.Max(0, lines - contracts);
             debt += Math.Max(0, wolf - Math.Max(0, funds));
             funds -= wolf;
 

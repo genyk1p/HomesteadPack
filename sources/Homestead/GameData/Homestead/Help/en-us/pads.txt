@@ -1,0 +1,33 @@
+# Landing places
+Ships come to a base often: modules, the crew, ships of routes. Choose places for them beforehand.
+
+## Three kinds
+- A mark. It is free and marks a place on the ground. Any ship can land on it. You can see it by four striped stakes with a lamp on top.
+- A pad of plates. «Landing Pad Kit» brings it, and it is ready at once.
+- A pad of concrete. The crew builds it. It takes almost 200 tonnes of concrete, which sets for {slab_days} days.
+Pads are solid and level, even on a slope. A rover and a kerbal get onto them over the gentle edge.
+
+## What a pad is for
+Without a pad a base does not take big modules from orbit, and a passenger terminal cannot stand. One is enough. Take the first one from the kit: the base has nothing to make concrete from yet.
+
+## How to land
+- Open the window «Colonies», tab «Sites». At the top is the list «Where to land»: you see what is free and what is taken.
+- Press «Landing target». MechJeb remembers the place. Start the landing in it yourself.
+- The same button next to the name of a base picks the best place itself: a pad, a mark or the depot's yard.
+
+## How to mark a place
+- Stand at the base and press «Propose a place». The mod finds up to three flat places. At the one you want press «Mark».
+- «Mark this place» puts a mark where the ship stands.
+
+## How to make a pad
+- From a kit: land the ship with it at the base and press «Lay the pad». Is the ground too steep? The mod offers another place near.
+- Of concrete: on the base plan press «Build a concrete pad». The plan tells how long to wait and how many days the crew stays under [[radiation|radiation]].
+While a concrete pad is being built, you see stakes in its place, then the fill, the forms with the rebar and the wet concrete. The markings and lamps appear when the concrete has set.
+
+## Advice
+- A ship that stays for long should land on a mark. Keep the pad free.
+- The crew carries a ship without kerbals off the pad: the button «Carry off».
+- Land no closer than 100 metres to houses and plants: engines throw stones. This is advice, not a ban.
+- A pad cannot be removed or moved. Take your time to choose the place.
+- The concrete has set, but the pad does not work? Switch to any ship near it. The mod checks the pad, and it starts to work.
+- On Kerbin there is no concrete pad, only the one from the kit.

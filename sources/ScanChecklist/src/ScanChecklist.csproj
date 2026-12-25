@@ -5,7 +5,7 @@
     <LangVersion>8.0</LangVersion>
     <AssemblyName>ScanChecklist</AssemblyName>
     <RootNamespace>ScanChecklist</RootNamespace>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <Product>Scan Checklist</Product>
     <Description>Editor checklist of SCANsat scans: coverage of a chosen body by each scan and whether the vessel carries a scanner of it.</Description>
     <Copyright>Copyright (c) 2026 Geny, GPL-3.0</Copyright>

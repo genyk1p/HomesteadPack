@@ -21,6 +21,8 @@ namespace Homestead.Valve.Core
     {
         public string FromBody, FromBiome, ToBody, ToBiome, Resource;
         public int Steps;
+        /// <summary>It goes over the roads (ТС31), by the hauls of the pair; else — by the pair's route.</summary>
+        public bool Haul;
     }
 
     /// <summary>

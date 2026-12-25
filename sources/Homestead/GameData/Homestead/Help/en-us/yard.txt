@@ -1,0 +1,22 @@
+# A shipyard and departments away from Kerbin
+A big base can build ships and modules itself. You no longer have to lift them from Kerbin.
+
+## The yard
+The shipyard module goes to a base in orbit. One module builds ships of up to {yard_t} tonnes without fuel, two modules build twice as heavy ones.
+- You need a construction crew and materials.
+- Window «Colonies», tab «Yard», button «Open the yard». There press «Place a ship» and choose a plan from the VAB.
+- When the ship is ready, refuel it, put guests of the base in it and press «Launch».
+
+## Industrial departments
+Far from Kerbin, complex parts need a department: heavy, precision or nuclear. One of each kind is enough for a planet. The first one comes from Kerbin.
+
+## A module on the spot
+With departments a base makes new modules itself. Tab «Warehouse», button «Build a module». The finished module goes to the warehouse, and a crew sets it up.
+
+## Taking in a ship
+A real ship with a reactor or a plant can become a part of a base.
+- Stand it at the base, open the window «Colonies», tab «Acceptance».
+- Press «Start measuring». For a day the mod watches how the ship works.
+- Did it do well? Press «Accept into the colony». It costs money. The ship disappears, it becomes a part of the base, and the crew become residents.
+«Trial measurement» changes nothing. Begin with it.
+A ship with a gas scoop is given the same way. More about it: the part about this pack, the page «The gas scoop».

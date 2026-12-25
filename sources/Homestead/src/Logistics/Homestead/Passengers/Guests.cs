@@ -56,26 +56,30 @@ namespace Homestead.Passengers
         }
 
         /// <summary>Books (n &gt; 0) or releases (n &lt; 0) the beds and life support of n guests at the node; null — done, else why
-        /// not (the depot's shortfall or a missing depot).</summary>
+        /// not (the depot's shortfall or a missing depot; a release — a missing depot only).</summary>
         internal static string Book(string body, string biome, int n)
         {
             var reg = Registry();
             if (reg == null || !reg.TryGetDepot(body, biome, out var depot) || depot == null)
                 return Localizer.Format("#LOC_Homestead_PAX_GUEST_NO_NODE", Node(body, biome));
+            if (n < 0)
+            {
+                // straight off the streams: a negotiation refuses a node short of beds or life support, and would keep them taken for ever
+                Construction.Brigades.Release(GuestRules.Booking(-n), Node(body, biome), $"{-n} guest(s)", depot);
+                return null;
+            }
             var need = GuestRules.Booking(n);
             var result = depot.NegotiateConsumer(need);
             if (result is FailedNegotiationResult failed)
             {
                 var missing = string.Join(", ", failed.MissingResources.Select(m => $"{m.Key} {HomesteadUnits.Format(m.Value)}").ToArray());
-                if (n < 0)   // a release fails only without the streams: the bed stays taken
-                    Debug.LogError($"[Homestead] passengers: the booking of {-n} guest(s) at {Node(body, biome)} not released: {missing}");
                 return Localizer.Format("#LOC_Homestead_PAX_GUEST_NO_BED", Node(body, biome), missing);
             }
             return null;
         }
 
         /// <summary>The kerbal is of a fleet ship's crew (Routes.RouteCrew), a passenger in flight (Trips), waits at the Space Center on
-        /// a ticket (Tickets) or of the academy (a teacher, a student) — on another assignment than a node's. Not known (a read failed) — yes, the safe side.</summary>
+        /// a ticket (Tickets) or of the space center's academy (a teacher, a student; a course at a base ends with the guest's record: Drop) — on another assignment than a node's. Not known (a read failed) — yes, the safe side.</summary>
         static bool OnOtherAssignment(string name) => OtherAssignment(name) ?? true;
 
         static string otherAssignmentFailed;
@@ -114,6 +118,116 @@ namespace Homestead.Passengers
                 return;
             if (k.rosterStatus == ProtoCrewMember.RosterStatus.Assigned || !OnOtherAssignment(k.name))
                 RouteCrew.OffAssignment(k);
+        }
+
+        /// <summary>Home without a ship of his own: the flags, orbits and landings of the flight he came to the bases with count now, as after a recovery. Else they waited in the journal of
+        /// the flight until his next one was recovered.</summary>
+        internal static void CloseJournal(ProtoCrewMember k)
+        {
+            if (k?.flightLog == null || k.flightLog.Count == 0) return;
+            try
+            {
+                int was = k.experienceLevel;
+                k.ArchiveFlightLog();
+                Debug.Log($"[Homestead] passengers: {k.name} home, the journal of the flight closed: experience {k.experience:0.#}, level {was} -> {k.experienceLevel}");
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[Homestead] passengers: the journal of the flight of {k.name} not closed, it counts after the next recovery: {e}");
+            }
+        }
+
+        // ------------------------------------------------------------ over the roads (rules_training.txt ТУ15)
+
+        static string R(string key, params object[] args) => Localizer.Format("#LOC_Homestead_PAX_ROAD_" + key, args);
+
+        /// <summary>The nodes a guest of this one may go to over the roads and ropeways: joined with it by ready pieces, through any number of bases; the space center too. Empty — none, or the
+        /// roads are switched off. Builds the network of the body: once a refresh, not once a guest.</summary>
+        internal static List<string> RoadGoals(string body, string biome)
+        {
+            if (!Roads.RoadSites.On || !Roads.RoadNets.Has(body)) return new List<string>();
+            var net = Roads.RoadNets.Of(body);
+            if (net == null) return new List<string>();
+            var reg = Registry();
+            return net.Component(biome).Where(b => b != biome && (Trips.IsSpaceCenter(body, b) || reg != null && reg.TryGetDepot(body, b, out var d) && d is Depot to && to.IsEstablished))
+                .OrderBy(b => b, StringComparer.Ordinal).ToList();
+        }
+
+        /// <summary>Why the guest cannot go over the roads at all now, for the player; null — he can, to any of <see cref="RoadGoals"/> with a bed.</summary>
+        internal static string RoadRefusal(Guest g)
+        {
+            if (!PassengersScenario.IsLoaded) return Localizer.Format("#LOC_Homestead_PAX_NOT_LOADED");
+            string title = Kerbal(g.Name)?.displayName ?? g.Name;
+            string course = Training.TrainingScenario.BusyAt(g.Body, g.Biome, g.Name);
+            if (course != null) return course;
+            if (Tickets.Holds(g.Name)) return Localizer.Format("#LOC_Homestead_Live_HasTicket", title);
+            return Trips.Free(g) ? null : Localizer.Format("#LOC_Homestead_PAX_GUEST_NONE", title);
+        }
+
+        /// <summary>
+        /// The guest goes over the roads to the node <paramref name="to"/> of the same body: at once and for nothing (ТУ15). His bed and life support are taken there, then given back here; his
+        /// dose and stress go with him, the 30 days of rest begin anew. To the space center — home, as a flight brings him: no bed there, his record is closed, Kerbalism resets him; refused only
+        /// when the Complex holds more than it may. Null — done (<paramref name="said"/>), else why not: nothing changed.
+        /// </summary>
+        public static string MoveByRoad(string name, string to, out string said)
+        {
+            said = null;
+            var g = Of(name);
+            var k = Kerbal(name);
+            if (g == null || k == null) return Localizer.Format("#LOC_Homestead_PAX_GUEST_NONE", k?.displayName ?? name);
+            string why = RoadRefusal(g);
+            if (why != null) return why;
+            if (!Roads.RoadSites.On) return Localizer.Format("#LOC_Homestead_Road_Off");
+            if (!RoadGoals(g.Body, g.Biome).Contains(to)) return R("NONE", Node(g.Body, to));
+            string from = g.Biome, body = g.Body;
+            double now = Planetarium.GetUniversalTime();
+            if (Trips.IsSpaceCenter(body, to))
+            {
+                if (FinanceScenario.ComplexOver()) return Localizer.Format("#LOC_Homestead_Live_NoRoom");
+                Book(body, from, -1);   // a failure is logged there
+                PassengersScenario.Instance.GuestList.Remove(g);
+                EndAssignment(k);
+                if (KerbalismHealth.Present) KerbalismHealth.Restore(name, null, true);
+                CloseJournal(k);
+                CrewBook.StartFlight(name);
+                said = R("HOME", k.displayName);
+            }
+            else
+            {
+                why = Book(body, to, 1);
+                if (why != null) return why;
+                Book(body, from, -1);
+                g.Biome = to;
+                g.SinceUT = g.RestSinceUT = now;
+                g.RestHeldUT = -1;   // the hold of the node he left, before that of the new one (Cr2-6)
+                GuestRules.HoldRest(g, Radiation.BermSites.HoldsRest(body, to), now);
+                said = R("DONE", k.displayName, Node(body, to));
+            }
+            Debug.Log($"[Homestead] passengers: {name} went over the roads from {Node(body, from)} to {Node(body, to)}");
+            Diagnostics.CareerEvents.Fire("guest_road", () => Diagnostics.CareerEvents.F("kerbal", name, "from", Node(body, from), "to", Node(body, to)));
+            return null;
+        }
+
+        /// <summary>Tests (MCP): the guest's «По дороге».</summary>
+        public static string McpRoad(string name, string to)
+        {
+            var g = Of(name);
+            if (g == null) return "no guest " + name;
+            string goals = string.Join(", ", RoadGoals(g.Body, g.Biome).ToArray());
+            return (MoveByRoad(name, to, out string said) ?? said) + "\ngoals were: " + goals;
+        }
+
+        /// <summary>Tests (MCP): what the kerbal did in the flight he is in («Orbit:Mun,Land:Mun»), not closed yet.</summary>
+        public static string McpFlying(string name, string entries)
+        {
+            var k = Kerbal(name);
+            if (k == null) return "no kerbal " + name;
+            foreach (string e in entries.Split(','))
+            {
+                var bits = e.Split(':');
+                k.flightLog.AddEntry(new FlightLog.Entry(k.flightLog.Flight, bits[0].Trim(), bits.Length > 1 ? bits[1].Trim() : "Kerbin"));
+            }
+            return $"{name}: {k.flightLog.Count} in the journal, experience {k.experience}, level {k.experienceLevel}";
         }
 
         // ------------------------------------------------------------ entering the node's roster (П43)
@@ -225,6 +339,8 @@ namespace Homestead.Passengers
                 guest = null;
                 return Localizer.Format("#LOC_Homestead_PAX_GUEST_NONE", k.displayName);
             }
+            string course = Training.TrainingScenario.BusyAt(guest.Body, guest.Biome, name);   // ТУ11
+            if (course != null) return course;
             if (vessel == null || vessel.mainBody == null || vessel.mainBody.name != guest.Body
                 || Homestead_AbstractPartModule.GetVesselBiome(vessel) != guest.Biome)
                 return Localizer.Format("#LOC_Homestead_PAX_GUEST_OTHER_NODE", Node(guest.Body, guest.Biome));
@@ -333,6 +449,8 @@ namespace Homestead.Passengers
         /// False — the booking could not be released (logged as an error by Book).</summary>
         static bool Drop(Guest guest, string why)
         {
+            // first of all: his courses, as a pupil and as a teacher (a star that is due is given only to a guest)
+            Training.TrainingScenario.GuestLeaves(guest.Body, guest.Biome, guest.Name);
             PassengersScenario.Instance?.GuestList.Remove(guest);
             var released = Book(guest.Body, guest.Biome, -1);
             if (why != null)
@@ -417,6 +535,19 @@ namespace Homestead.Passengers
 
         /// <summary>The guest sits in the active vessel: «ok» or the refusal.</summary>
         public static string McpExit(string name) => Exit(name, FlightGlobals.ActiveVessel) ?? "ok";
+
+        /// <summary>Tests: a kerbal of the Space Center is a guest of the node at once, without a ship.</summary>
+        public static string McpArrive(string name, string body, string biome)
+        {
+            var k = Kerbal(name);
+            if (k == null || Of(name) != null || !Training.TrainingRules.IsFree(k)) return "not free";
+            string why = Book(body, biome, 1);
+            if (why != null) return why;
+            double now = Planetarium.GetUniversalTime();
+            RouteCrew.OnAssignment(k);
+            PassengersScenario.Instance.GuestList.Add(new Guest { Name = name, Body = body, Biome = biome, SinceUT = now, RestSinceUT = now, Health = KerbalismHealth.Save(name) });
+            return "ok";
+        }
 
         /// <summary>Tests: the guest's rest started <paramref name="days"/> earlier (the 30 days without waiting).</summary>
         public static string McpRestedFor(string name, double days)

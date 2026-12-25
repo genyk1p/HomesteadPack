@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Homestead.Training.Core;
 using Homestead.Valve.Core;
 
 // Pure logic: the berm of a building with people (этап 8.5, И4, И5; rules_radiation.txt РД3–РД7, РД14, РД28) — who needs one, how much,
@@ -67,14 +68,14 @@ namespace Homestead.Radiation.Core
         }
 
         /// <summary>
-        /// РД4: a building with people — it gives places to live or to rest (the club, the dome), or its recipe takes points of a crew; not a power station (a
+        /// РД4: a building with people — it gives places to live, to rest (the club, the dome) or to learn (the academy), or its recipe takes points of a crew; not a power station (a
         /// reactor's operators work from the bermed living quarters, РД8). The same choice as the model's (radiation_r3.py
         /// shielded()), told by the streams: every recipe, its part's or a mod's, needs no list.
         /// </summary>
         public static bool HasPeople(IDictionary<string, int> takes, IDictionary<string, int> gives)
         {
             if (gives != null && gives.TryGetValue("Power", out int power) && power > 0) return false;
-            if (gives != null && new[] { "Habitation", "Recreation", "Greenhouse" }.Any(r => gives.TryGetValue(r, out int n) && n > 0)) return true;
+            if (gives != null && new[] { "Habitation", "Recreation", "Greenhouse", CourseTable.Places }.Any(r => gives.TryGetValue(r, out int n) && n > 0)) return true;
             return takes != null && takes.Any(kv => kv.Value > 0 && kv.Key != null && kv.Key.EndsWith("CrewPoint", StringComparison.Ordinal));
         }
 

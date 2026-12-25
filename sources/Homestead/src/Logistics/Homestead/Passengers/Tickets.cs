@@ -214,7 +214,7 @@ namespace Homestead.Passengers
         }
 
         /// <summary>П46: the reference price of a seat on the way, funds: what the route's line costs a day (its virtual launch
-        /// fees, Б9) for the seats it flies a day each way (decided by the developer: the money Homestead books for the route; the
+        /// fees, Б9, and its maintenance on Kerbin, ГМ14) for the seats it flies a day each way (decided by the developer: the money Homestead books for the route; the
         /// ticket itself costs nothing, П51).</summary>
         static double SeatPrice(Way w)
         {
@@ -292,6 +292,8 @@ namespace Homestead.Passengers
             var k = Kerbal(name);
             if (Holds(name))
                 return Localizer.Format("#LOC_Homestead_PAX_TICKET_HAS", k?.displayName ?? name);
+            string course = Training.TrainingScenario.BusyAt(body, biome, name);   // ТУ11
+            if (course != null) return course;
             bool waits = Trips.IsSpaceCenter(body, biome)
                 ? Trips.AtSpaceCenter().Any(x => x.name == name)
                 : Guests.Of(name) is Guest g && g.Body == body && g.Biome == biome && Trips.Free(g) && Trips.Of(name) == null;
